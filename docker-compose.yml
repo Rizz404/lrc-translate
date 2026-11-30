@@ -77,7 +77,7 @@ services:
     # default unqualified-search-registries tries registry.fedoraproject.org
     # before docker.io) resolve a bare "libretranslate/libretranslate" to the
     # wrong registry and fail with "manifest unknown".
-    image: docker.io/libretranslate/libretranslate
+    image: docker.io/libretranslate/libretranslate@sha256:bc959dad2dd690eca6d22bcfb3f0f9f07892aa5af11dbb3007cd412c8cc6a4c0
     restart: unless-stopped
     # The named volume below is created fresh by Docker with root:root
     # ownership, but the image runs as a non-root "libretranslate" user by

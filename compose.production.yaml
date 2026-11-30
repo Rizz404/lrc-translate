@@ -1,0 +1,60 @@
+
+services:
+  app:
+    image: "${APP_IMAGE:?Application image digest is required}"
+    pull_policy: never
+    restart: unless-stopped
+    user: "100:101"
+
+    security_opt:
+      - no-new-privileges:true
+
+    ports:
+      - "127.0.0.1:${APP_PORT:-8081}:8080"
+
+    environment:
+      DB_DRIVER: sqlite
+      DB_DSN: /app/data/db.sqlite
+      LRCLIB_BASE_URL: https://lrclib.net/api
+      LIBRETRANSLATE_URL: http://libretranslate:5000
+      LIBRETRANSLATE_API_KEY: ${LIBRETRANSLATE_API_KEY:-}
+      TRANSLATE_PROVIDER: ${TRANSLATE_PROVIDER:-}
+      LOCAL_LLM_URL: ${LOCAL_LLM_URL:-}
+      LOCAL_LLM_API_KEY: ${LOCAL_LLM_API_KEY:-}
+      LOCAL_LLM_MODEL: "${LOCAL_LLM_MODEL:-Qwen3.6 35B A3B Uncensored HauhauCS Aggressive Q5 K P (modified)}"
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-http://localhost:8080}
+
+    volumes:
+      - app-data:/app/data
+
+    depends_on:
+      - libretranslate
+
+  libretranslate:
+    image: docker.io/libretranslate/libretranslate@sha256:bc959dad2dd690eca6d22bcfb3f0f9f07892aa5af11dbb3007cd412c8cc6a4c0
+    pull_policy: never
+    restart: unless-stopped
+    user: root
+
+    environment:
+      LT_LOAD_ONLY: ${LT_LOAD_ONLY:-ja,en,id}
+      LT_THREADS: ${LT_THREADS:-3}
+
+    volumes:
+      - libretranslate-data:/home/libretranslate/.local/share
+
+volumes:
+  app-data:
+    external: true
+    name: "${APP_DATA_VOLUME:?Application data volume is required}"
+
+  libretranslate-data:
+    external: true
+    name: "${LIBRETRANSLATE_DATA_VOLUME:?LibreTranslate data volume is required}"
+
+networks:
+  default:
+    external: true
+    name: "${APP_NETWORK:?Application network is required}"
