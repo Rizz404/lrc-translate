@@ -5,6 +5,9 @@ services:
     pull_policy: never
     restart: unless-stopped
     user: "100:101"
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 128
 
     security_opt:
       - no-new-privileges:true
