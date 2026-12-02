@@ -34,7 +34,7 @@ jobs:
       contents: read
       id-token: write
       attestations: write
-    uses: Rizz404/platform-workflows/.github/workflows/container-release.yaml@b199081242f22830f87622ebd276906ff7a5e62d
+    uses: Rizz404/platform-workflows/.github/workflows/container-release.yaml@ef9f02861802fa153f8e91aedc43573cbfb4767b
     with:
       image-name: docker.io/rizz404/lrc-translate
       context: .
