@@ -23,7 +23,7 @@ jobs:
       contents: read
     uses: Rizz404/platform-workflows/.github/workflows/pr-plan.yaml@9aa62bd024f67f09696b01b187d38682eb11efaa # v0.7.0-rc.2
     with:
-      force-full: true
+      force-full: false
       fast-paths: '["README\\.md","docs/[^/]+\\.md","frontend/src/.*\\.(tsx|ts|css)","backend/internal/(align|gemini|httpapi)/.*\\.go"]'
 
   backend:
@@ -41,6 +41,20 @@ jobs:
       node-version: "26.13.1"
       run-lint: true
       run-tests: false
+
+  delivery:
+    name: Delivery
+    needs: [container, test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
+    uses: Rizz404/platform-workflows/.github/workflows/delivery.yaml@9aa62bd024f67f09696b01b187d38682eb11efaa # v0.7.0-rc.2
+    with:
+      policy: manual
+      metadata: ${{ needs.container.outputs.metadata }}
+      records: false
 
   source-security:
     name: Source Security
