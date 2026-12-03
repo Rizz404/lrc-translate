@@ -1,3 +1,4 @@
+
 # Single-container image: builds the React/Vite frontend, builds the Go
 # backend, then ships one small image where the Go binary also serves the
 # built frontend (static files + SPA fallback — see
@@ -27,9 +28,12 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -o /out/server ./cmd/server
 
 # ---- Stage 3: final runtime image ------------------------------------------
 FROM docker.io/library/alpine:3.24@sha256:0f49f331d9212aff11b932863be4eb01cdf962969aa86dab7d1ee21ac6f5f52b
-# ca-certificates: needed for outbound HTTPS calls (LRCLIB, LibreTranslate,
-# scrape targets). tzdata: correct local time in logs.
-RUN apk add --no-cache ca-certificates tzdata 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
+
+# Apply available OS security updates until the upstream base image is refreshed.
+# ca-certificates: needed for outbound HTTPS calls.
+# tzdata: correct local time in logs.
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ca-certificates tzdata \
     && addgroup -S app \
     && adduser -S app -G app
 
