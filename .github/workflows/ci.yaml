@@ -61,6 +61,7 @@ jobs:
       attestations: write
     uses: Rizz404/platform-workflows/.github/workflows/container-release.yaml@9aa62bd024f67f09696b01b187d38682eb11efaa # v0.7.0-rc.2
     with:
+      registry-username: ${{ vars.DOCKERHUB_USERNAME }}
       image-name: docker.io/rizz404/lrc-translate
       context: .
       dockerfile: Dockerfile
