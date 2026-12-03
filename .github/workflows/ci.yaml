@@ -10,31 +10,56 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'platform-cd' }}
+  cancel-in-progress: false
+  queue: max
+
 jobs:
+  plan:
+    name: PR validation plan
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    uses: Rizz404/platform-workflows/.github/workflows/pr-plan.yaml@9aa62bd024f67f09696b01b187d38682eb11efaa # v0.7.0-rc.2
+    with:
+      force-full: true
+      fast-paths: '["README\\.md","docs/[^/]+\\.md","frontend/src/.*\\.(tsx|ts|css)","backend/internal/(align|gemini|httpapi)/.*\\.go"]'
+
   backend:
     name: Backend
-    uses: Rizz404/platform-workflows/.github/workflows/ci-go.yaml@039c30386402e7df67b3e0f226228f59a0703982 # v0.5.0
+    uses: Rizz404/platform-workflows/.github/workflows/ci-go.yaml@9aa62bd024f67f09696b01b187d38682eb11efaa # v0.7.0-rc.2
     with:
       working-directory: backend
       go-version: "1.27.3"
 
   frontend:
     name: Frontend
-    uses: Rizz404/platform-workflows/.github/workflows/ci-node.yaml@039c30386402e7df67b3e0f226228f59a0703982 # v0.5.0
+    uses: Rizz404/platform-workflows/.github/workflows/ci-node.yaml@9aa62bd024f67f09696b01b187d38682eb11efaa # v0.7.0-rc.2
     with:
       working-directory: frontend
       node-version: "26.13.1"
       run-lint: true
       run-tests: false
 
+  source-security:
+    name: Source Security
+    permissions:
+      contents: read
+    uses: Rizz404/platform-workflows/.github/workflows/source-security.yaml@9aa62bd024f67f09696b01b187d38682eb11efaa # v0.7.0-rc.2
+
   container:
     name: Container
-    needs: [backend, frontend]
+    needs: [plan, backend, frontend, source-security]
+    if: >-
+      ${{ !cancelled() && needs.backend.result == 'success' && needs.frontend.result == 'success' && needs.source-security.result == 'success' &&
+          ((github.event_name == 'pull_request' && needs.plan.result == 'success' && needs.plan.outputs.container-required == 'true') ||
+           (github.event_name != 'pull_request' && needs.plan.result == 'skipped')) }}
     permissions:
       contents: read
       id-token: write
       attestations: write
-    uses: Rizz404/platform-workflows/.github/workflows/container-release.yaml@ef9f02861802fa153f8e91aedc43573cbfb4767b
+    uses: Rizz404/platform-workflows/.github/workflows/container-release.yaml@9aa62bd024f67f09696b01b187d38682eb11efaa # v0.7.0-rc.2
     with:
       image-name: docker.io/rizz404/lrc-translate
       context: .
@@ -44,7 +69,19 @@ jobs:
       smoke-env: |
         TRANSLATE_PROVIDER=libretranslate
         LIBRETRANSLATE_URL=http://127.0.0.1:5000
-      publish: true
-      registry-username: ${{ vars.DOCKERHUB_USERNAME }}
+      publish: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     secrets:
-      registry-token: ${{ secrets.DOCKERHUB_TOKEN }}
+      registry-token: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.DOCKERHUB_TOKEN || '' }}
+
+  test:
+    name: Build and Test
+    needs: [plan, backend, frontend, source-security, container]
+    if: ${{ always() }}
+    permissions: {}
+    uses: Rizz404/platform-workflows/.github/workflows/ci-gate.yaml@9aa62bd024f67f09696b01b187d38682eb11efaa # v0.7.0-rc.2
+    with:
+      language-results: '["${{ needs.backend.result }}","${{ needs.frontend.result }}"]'
+      security-result: ${{ needs.source-security.result }}
+      plan-result: ${{ needs.plan.result }}
+      container-required: ${{ needs.plan.outputs.container-required }}
+      container-result: ${{ needs.container.result }}
