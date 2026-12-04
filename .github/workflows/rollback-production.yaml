@@ -1,0 +1,29 @@
+name: Rollback production
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  attestations: read
+
+concurrency:
+  group: platform-cd
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  rollback:
+    if: github.ref == 'refs/heads/main'
+    uses: Rizz404/platform-workflows/.github/workflows/rollback.yaml@31e57f5f38d960d1c29f98e136adc77db7b0b328
+    secrets:
+      CD_SSH_KEY: ${{ secrets.CD_SSH_KEY }}
+      CD_KNOWN_HOSTS: ${{ secrets.CD_KNOWN_HOSTS }}
+
+  record:
+    needs: rollback
+    if: false
+    uses: Rizz404/platform-workflows/.github/workflows/deployment-record.yaml@31e57f5f38d960d1c29f98e136adc77db7b0b328
+    with:
+      evidence: ${{ needs.rollback.outputs.evidence }}
