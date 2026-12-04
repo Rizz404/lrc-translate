@@ -45,12 +45,17 @@ jobs:
   delivery:
     name: Delivery
     needs: [container, test]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: >-
+      ${{ !cancelled() &&
+          github.event_name == 'push' &&
+          github.ref == 'refs/heads/main' &&
+          needs.container.result == 'success' &&
+          needs.test.result == 'success' }}
     permissions:
       contents: read
       actions: read
       attestations: read
-    uses: Rizz404/platform-workflows/.github/workflows/delivery.yaml@9aa62bd024f67f09696b01b187d38682eb11efaa # v0.7.0-rc.2
+    uses: Rizz404/platform-workflows/.github/workflows/delivery.yaml@9aa62bd024f67f09696b01b187d38682eb11efaa
     with:
       policy: manual
       metadata: ${{ needs.container.outputs.metadata }}
