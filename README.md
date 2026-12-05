@@ -101,3 +101,5 @@ Cara pakai `localllm`: set `LOCAL_LLM_URL=<url server kamu>` (misal URL ngrok, t
 Scrape+align (import terjemahan dari situs lirik eksternal, lihat `ScrapePanel` di editor) tetap ada sebagai **opsi terakhir, manual** — dipakai kalau Gemini/LibreTranslate belum cukup (mis. butuh terjemahan siap-pakai yang sudah published). Hasilnya selalu ditandai "perlu dicek": alignment itu heuristik posisi, pernah menghasilkan baris salah pasang tanpa kelihatan jelas per-baris (lihat `docs/backend/fixes-2026-08-25-scrape-alignment.md` poin 3 untuk detail insidennya).
 
 Cache translation (`translation_cache` table) di-namespace per provider yang benar-benar dipakai (bukan raw `TRANSLATE_PROVIDER`, yang bisa kosong saat auto-resolve), jadi gonta-ganti provider gak bakal ke-mix atau kepakein hasil cache dari provider lain — translate ulang otomatis dipicu untuk baris yang belum pernah diterjemahkan oleh provider yang lagi aktif.
+
+Production releases use the shared deployment workflow.
