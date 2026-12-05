@@ -103,3 +103,5 @@ Scrape+align (import terjemahan dari situs lirik eksternal, lihat `ScrapePanel` 
 Cache translation (`translation_cache` table) di-namespace per provider yang benar-benar dipakai (bukan raw `TRANSLATE_PROVIDER`, yang bisa kosong saat auto-resolve), jadi gonta-ganti provider gak bakal ke-mix atau kepakein hasil cache dari provider lain — translate ulang otomatis dipicu untuk baris yang belum pernah diterjemahkan oleh provider yang lagi aktif.
 
 Production releases use the shared deployment workflow.
+
+Staging deployment is automated.
