@@ -107,3 +107,5 @@ Production releases use the shared deployment workflow.
 Staging deployment is automated.
 
 Production promotion uses a verified release.
+
+Shared CI validates low-risk changes.
