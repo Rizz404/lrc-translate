@@ -105,3 +105,5 @@ Cache translation (`translation_cache` table) di-namespace per provider yang ben
 Production releases use the shared deployment workflow.
 
 Staging deployment is automated.
+
+Production promotion uses a verified release.
