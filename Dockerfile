@@ -34,8 +34,8 @@ FROM docker.io/library/alpine:3.24@sha256:0f49f331d9212aff11b932863be4eb01cdf962
 # tzdata: correct local time in logs.
 RUN apk upgrade --no-cache \
     && apk add --no-cache ca-certificates tzdata \
-    && addgroup -S -g 101 app \
-    && adduser -S -u 100 -G app app
+    && addgroup -g 10001 app \
+    && adduser -D -H -u 10001 -G app app
 
 WORKDIR /app
 COPY --from=backend-build /out/server ./server
@@ -48,10 +48,10 @@ ENV PORT=8080 \
     DB_DSN=/app/data/db.sqlite
 
 RUN mkdir -p /app/data && chown -R app:app /app
-USER 100:101
+USER 10001:10001
 
-RUN test "$(id -u)" = "100" \
-    && test "$(id -g)" = "101" \
+RUN test "$(id -u)" = "10001" \
+    && test "$(id -g)" = "10001" \
     && test -w /app/data
 
 EXPOSE 8080
