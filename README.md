@@ -170,3 +170,64 @@ maintenance. Database backups are never restored automatically.
 
 The application supports Docker and rootless Podman.
 The production deployment executor currently uses Docker Compose.
+
+
+## Deployment
+
+This application uses the shared CI/CD platform.
+
+### Managed deployment
+
+Production deployments are managed through GitHub Actions and the
+shared deployment runtime.
+
+The normal development workflow is:
+
+1. Create a feature branch.
+2. Implement and test changes.
+3. Open a pull request.
+4. Wait for required CI checks.
+5. Squash merge into main.
+
+After merging, the pipeline automatically performs:
+
+- Full CI validation.
+- Container build and security scanning.
+- Image publication and signed build provenance.
+- Release metadata generation.
+- Staging deployment and verification.
+- Production promotion using the same immutable image.
+- Deployment record synchronization.
+
+Manual production promotion and rollback are available through
+GitHub Actions when needed.
+
+Do not manually rebuild or redeploy containers on a target managed
+by the shared deployment runtime.
+
+### Standalone and local deployment
+
+The root docker-compose.yml provides a standalone build-based stack
+for local development and independent self-hosting.
+
+It is separate from the managed production deployment configuration.
+
+### Deployment configuration files
+
+| File                    | Responsibility                                                        |
+| ----------------------- | --------------------------------------------------------------------- |
+| Dockerfile              | Build the application image                                           |
+| docker-compose.yml      | Standalone and local development                                      |
+| compose.staging.yaml    | Managed staging configuration, resource limits and monitoring network |
+| compose.production.yaml | Managed production configuration                                      |
+| .env.example            | Application environment contract                                      |
+
+Additional trusted runtime configuration, release overrides, storage
+identity configuration, and deployment evidence are managed on the
+target server through platform-infra.
+
+The managed staging environment requires the external Docker network
+`lrc-staging-metrics` for centralized monitoring.
+
+The deployment runtime manages additional storage identity and
+immutable release overrides on the target server.
