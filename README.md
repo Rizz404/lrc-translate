@@ -1,233 +1,304 @@
-# lrc-translate
+# LRC Translate
 
-Multi-line synced lyrics translator. Lihat [plan.md](plan.md) untuk alur/fitur produk dan [plan-extended.md](plan-extended.md) untuk rencana implementasi teknis (stack, skema DB, milestone).
+Web application for building multi-line synced lyrics (`.lrc`). It imports
+time-synced lyrics from [LRCLIB](https://lrclib.net), lets you edit lines and
+timestamps, adds translations and Japanese romanization per line, and exports
+the result as an LRC file.
 
-## Menjalankan secara lokal
+## Features
 
-### Backend (Go)
+- Search LRCLIB and import a synced track.
+- Edit original lyrics, translations, romanization, and timestamps per line,
+  with per-line revert and full track reset.
+- Translate all or selected lines with a local OpenAI-compatible LLM, Google
+  Gemini, or LibreTranslate. Results are cached per provider.
+- Romanize Japanese lyrics with the Kagome tokenizer.
+- Import published translations from external lyric pages and align them to
+  the track. Imported lines are always marked for review.
+- Copy or download the result as `.lrc`.
+- English and Indonesian user interface.
 
+## Architecture
+
+```text
+Browser (React SPA)
+   │  /api/*
+   ▼
+Go backend (Gin) ── SQLite (tracks, lines, translation cache)
+   ├─ LRCLIB API                      lyrics search and import
+   ├─ Local LLM / Gemini / LibreTranslate   translation
+   ├─ Kagome + kana                   romanization
+   └─ External lyric pages            scrape and align
 ```
+
+In production a single container image runs the Go server, which also serves
+the built frontend (`STATIC_DIR`) with an SPA fallback. Prometheus metrics are
+served on a separate, unpublished listener when `METRICS_ADDR` is set.
+
+### Translation providers
+
+The provider is selected once at startup:
+
+1. `localllm` when `LOCAL_LLM_URL` is set (any OpenAI-compatible chat
+   completions server, such as LM Studio or Ollama).
+2. `gemini` when `GEMINI_API_KEY` is set.
+3. `libretranslate` otherwise.
+
+Set `TRANSLATE_PROVIDER` to `localllm`, `gemini`, or `libretranslate` to force
+a provider. A provider change requires a restart; there is no automatic
+runtime fallback. Both LLM providers use the same prompt, which asks for
+natural, lyric-style translations. `GET /api/health` reports the active
+provider and model.
+
+### Scraping and alignment
+
+Before fetching a page, the backend checks the site's `robots.txt` and
+rejects disallowed URLs. Generic pages use readability-style text
+extraction. Pages from `utatime.com` use a dedicated parser that reads the
+original, translation, and romaji blocks; the frontend can also guess a
+utatime URL from the title and artist, with manual URL input as a fallback.
+
+Alignment uses positional matching when line counts are equal, block-based
+matching when blank-line blocks match, and proportional mapping otherwise.
+Romaji from utatime replaces automatic romanization on aligned lines.
+
+## Technology Stack
+
+| Layer | Technology |
+| --- | --- |
+| Backend | Go, Gin, GORM with `glebarez/sqlite` (pure Go), goquery, Kagome, `robotstxt`, Prometheus client |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Query, Zustand, React Router, i18next, Motion |
+| Tooling | Air (backend live reload), Oxlint, `concurrently` |
+| Runtime | Single Alpine image, non-root user (UID 10001), optional self-hosted LibreTranslate |
+
+## Repository Structure
+
+```text
+backend/
+  cmd/server/          Entry point and provider selection
+  internal/
+    httpapi/           HTTP handlers and router
+    db/                Database setup and models
+    lrc/ lrclib/       LRC parsing and LRCLIB client
+    localllm/ gemini/ libretranslate/ llmprompt/   Translation providers
+    romanize/          Japanese romanization
+    scrape/ align/     Lyric page scraping and alignment
+    observability/     Prometheus metrics
+frontend/src/          React application (pages, components, stores, i18n)
+Dockerfile             Multi-stage build of frontend and backend
+docker-compose.yml     Standalone stack (app + LibreTranslate)
+compose.staging.yaml   Managed staging deployment
+compose.production.yaml Managed production deployment
+deploy/smoke.env       Environment for container smoke tests
+```
+
+## Prerequisites
+
+- Go 1.26.5 or later (CI uses 1.27.3)
+- Node.js with npm (CI uses 26.13.1)
+- [Air](https://github.com/air-verse/air) for `npm run dev` at the repository root
+- Docker or Podman for the standalone stack or a local LibreTranslate
+
+## Local Development
+
+### Configure
+
+```sh
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+```
+
+The Vite dev server proxies `/api` to `http://localhost:8500`. Set `PORT=8500`
+in `backend/.env`, or set `VITE_API_BASE_URL` in `frontend/.env` to point at a
+different backend address.
+
+Configure at least one translation provider in `backend/.env`. The default
+`LIBRETRANSLATE_URL=https://libretranslate.com` requires a paid API key; for a
+free alternative, run LibreTranslate locally:
+
+```sh
+docker compose run -d --name libretranslate-dev -p 5000:5000 libretranslate
+```
+
+Then set `LIBRETRANSLATE_URL=http://localhost:5000`. The first start downloads
+language models, which can take several minutes.
+
+### Run
+
+Backend and frontend together, with live reload:
+
+```sh
+npm install
+npm --prefix frontend install
+npm run dev
+```
+
+Or run them separately:
+
+```sh
 cd backend
-cp .env.example .env   # sesuaikan kalau perlu
 go run ./cmd/server
 ```
 
-Berjalan di `http://localhost:8080`. Database SQLite dibuat otomatis di `backend/data/db.sqlite` (di-gitignore).
-
-Test: `go test ./...`
-
-### Frontend (React + Vite)
-
-```
+```sh
 cd frontend
-cp .env.example .env   # sesuaikan kalau perlu
 npm install
 npm run dev
 ```
 
-Berjalan di `http://localhost:5173`.
+The frontend runs on `http://localhost:5173`. The SQLite database is created
+at `backend/data/db.sqlite`.
 
-## Status implementasi
+## Configuration
 
-- [x] Milestone 0 — Scaffolding (Go module + Vite React TS project)
-- [x] Milestone 1 — Cari lagu → import LRC dari LRCLIB → edit manual per baris → copy/download `.lrc`
-- [x] Milestone 2 — Terjemahan MT (LibreTranslate) + romanisasi (kagome/gojp-kana) + tag `method` + revert
-- [x] Milestone 3 — Scraping + alignment heuristik (Cabang C)
-- [ ] Milestone 4 — AI/LLM (Cabang B) — ditunda, skema data sudah siap (`method: "ai"`)
+The backend reads environment variables and, in local development,
+`backend/.env`.
 
-### Catatan desain Milestone 3 (scraping)
+| Variable | Default | Description |
+| --- | --- | --- |
+| `PORT` | `8080` | HTTP port |
+| `DB_DRIVER` | `sqlite` | Database driver (only `sqlite` is supported) |
+| `DB_DSN` | `data/db.sqlite` | SQLite database path |
+| `LRCLIB_BASE_URL` | `https://lrclib.net/api` | LRCLIB API base URL |
+| `TRANSLATE_PROVIDER` | empty (auto) | `localllm`, `gemini`, or `libretranslate` |
+| `LOCAL_LLM_URL` | empty | OpenAI-compatible server URL without `/v1` |
+| `LOCAL_LLM_API_KEY` | empty | Bearer token, if the server requires one |
+| `LOCAL_LLM_MODEL` | see `.env.example` | Model ID as reported by `GET /v1/models` |
+| `GEMINI_API_KEY` | empty | Google AI Studio API key |
+| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model |
+| `LIBRETRANSLATE_URL` | `https://libretranslate.com` | LibreTranslate endpoint |
+| `LIBRETRANSLATE_API_KEY` | empty | LibreTranslate API key, if required |
+| `ALLOWED_ORIGIN` | `http://localhost:5173` | CORS origin for cross-origin API use |
+| `STATIC_DIR` | empty | Directory of the built frontend to serve |
+| `METRICS_ADDR` | empty (disabled) | Metrics listener address, for example `:9091` |
 
-Rencana awal (`plan.md`) menyontohkan auto-scrape dari database lirik seperti Fandom Wiki. Saat implementasi, kandidat-kandidat itu ternyata tidak bisa dipakai:
-- **lyricstranslate.com** — robots.txt-nya eksplisit melarang bot AI (`anthropic-ai`, `Claude-Web`, `ClaudeBot`, dll)
-- **Fandom** — diproteksi Cloudflare, bahkan `robots.txt`-nya sendiri gagal diakses
-- **Genius** — diblokir oleh tool fetch yang dipakai
+The standalone Compose stack also reads `APP_PORT`, `LT_LOAD_ONLY` (default
+`ja,en,id`; do not set it to an empty value), and `LT_THREADS` (default `3`)
+from the root `.env`. See [`.env.example`](.env.example).
 
-Karena itu backend melakukan **cek robots.txt otomatis** untuk URL manapun sebelum scrape (`backend/internal/scrape/scrape.go`) — kalau situsnya melarang, request ditolak dengan pesan jelas. Ekstraksi tekstnya generik (readability-style: ambil teks dari elemen blok, buang nav/header/footer/script/style) untuk URL sembarang.
+Never commit API keys. `.env` files are ignored by Git and excluded from the
+Docker build context.
 
-**utatime.com** kemudian ditambahkan sebagai sumber khusus (`backend/internal/scrape/utatime.go`) karena strukturnya sangat cocok: tiap halaman lirik punya blok `#Original` dan `#Translations` dengan baris `<span class="line-text">` yang sudah sejajar 1:1 per bahasa — parser presisi dipakai otomatis begitu URL-nya dikenali dari domain `utatime.com`. Tapi search API resmi mereka (`/music-api/site/v1/search`) dan sitemap-nya diproteksi Cloudflare bot-challenge, dan robots.txt-nya sendiri (walau permisif untuk `*`) ternyata dibarengi rate-limit agresif — beberapa kali fetch berturut-turut saat riset langsung kena 403 sementara. Karena itu discovery-nya **tebak URL dari judul+artist dulu (best-effort, sering meleset khususnya untuk nama artis Jepang yang di-romanisasi beda dari LRCLIB), fallback ke paste link manual kalau tebakannya gagal** — lihat tombol "Cari otomatis (utatime.com)" di `ScrapePanel.tsx`.
+## API
 
-Heuristik alignment (`internal/align/align.go`) punya 3 tingkat: posisional 1:1 (kalau jumlah baris persis sama), block-based (kalau jumlah blok yang dipisah baris kosong sama), fallback proporsional (stretch/kompresi index, dengan rounding — bukan floor — biar duplikasi tidak menumpuk di baris-baris awal). Walau begitu, kalau sumber terjemahan menggabung beberapa baris asli jadi satu kalimat (umum terjadi), hasilnya akan drift dari titik itu — makanya **hasil Cabang C selalu ditandai "perlu dicek"**, tidak pernah dianggap final tanpa review manual.
+All endpoints are under `/api`.
 
-Selain terjemahan, halaman utatime.com juga punya romanisasi resmi (tab `#Romaji`) yang kualitasnya lebih baik dari romanizer kita sendiri (kagome+gojp/kana) — jadi begitu align dijalankan, `Line.Romanized` ikut di-align dari sumber itu dan **menggantikan** hasil romanizer otomatis pada baris yang berhasil di-align (independen dari alignment terjemahan, karena pembagian barisnya bisa beda).
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/health` | Health status and active translation provider |
+| `GET` | `/search` | Search LRCLIB |
+| `GET` | `/tracks` | List saved tracks |
+| `POST` | `/tracks/import` | Import a track from LRCLIB |
+| `GET`, `PUT`, `DELETE` | `/tracks/:id` | Read, update, or delete a track |
+| `PUT` | `/tracks/:id/lines/:lineId` | Update a line |
+| `POST` | `/tracks/:id/lines/:lineId/revert` | Revert a line |
+| `POST` | `/tracks/:id/reset` | Reset a track to its imported state |
+| `POST` | `/tracks/:id/translate` | Translate all or selected lines |
+| `POST` | `/tracks/:id/translate/clear` | Remove translations |
+| `POST` | `/tracks/:id/romanize` | Romanize lines |
+| `POST` | `/tracks/:id/scrape` | Fetch a translation from a lyric page |
+| `POST` | `/tracks/:id/align` | Align scraped lines to the track |
 
-## Deploy dengan Docker (Plesk)
+When enabled, `GET /metrics` on `METRICS_ADDR` exposes
+`http_server_requests_total` and `http_server_request_duration_seconds`.
 
-Repo ini punya satu `Dockerfile` (root) yang build frontend (Vite) dan backend (Go) lalu menghasilkan **satu image**: binary Go yang sekaligus menyajikan hasil build frontend (static files + SPA fallback ke `index.html`, lihat `STATIC_DIR` di `backend/internal/httpapi/router.go`). `docker-compose.yml` (root) mendefinisikan stack produksinya: service `app` (image di atas) + service `libretranslate` (self-hosted, supaya translate tidak bergantung ke API key berpusat libretranslate.com — lihat bagian di bawah).
+## Testing
 
-### Via Plesk Docker extension
-
-1. Push/clone repo ini ke server (atau upload lewat File Manager Plesk).
-2. Buka **Docker → Stacks** di Plesk, buat stack baru, arahkan ke `docker-compose.yml` di direktori project (atau tempel isinya).
-3. Sebelum deploy, siapkan `.env` di direktori yang sama dengan `docker-compose.yml`:
-   ```
-   cp .env.example .env   # sesuaikan APP_PORT dll bila perlu
-   ```
-4. Deploy stack. First run akan build image (bisa beberapa menit) dan libretranslate akan mengunduh model bahasa (bisa beberapa GB, cukup sekali karena disimpan di named volume `libretranslate-data`).
-5. Container `app` publish ke `127.0.0.1:${APP_PORT:-8080}` (host). Di **Websites & Domains**, pilih domain yang mau dipakai → set domain itu ke mode proxy/reverse-proxy ke `127.0.0.1:8080` (atau tambahkan Nginx directive tambahan seperti `proxy_pass http://127.0.0.1:8080;`) supaya lalu lintas HTTPS Plesk diteruskan ke container.
-6. Data (SQLite + database lirik) persisten di named volume `app-data` (`/app/data/db.sqlite` di dalam container) — aman terhadap rebuild/redeploy image, cuma hilang kalau volume-nya sendiri dihapus.
-
-### Via CLI (SSH ke server)
-
+```sh
+cd backend
+go test ./...
 ```
-cp .env.example .env   # sesuaikan bila perlu
+
+```sh
+cd frontend
+npm run lint
+npm run build
+```
+
+The frontend has no automated test suite; CI runs lint and build only.
+
+## Container
+
+Build and run the standalone stack (application and self-hosted
+LibreTranslate):
+
+```sh
+cp .env.example .env
 docker compose up -d --build
 ```
 
-Update ke versi baru: `git pull && docker compose up -d --build`.
+The application is published on `APP_PORT` (default `8080`). Data is stored in
+the `app-data` volume and LibreTranslate models in `libretranslate-data`. The
+image runs as a non-root user and includes a health check on `/api/health`.
+When exposing the stack publicly, place it behind a reverse proxy with HTTPS.
 
-## ⚠️ LibreTranslate: instance publik sekarang butuh API key
+## CI/CD
 
-Per Agustus 2026, `https://libretranslate.com` **menolak request tanpa API key berbayar** (`Visit https://portal.libretranslate.com to get an API key`). Beberapa mirror publik lama (`translate.argosopentech.com`, `translate.terraprint.co`, dll) sudah mati/tidak stabil. Client sudah menangani ini dengan benar (error 400 tidak di-retry, pesan error jelas ditampilkan ke user) — ini keterbatasan layanan eksternal, bukan bug di kode.
+CI uses the shared workflows from
+[platform-workflows](https://github.com/Rizz404/platform-workflows), pinned to
+`v0.7.1` by commit SHA in [`.github/workflows/ci.yaml`](.github/workflows/ci.yaml).
 
-Opsi:
-1. **Self-host via Docker untuk dev lokal** (butuh Docker terpasang — belum ada di mesin dev ini). `docker-compose.yml` di root berisi stack produksi lengkap (app + libretranslate — lihat bagian "Deploy dengan Docker" di atas), dengan port libretranslate **tidak** dipublish ke host secara default (biar tidak ke-expose publik saat production). Untuk dev lokal, jalankan service libretranslate-nya saja dan publish portnya, backend/frontend tetap jalan native seperti biasa (`go run`, `npm run dev`):
-   ```
-   docker compose run -d --name libretranslate-dev -p 5000:5000 libretranslate
-   ```
-   (atau uncomment blok `ports:` di `docker-compose.yml` lalu `docker compose up -d libretranslate`). Set `LIBRETRANSLATE_URL=http://localhost:5000` di `backend/.env`. First-run akan mengunduh model bahasa (butuh waktu & disk cukup besar).
-2. **Beli API key** dari [portal.libretranslate.com](https://portal.libretranslate.com) dan set `LIBRETRANSLATE_API_KEY` di `backend/.env`.
-3. Cari mirror publik gratis yang masih hidup (cek [community.libretranslate.com](https://community.libretranslate.com)).
+| Job | Description |
+| --- | --- |
+| Backend | Go formatting, `go vet`, tests, build, and module verification |
+| Frontend | `npm ci`, Oxlint, build, and `npm audit` |
+| Source Security | Trivy secret and dependency scan |
+| PR validation plan | Skips container validation only for reviewed low-risk edits |
+| Container | Image build, Trivy scan, SBOM, smoke test, publish to `docker.io/rizz404/lrc-translate`, signed provenance, release metadata |
+| Build and Test | Required aggregate status check |
+| Delivery | Automatic staging and production deployment with deployment records |
 
-## Prioritas provider translate: LLM lokal → Gemini → LibreTranslate → scrape (KISS, 2026-08-31)
+Container validation can be skipped on pull requests that only modify
+`README.md`, `docs/*.md`, frontend `ts`/`tsx`/`css` sources, or Go files in
+`backend/internal/align`, `gemini`, or `httpapi`. Pushes to `main` always run
+the full pipeline.
 
-LibreTranslate itu NMT klasik — gratis dan self-hostable, tapi hasilnya cenderung harfiah kata-per-kata, kurang cocok buat lirik lagu yang butuh nuansa/gaya bahasa natural. Backend punya dua provider LLM alternatif, keduanya pakai prompt yang sama (`backend/internal/llmprompt`) yang diarahkan buat nerjemahin "kayak lirik lagu", bukan literal:
-- `localllm` (`backend/internal/localllm`) — server OpenAI-compatible yang kamu host sendiri (LM Studio, Ollama, dll), biasanya diakses lewat tunnel (ngrok) karena gak publicly routable sendiri. **Prioritas pertama** kalau dikonfigurasi: gratis/unlimited karena jalan di hardware sendiri, gak kena rate limit/kuota harian kayak layanan cloud.
-- `gemini` (`backend/internal/gemini`) — LLM Gemini via [Google AI Studio](https://aistudio.google.com/apikey) (ada free tier). Prioritas kedua, dipakai kalau `localllm` gak dikonfigurasi.
+### Workflow
 
-Cara pakai `localllm`: set `LOCAL_LLM_URL=<url server kamu>` (misal URL ngrok, tanpa `/v1` di akhir), `LOCAL_LLM_API_KEY` kalau server-nya butuh Bearer token (mis. LM Studio dengan "require API key" aktif), dan `LOCAL_LLM_MODEL` sesuai id model persis seperti yang muncul di `GET /v1/models` server kamu. Cara pakai `gemini`: set `GEMINI_API_KEY=<key kamu>` (di `backend/.env` untuk lokal, atau di env vars stack Portainer untuk production — **jangan** commit API key ke git). `GEMINI_MODEL` opsional, default `gemini-2.5-flash`.
+1. Create a feature branch from `main` and open a pull request.
+2. Wait for the **Build and Test** check to pass.
+3. Squash merge into `main`.
+4. The pipeline publishes the image, deploys it to staging, verifies it, and
+   promotes the same image digest to production.
 
-**Biarkan `TRANSLATE_PROVIDER` kosong/unset** — backend otomatis pakai `localllm` kalau `LOCAL_LLM_URL` terisi, jatuh ke `gemini` kalau tidak tapi `GEMINI_API_KEY` terisi, dan jatuh ke LibreTranslate kalau keduanya kosong (lihat `backend/cmd/server/main.go`). Ini cuma keputusan startup, bukan retry otomatis saat runtime — kalau provider yang aktif bermasalah di tengah sesi (server lokal/tunnel down, atau Gemini kehabisan kuota harian — lihat `docs/backend/fixes-2026-08-25-scrape-alignment.md` poin 8), pemulihan tercepat adalah set `TRANSLATE_PROVIDER=<provider lain>` eksplisit lalu restart server, bukan menunggu auto-retry.
+### Operational workflows
 
-Scrape+align (import terjemahan dari situs lirik eksternal, lihat `ScrapePanel` di editor) tetap ada sebagai **opsi terakhir, manual** — dipakai kalau Gemini/LibreTranslate belum cukup (mis. butuh terjemahan siap-pakai yang sudah published). Hasilnya selalu ditandai "perlu dicek": alignment itu heuristik posisi, pernah menghasilkan baris salah pasang tanpa kelihatan jelas per-baris (lihat `docs/backend/fixes-2026-08-25-scrape-alignment.md` poin 3 untuk detail insidennya).
-
-Cache translation (`translation_cache` table) di-namespace per provider yang benar-benar dipakai (bukan raw `TRANSLATE_PROVIDER`, yang bisa kosong saat auto-resolve), jadi gonta-ganti provider gak bakal ke-mix atau kepakein hasil cache dari provider lain — translate ulang otomatis dipicu untuk baris yang belum pernah diterjemahkan oleh provider yang lagi aktif.
-
-
-## CI/CD and Deployment
-
-This project uses the shared CI/CD platform provided by
-[Rizz404/platform-workflows](https://github.com/Rizz404/platform-workflows).
-
-### Development Workflow
-
-1. Create a feature branch from `main`.
-2. Implement and test the changes locally.
-3. Open a pull request.
-4. Wait for all required validation checks to pass.
-5. Squash and merge the pull request into `main`.
-
-Pull requests use risk-based validation:
-
-- Low-risk changes run language checks, source security checks,
-  and required validation gates.
-- High-risk or unclassified changes also run container build,
-  security scanning, and runtime smoke tests.
-- Pull requests never publish or deploy release images.
-
-### Automatic Delivery
-
-Every successful push to `main` runs the complete release pipeline:
-
-1. Application tests and source security scanning.
-2. Container build, vulnerability scanning, and SBOM generation.
-3. Image publication and signed build provenance.
-4. Automatic release metadata generation.
-5. Automatic staging deployment and verification.
-6. Automatic production promotion when compatibility gates pass.
-7. Deployment record synchronization to `platform-infra`.
-
-Staging and production use the same immutable OCI image digest.
-
-Developers do not need to provide image digests, commit SHAs,
-release metadata, or staging run IDs manually.
-
-### Operational Workflows
-
-| Workflow                      | Purpose                                           |
-| ----------------------------- | ------------------------------------------------- |
-| Continuous Integration        | Automatic validation and delivery                 |
-| Deploy production             | Manually promote an eligible staged release       |
-| Rollback production           | Restore the previous verified application release |
-| Synchronize deployment record | Reconcile deployment records without redeploying  |
-
-Manual workflows are available for operational recovery and are not
-required during normal development.
-
-### Deployment Safety
-
-The shared deployment runtime enforces:
-
-- Restricted SSH authorization.
-- Serialized application lifecycle operations.
-- Verified release identity and ordering.
-- Pre-deployment backups.
-- Runtime and health verification.
-- Database compatibility checks.
-- Recovery to the previous image when safe.
-
-Incompatible database migrations require controlled operator
-maintenance. Database backups are never restored automatically.
-
-The application supports Docker and rootless Podman.
-The production deployment executor currently uses Docker Compose.
-
+| Workflow | Purpose |
+| --- | --- |
+| Deploy production | Promote the release currently active in staging |
+| Rollback production | Restore the previous verified production release |
+| Synchronize deployment record | Reconcile the record in platform-infra without redeploying |
 
 ## Deployment
 
-This application uses the shared CI/CD platform.
+Staging and production run on a host managed by
+[platform-infra](https://github.com/Rizz404/platform-infra). The deployment
+runtime backs up the SQLite database, applies the release image, verifies
+health, and recovers the previous image on failure. Do not rebuild or restart
+managed containers manually.
 
-### Managed deployment
+| File | Purpose |
+| --- | --- |
+| `compose.staging.yaml` | Application only, bound to `127.0.0.1:${APP_PORT:-18081}`, resource limits, joins the external `lrc-staging-metrics` network |
+| `compose.production.yaml` | Application and LibreTranslate, bound to `127.0.0.1:${APP_PORT:-8081}`, external data volumes and network |
 
-Production deployments are managed through GitHub Actions and the
-shared deployment runtime.
+Both files require `APP_IMAGE`. Staging also requires `APP_ENV_FILE`;
+production requires `APP_DATA_VOLUME`, `LIBRETRANSLATE_DATA_VOLUME`, and
+`APP_NETWORK`. These values and the release override are managed on the
+host.
 
-The normal development workflow is:
+## Monitoring
 
-1. Create a feature branch.
-2. Implement and test changes.
-3. Open a pull request.
-4. Wait for required CI checks.
-5. Squash merge into main.
+Staging metrics are scraped by
+[centralized-monitoring-deployment](https://github.com/Rizz404/centralized-monitoring-deployment)
+through the `lrc-staging-metrics` network (alias
+`lrc-translate-staging-metrics`, port `9091`). Production availability is
+checked with an HTTPS probe of `/api/health`.
 
-After merging, the pipeline automatically performs:
+## Related Repositories
 
-- Full CI validation.
-- Container build and security scanning.
-- Image publication and signed build provenance.
-- Release metadata generation.
-- Staging deployment and verification.
-- Production promotion using the same immutable image.
-- Deployment record synchronization.
-
-Manual production promotion and rollback are available through
-GitHub Actions when needed.
-
-Do not manually rebuild or redeploy containers on a target managed
-by the shared deployment runtime.
-
-### Standalone and local deployment
-
-The root docker-compose.yml provides a standalone build-based stack
-for local development and independent self-hosting.
-
-It is separate from the managed production deployment configuration.
-
-### Deployment configuration files
-
-| File                    | Responsibility                                                        |
-| ----------------------- | --------------------------------------------------------------------- |
-| Dockerfile              | Build the application image                                           |
-| docker-compose.yml      | Standalone and local development                                      |
-| compose.staging.yaml    | Managed staging configuration, resource limits and monitoring network |
-| compose.production.yaml | Managed production configuration                                      |
-| .env.example            | Application environment contract                                      |
-
-Additional trusted runtime configuration, release overrides, storage
-identity configuration, and deployment evidence are managed on the
-target server through platform-infra.
-
-The managed staging environment requires the external Docker network
-`lrc-staging-metrics` for centralized monitoring.
-
-The deployment runtime manages additional storage identity and
-immutable release overrides on the target server.
+| Repository | Role |
+| --- | --- |
+| [platform-workflows](https://github.com/Rizz404/platform-workflows) | Shared CI/CD workflows |
+| [platform-infra](https://github.com/Rizz404/platform-infra) | Deployment runtime and deployment records |
+| [centralized-monitoring-deployment](https://github.com/Rizz404/centralized-monitoring-deployment) | Metrics, dashboards, and alerts |
