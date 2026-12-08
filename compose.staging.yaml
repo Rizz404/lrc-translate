@@ -1,7 +1,11 @@
 services:
   app:
     image: "${APP_IMAGE:?APP_IMAGE is required}"
-    restart: unless-stopped
+    restart: "no"
+
+    mem_limit: 512m
+    cpus: 0.5
+    pids_limit: 128
 
     ports:
       - "127.0.0.1:${APP_PORT:-18081}:8080"
@@ -15,5 +19,16 @@ services:
     security_opt:
       - no-new-privileges:true
 
+    networks:
+      default: {}
+      lrc-staging-metrics:
+        aliases:
+          - lrc-translate-staging-metrics
+
 volumes:
   app-data:
+
+networks:
+  lrc-staging-metrics:
+    external: true
+    name: lrc-staging-metrics

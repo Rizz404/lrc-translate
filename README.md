@@ -214,15 +214,20 @@ It is separate from the managed production deployment configuration.
 
 ### Deployment configuration files
 
-| File | Responsibility |
-|---|---|
-| Dockerfile | Build the application image |
-| docker-compose.yml | Standalone and local development |
-| compose.deploy.yaml | Managed staging base configuration |
-| compose.smoke.yaml | Staging runtime constraints |
-| compose.production.yaml | Managed production configuration |
-| .env.example | Application environment contract |
+| File                    | Responsibility                                                        |
+| ----------------------- | --------------------------------------------------------------------- |
+| Dockerfile              | Build the application image                                           |
+| docker-compose.yml      | Standalone and local development                                      |
+| compose.staging.yaml    | Managed staging configuration, resource limits and monitoring network |
+| compose.production.yaml | Managed production configuration                                      |
+| .env.example            | Application environment contract                                      |
 
 Additional trusted runtime configuration, release overrides, storage
 identity configuration, and deployment evidence are managed on the
 target server through platform-infra.
+
+The managed staging environment requires the external Docker network
+`lrc-staging-metrics` for centralized monitoring.
+
+The deployment runtime manages additional storage identity and
+immutable release overrides on the target server.
