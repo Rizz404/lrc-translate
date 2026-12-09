@@ -3,21 +3,31 @@ services:
     image: "${APP_IMAGE:?APP_IMAGE is required}"
     restart: "no"
 
-    mem_limit: 512m
-    cpus: 0.5
-    pids_limit: 128
+    env_file:
+      - "${APP_ENV_FILE:?APP_ENV_FILE is required}"
 
     ports:
       - "127.0.0.1:${APP_PORT:-18081}:8080"
-
-    env_file:
-      - "${APP_ENV_FILE:?APP_ENV_FILE is required}"
 
     volumes:
       - app-data:/app/data
 
     security_opt:
       - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    mem_limit: 512m
+    cpus: 0.5
+    pids_limit: 128
+    stop_grace_period: 30s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
     networks:
       default: {}

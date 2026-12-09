@@ -1,44 +1,65 @@
-
 services:
   app:
     image: "${APP_IMAGE:?Application image digest is required}"
     pull_policy: never
     restart: unless-stopped
+
+    # Temporary compatibility with existing production volume ownership.
     user: "100:101"
-    mem_limit: 512m
-    cpus: 1.0
-    pids_limit: 128
-
-    security_opt:
-      - no-new-privileges:true
-
-    ports:
-      - "127.0.0.1:${APP_PORT:-8081}:8080"
 
     environment:
       DB_DRIVER: sqlite
       DB_DSN: /app/data/db.sqlite
+
       LRCLIB_BASE_URL: https://lrclib.net/api
+
+      TRANSLATE_PROVIDER: ${TRANSLATE_PROVIDER:-}
+
       LIBRETRANSLATE_URL: http://libretranslate:5000
       LIBRETRANSLATE_API_KEY: ${LIBRETRANSLATE_API_KEY:-}
-      TRANSLATE_PROVIDER: ${TRANSLATE_PROVIDER:-}
+
       LOCAL_LLM_URL: ${LOCAL_LLM_URL:-}
       LOCAL_LLM_API_KEY: ${LOCAL_LLM_API_KEY:-}
       LOCAL_LLM_MODEL: "${LOCAL_LLM_MODEL:-Qwen3.6 35B A3B Uncensored HauhauCS Aggressive Q5 K P (modified)}"
+
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+
       ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-http://localhost:8080}
+
+    ports:
+      - "127.0.0.1:${APP_PORT:-8081}:8080"
 
     volumes:
       - app-data:/app/data
 
     depends_on:
-      - libretranslate
+      libretranslate:
+        condition: service_started
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 128
+    stop_grace_period: 30s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   libretranslate:
     image: docker.io/libretranslate/libretranslate@sha256:bc959dad2dd690eca6d22bcfb3f0f9f07892aa5af11dbb3007cd412c8cc6a4c0
     pull_policy: never
     restart: unless-stopped
+
+    # Temporary compatibility with existing model volume ownership.
     user: root
 
     environment:
@@ -47,6 +68,14 @@ services:
 
     volumes:
       - libretranslate-data:/home/libretranslate/.local/share
+
+    stop_grace_period: 30s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   app-data:
