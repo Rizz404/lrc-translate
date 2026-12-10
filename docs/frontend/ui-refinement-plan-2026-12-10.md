@@ -4,6 +4,22 @@
 >
 > Dasar temuan: review statis kode di `frontend/src` (halaman Search, Editor, dan komponennya). Belum ada pemeriksaan visual di browser atau perangkat nyata. Fase 0 memverifikasi temuan itu sebelum ada perubahan.
 
+## Status (2026-12-10)
+
+Fase 0-4 sudah dikerjakan di branch `feat/ui-refinement`. Keputusan yang diambil saat implementasi:
+
+- **B1** diperbaiki. Glow dan gradien logo kembali ke peach; teks `warning-400` kembali berwarna.
+- **R1:** `PUT /tracks/:id/lines/:lineId` menerima `"needs_review": false`. Metode baris (MT/AI/scrape) tidak berubah. Tes: [update_line_test.go](../../backend/internal/httpapi/update_line_test.go). Tanpa "batalkan" dan tanpa "tandai semua" (keputusan terbuka 2 dijawab: belum perlu).
+- **R2:** komponen [ReviewNavigator.tsx](../../frontend/src/components/ReviewNavigator.tsx) loncat ke baris berikutnya/sebelumnya dan memfokuskan barisnya tanpa membuka keyboard.
+- **M2:** bukan menu atau bottom sheet. Di bawah `sm`, toolbar tidak lagi sticky; yang sticky hanya ReviewNavigator satu baris. Di `sm` ke atas toolbar tetap sticky dan navigator ada di dalamnya. Ini menjawab keputusan terbuka 3 dengan perubahan paling kecil.
+- **M1/M3:** aturan global di [index.css](../../frontend/src/index.css): field minimal 16px dan utility `tap` (target 44px), keduanya hanya untuk `pointer: coarse`. Desktop tidak berubah.
+- **A3:** `:focus-visible` global di `@layer base`, dan ring fokus input dinaikkan dari 15% ke 40%.
+- **Kontras:** `neutral-500` dinaikkan dari L 0.55 ke 0.60 (sekitar 4.0:1 jadi 5.0:1 di atas `neutral-950`). Placeholder dipindah dari `neutral-600` ke `neutral-500`.
+- **Tambahan:** ikon search ternyata tertutup lapisan blur input sejak awal; diperbaiki dengan `z-10`.
+- **A6:** `ApiError` membawa status HTTP; [errorMessage.ts](../../frontend/src/utils/errorMessage.ts) memetakan error jaringan, 404, dan 5xx ke teks i18n. Pesan 4xx dari backend tetap ditampilkan apa adanya karena sudah spesifik.
+
+Belum diverifikasi: perilaku di iOS Safari asli (zoom, target sentuh) dan pembaca layar. Screenshot hanya diambil di viewport 375px dan 1280px di browser desktop.
+
 ## Tujuan
 
 Sesuai prinsip di PRODUCT.md:
