@@ -96,6 +96,10 @@ export function CopyDownloadBar({ track }: Props) {
         {copied ? <Check className="size-4 text-success-400" /> : <Copy className="size-4" />}
         {copied ? t("copyBar.copied") : t("copyBar.copy")}
       </motion.button>
+      {/* The label swap above is not announced while the button has focus. */}
+      <span role="status" className="sr-only">
+        {copied ? t("copyBar.copied") : ""}
+      </span>
       <motion.button
         whileTap={{ scale: 0.95 }}
         onClick={handleDownload}
@@ -177,6 +181,7 @@ export function CopyDownloadBar({ track }: Props) {
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
+            role="alert"
             className="absolute top-full left-0 z-20 mt-2 w-max max-w-xs text-xs text-danger-400"
           >
             {copyError}

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { CaseSensitive, Loader2 } from "lucide-react";
 import { api } from "../api/client";
 import { useEditorStore } from "../store/editorStore";
+import { errorMessage } from "../utils/errorMessage";
 
 interface Props {
   trackId: string;
@@ -56,10 +57,15 @@ export function RomanizeButton({ trackId }: Props) {
       </motion.button>
 
       {hasAnyRomanized && (
-        <div className="inline-flex rounded-lg border border-neutral-800 bg-neutral-900/60 p-0.5 text-xs">
+        <div
+          role="group"
+          aria-label={t("romanize.modeLabel")}
+          className="inline-flex rounded-lg border border-neutral-800 bg-neutral-900/60 p-0.5 text-xs"
+        >
           <button
             onClick={() => setShowRomanized(false)}
-            className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+            aria-pressed={!showRomanized}
+            className={`tap rounded-md px-2.5 py-1 font-medium transition-colors ${
               !showRomanized ? "bg-primary-600 text-white" : "text-neutral-400 hover:text-white"
             }`}
           >
@@ -67,7 +73,8 @@ export function RomanizeButton({ trackId }: Props) {
           </button>
           <button
             onClick={() => setShowRomanized(true)}
-            className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+            aria-pressed={showRomanized}
+            className={`tap rounded-md px-2.5 py-1 font-medium transition-colors ${
               showRomanized ? "bg-primary-600 text-white" : "text-neutral-400 hover:text-white"
             }`}
           >
@@ -82,12 +89,12 @@ export function RomanizeButton({ trackId }: Props) {
         </span>
       )}
       {mutation.isSuccess && (mutation.data.skipped_count ?? 0) > 0 && (
-        <span className="text-xs text-success-400">
+        <span role="status" className="text-xs text-success-400">
           {t("romanize.kept", { count: mutation.data.skipped_count })}
         </span>
       )}
       {mutation.isError && (
-        <span className="text-xs text-danger-400">{(mutation.error as Error).message}</span>
+        <span role="alert" className="text-xs text-danger-400">{errorMessage(mutation.error, t)}</span>
       )}
     </div>
   );

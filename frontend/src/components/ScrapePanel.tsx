@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "motion/react";
 import { Trans, useTranslation } from "react-i18next";
+import { errorMessage } from "../utils/errorMessage";
 import { ChevronDown, ExternalLink, Globe2, Link2, Loader2, Wand2 } from "lucide-react";
 import { api } from "../api/client";
 import { useEditorStore } from "../store/editorStore";
@@ -130,7 +131,7 @@ export function ScrapePanel({ trackId }: Props) {
                     value={scrapedLanguage}
                     onChange={(e) => setScrapedLanguage(e.target.value)}
                     placeholder={t("scrape.languagePlaceholder")}
-                    className="w-20 rounded-lg border border-neutral-800 bg-neutral-950/60 px-2.5 py-1.5 text-center text-sm text-neutral-200 outline-none transition-colors placeholder:text-neutral-600 focus:border-primary-500/50 focus:ring-2 focus:ring-primary-500/15"
+                    className="w-20 rounded-lg border border-neutral-800 bg-neutral-950/60 px-2.5 py-1.5 text-center text-sm text-neutral-200 outline-none transition-colors placeholder:text-neutral-500 focus:border-primary-500/50 focus:ring-2 focus:ring-primary-500/40"
                   />
                   <motion.button
                     whileTap={{ scale: 0.95 }}
@@ -149,8 +150,8 @@ export function ScrapePanel({ trackId }: Props) {
               )}
 
               {scrapeMutation.isError && (
-                <p className="text-xs text-danger-400">
-                  {(scrapeMutation.error as Error).message}
+                <p role="alert" className="text-xs text-danger-400">
+                  {errorMessage(scrapeMutation.error, t)}
                 </p>
               )}
 
@@ -192,10 +193,10 @@ export function ScrapePanel({ trackId }: Props) {
               )}
 
               {alignMutation.isError && (
-                <p className="text-xs text-danger-400">{(alignMutation.error as Error).message}</p>
+                <p role="alert" className="text-xs text-danger-400">{errorMessage(alignMutation.error, t)}</p>
               )}
               {alignMutation.isSuccess && (
-                <p className="text-xs text-success-400">
+                <p role="status" className="text-xs text-success-400">
                   {t(
                     scrapeMutation.data?.raw_romanized ? "scrape.alignedWithRomanized" : "scrape.aligned",
                     { count: alignMutation.data.lines.length },
@@ -223,7 +224,7 @@ export function ScrapePanel({ trackId }: Props) {
                           value={url}
                           onChange={(e) => setUrl(e.target.value)}
                           placeholder={t("scrape.urlPlaceholder")}
-                          className="w-full rounded-lg border border-neutral-800 bg-neutral-950/60 py-2 pr-3 pl-9 text-sm text-neutral-200 outline-none transition-colors placeholder:text-neutral-600 focus:border-primary-500/50 focus:ring-2 focus:ring-primary-500/15"
+                          className="w-full rounded-lg border border-neutral-800 bg-neutral-950/60 py-2 pr-3 pl-9 text-sm text-neutral-200 outline-none transition-colors placeholder:text-neutral-500 focus:border-primary-500/50 focus:ring-2 focus:ring-primary-500/40"
                         />
                       </div>
                       <motion.button
