@@ -208,6 +208,9 @@ func (s *Server) handleUpdateLine(c *gin.Context) {
 		// handleAlignTrack for where it gets set true.
 		line.NeedsReview = false
 	}
+	if req.NeedsReview != nil {
+		line.NeedsReview = *req.NeedsReview
+	}
 
 	if err := s.db.Save(&line).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
