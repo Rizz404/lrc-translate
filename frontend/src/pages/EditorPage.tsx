@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { AlertTriangle, ArrowLeft, Eraser, Loader2, RotateCcw } from "lucide-react";
 // Sparkles dropped from the import above — it was only used by the
@@ -13,6 +13,8 @@ import { CopyDownloadBar } from "../components/CopyDownloadBar";
 import { TranslatePanel } from "../components/TranslatePanel";
 import { RomanizeButton } from "../components/RomanizeButton";
 import { ScrapePanel } from "../components/ScrapePanel";
+import { ReviewNavigator } from "../components/ReviewNavigator";
+import { errorMessage } from "../utils/errorMessage";
 
 export function EditorPage() {
   const { t } = useTranslation();
@@ -51,6 +53,8 @@ export function EditorPage() {
   // touching any already-applied line data — same effect a browser refresh
   // has on that panel today, just without losing the rest of the editor.
   const [scrapeResetKey, setScrapeResetKey] = useState(0);
+  const [reviewPos, setReviewPos] = useState(-1);
+  const reduceMotion = useReducedMotion();
 
   const resetTrackMutation = useMutation({
     mutationFn: () => api.resetTrack(trackId!),
@@ -93,6 +97,20 @@ export function EditorPage() {
   //   },
   // });
 
+  // Jump to the previous/next needs-review line. Checking a line removes it
+  // from the list, so the same index then points at the following one.
+  function stepReview(step: 1 | -1) {
+    const ids = track?.lines.filter((l) => l.needs_review).map((l) => l.id) ?? [];
+    if (ids.length === 0) return;
+    const current = Math.min(reviewPos, ids.length - 1);
+    const next =
+      reviewPos < 0 ? (step > 0 ? 0 : ids.length - 1) : (current + step + ids.length) % ids.length;
+    setReviewPos(next);
+    const row = document.getElementById(`line-${ids[next]}`);
+    row?.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+    row?.focus({ preventScroll: true });
+  }
+
   function handleResetAllLines() {
     if (window.confirm(t("editor.resetAllConfirm"))) {
       resetTrackMutation.mutate();
@@ -109,7 +127,7 @@ export function EditorPage() {
   if (error) {
     return (
       <div className="flex min-h-svh items-center justify-center text-danger-400">
-        {(error as Error).message}
+        {errorMessage(error, t)}
       </div>
     );
   }
@@ -136,7 +154,9 @@ export function EditorPage() {
         <span className="text-neutral-500"> — {track.artist}</span>
       </motion.h1>
 
-      <div className="sticky top-0 z-10 -mx-4 mt-5 flex flex-wrap items-center gap-3 border-b border-neutral-800/70 bg-neutral-950/85 px-4 py-3 backdrop-blur-md">
+      {/* Sticky from sm up only: on a phone the wrapped toolbar would cover
+          a third of the screen. There only the review navigator below sticks. */}
+      <div className="-mx-4 mt-5 flex flex-wrap items-center gap-3 border-b sm:sticky sm:top-0 sm:z-10 border-neutral-800/70 bg-neutral-950/85 px-4 py-3 backdrop-blur-md">
         <CopyDownloadBar track={track} />
         {/* Hidden below sm: in a wrapped flex row this 1px divider ends up
             stranded alone at the row break, rendering as a stray floating
@@ -144,7 +164,19 @@ export function EditorPage() {
         <div className="hidden h-6 w-px bg-neutral-800 sm:block" />
         {track.language === "ja" && <RomanizeButton trackId={track.id} />}
         <TranslatePanel trackId={track.id} />
+        <ReviewNavigator
+          total={needsReviewCount}
+          position={reviewPos}
+          onStep={stepReview}
+          className="ml-auto hidden sm:flex"
+        />
       </div>
+      <ReviewNavigator
+        total={needsReviewCount}
+        position={reviewPos}
+        onStep={stepReview}
+        className="sticky top-0 z-10 -mx-4 flex border-b border-neutral-800/70 bg-neutral-950/90 px-4 py-1 backdrop-blur-md sm:hidden"
+      />
 
       {/* Reset controls: intentionally separate from the sticky toolbar above
           (which stays pinned while scrolling the lines below) — these are
@@ -154,7 +186,7 @@ export function EditorPage() {
         <button
           onClick={() => setScrapeResetKey((k) => k + 1)}
           title={t("editor.resetScrapeTitle")}
-          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-neutral-500 transition-colors hover:bg-neutral-900/60 hover:text-neutral-300"
+          className="tap inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-neutral-500 transition-colors hover:bg-neutral-900/60 hover:text-neutral-300"
         >
           <Eraser className="size-3.5" />
           {t("editor.resetScrape")}
@@ -163,7 +195,7 @@ export function EditorPage() {
           onClick={handleResetAllLines}
           disabled={resetTrackMutation.isPending}
           title={t("editor.resetAllTitle")}
-          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-danger-400/80 transition-colors hover:bg-danger-950/30 hover:text-danger-300 disabled:cursor-not-allowed disabled:opacity-50"
+          className="tap inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-danger-400/80 transition-colors hover:bg-danger-950/30 hover:text-danger-300 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {resetTrackMutation.isPending ? (
             <Loader2 className="size-3.5 animate-spin" />
@@ -173,7 +205,7 @@ export function EditorPage() {
           {t("editor.resetAll")}
         </button>
         {resetTrackMutation.isError && (
-          <span className="text-xs text-danger-400">{(resetTrackMutation.error as Error).message}</span>
+          <span className="text-xs text-danger-400">{errorMessage(resetTrackMutation.error, t)}</span>
         )}
       </div>
 
@@ -197,9 +229,22 @@ export function EditorPage() {
           actively help recover from. */}
       {needsReviewCount > 0 && (
         <div className="mt-3 flex flex-col gap-2 rounded-lg border border-warning-500/30 bg-warning-500/[0.06] px-3 py-2 text-xs text-warning-300">
-          <div className="flex flex-wrap items-center gap-2">
-            <AlertTriangle className="size-3.5 shrink-0" />
-            <span>{t("editor.needsReview", { count: needsReviewCount })}</span>
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+            <div className="flex flex-col gap-1">
+              <p>
+                <span className="font-medium">
+                  {t("editor.reviewSummary", { count: needsReviewCount })}.
+                </span>{" "}
+                {t("editor.reviewHint")}
+              </p>
+              <details className="text-warning-300/80">
+                <summary className="w-fit cursor-pointer underline decoration-dotted underline-offset-2">
+                  {t("editor.reviewWhy")}
+                </summary>
+                <p className="mt-1 max-w-prose">{t("editor.reviewExplain")}</p>
+              </details>
+            </div>
           </div>
           {/* KISS 2026-08-26: "Bandingkan dengan AI" disabled, not deleted —
               see aiReferenceMutation comment above and

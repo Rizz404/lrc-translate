@@ -11,6 +11,7 @@ export const id = {
     tagline:
       "Cari lagu, tarik lirik tersinkron, terjemahkan per baris - semua dalam satu editor.",
     placeholder: "Cari judul lagu…",
+    label: "Judul lagu",
   },
 
   candidates: {
@@ -29,13 +30,25 @@ export const id = {
       "Hapus semua romanisasi/terjemahan, kembalikan tiap baris ke LRC asli",
     resetAllConfirm:
       "Hapus semua romanisasi/terjemahan dan kembalikan tiap baris ke LRC asli? Aksi ini tidak bisa dibatalkan.",
-    needsReview_other:
-      "{{count}} baris perlu dicek manual - belum tentu semuanya salah, tapi belum ada yang mengonfirmasi. Bisa karena hasil scrape+align (posisinya cuma perkiraan, bisa salah pasangan dengan baris aslinya) atau hasil MT/AI (terjemahan otomatis, belum tentu 100% akurat maknanya). Ditandai border kuning di bawah, cek satu-satu - flag-nya hilang begitu baris itu diedit manual.",
+    reviewSummary_other: "{{count}} baris perlu dicek",
+    reviewHint: "Edit barisnya, atau tandai sudah dicek kalau memang sudah benar.",
+    reviewWhy: "Kenapa?",
+    reviewExplain:
+      "Baris ini berasal dari terjemahan mesin/AI, atau dari terjemahan hasil scrape yang posisinya hanya perkiraan dan bisa terpasang ke baris asli yang salah. Belum tentu salah, tapi belum ada yang mengonfirmasi.",
+    reviewPosition: "{{current}} dari {{total}}",
+    reviewPrev: "Baris sebelumnya yang perlu dicek",
+    reviewNext: "Baris berikutnya yang perlu dicek",
   },
 
   line: {
     translationPlaceholder: "Terjemahan…",
     revertTitle: "Kembalikan ke saran awal (kalau ada)",
+    timestampLabel: "Timestamp",
+    lyricLabel: "Lirik",
+    translationLabel: "Terjemahan",
+    needsReview: "Perlu dicek",
+    markChecked: "Tandai sudah dicek",
+    saved: "Tersimpan",
   },
 
   method: {
@@ -64,6 +77,7 @@ export const id = {
     button: "Romanize",
     original: "Asli",
     romaji: "Romaji",
+    modeLabel: "Tampilan lirik",
     protectedTitle_other:
       "{{count}} baris sudah pakai romanisasi resmi/manual - itu tidak akan ditimpa, cuma baris lain yang diproses.",
     protectedNote_other:
@@ -73,6 +87,8 @@ export const id = {
 
   translate: {
     button: "Translate",
+    targetLabel: "Bahasa tujuan",
+    sourceLabel: "Sumber terjemahan",
     sourceScrape: "Dari data scrape",
     sourceScrapeTitle:
       "Terjemahkan dari terjemahan hasil scrape yang sudah ada, bukan lirik asli",
@@ -119,5 +135,11 @@ export const id = {
       "Cari sendiri halaman yang berisi terjemahan lagu ini, lalu paste link-nya:",
     urlPlaceholder: "https://…",
     scrapePage: "Scrape halaman ini",
+  },
+
+  errors: {
+    network: "Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi.",
+    notFound: "Data tidak ditemukan. Mungkin sudah dihapus.",
+    server: "Terjadi kesalahan di server. Coba lagi sebentar lagi. ({{detail}})",
   },
 };

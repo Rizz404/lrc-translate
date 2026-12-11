@@ -2,11 +2,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import { useTranslation } from "react-i18next";
-import { RotateCcw, Loader2 } from "lucide-react";
+import { AlertTriangle, Check, RotateCcw, Loader2 } from "lucide-react";
 import type { Line } from "../api/types";
 import { api } from "../api/client";
 import { useEditorStore } from "../store/editorStore";
 import { MethodBadge } from "./MethodBadge";
+import { errorMessage } from "../utils/errorMessage";
 // KISS 2026-08-26: ScrapeReference (prev/matched/next + AI chips) disabled,
 // not deleted — see docs/frontend/fixes-2026-08-25-scrape-alignment.md for
 // what it did. Translate now prioritizes Gemini/LibreTranslate over scrape
@@ -92,6 +93,12 @@ export function LineRow({ trackId, line }: Props) {
   const [timestamp, setTimestamp] = useState(line.timestamp);
   const [translation, setTranslation] = useState(line.translation);
   const [error, setError] = useState<string | null>(null);
+  const [justSaved, setJustSaved] = useState(false);
+  useEffect(() => {
+    if (!justSaved) return;
+    const id = setTimeout(() => setJustSaved(false), 1500);
+    return () => clearTimeout(id);
+  }, [justSaved]);
 
   // Keep local text in sync when switching Asli/Romaji mode, or when the
   // store's line changes from elsewhere (e.g. after a batch Translate All,
@@ -108,12 +115,14 @@ export function LineRow({ trackId, line }: Props) {
       romanized?: string;
       timestamp?: string;
       translation?: string;
+      needs_review?: boolean;
     }) => api.updateLine(trackId, line.id, body),
     onSuccess: (updated) => {
       patchLine(line.id, updated);
       setError(null);
+      setJustSaved(true);
     },
-    onError: (err: Error) => setError(err.message),
+    onError: (err: Error) => setError(errorMessage(err, t)),
   });
 
   const revertMutation = useMutation({
@@ -122,7 +131,7 @@ export function LineRow({ trackId, line }: Props) {
       patchLine(line.id, updated);
       setError(null);
     },
-    onError: (err: Error) => setError(err.message),
+    onError: (err: Error) => setError(errorMessage(err, t)),
   });
 
   // KISS 2026-08-26: pickLyric/pickTranslation only existed as ScrapeReference's
@@ -173,11 +182,13 @@ export function LineRow({ trackId, line }: Props) {
 
   return (
     <motion.div
+      id={`line-${line.id}`}
+      tabIndex={-1} // focus target for EditorPage's review navigator
       layout
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
-      className={`group relative flex flex-col gap-2 rounded-xl border p-3 backdrop-blur transition-colors sm:flex-row sm:gap-3 ${
+      className={`group relative flex flex-col gap-2 rounded-xl border p-3 backdrop-blur transition-colors outline-none focus:ring-2 focus:ring-warning-400/60 sm:flex-row sm:gap-3 ${
         line.needs_review
           ? "border-warning-500/40 bg-warning-500/[0.04]"
           : "border-neutral-800/70 bg-neutral-900/40 hover:border-neutral-700"
@@ -187,7 +198,8 @@ export function LineRow({ trackId, line }: Props) {
         value={timestamp}
         onChange={(e) => setTimestamp(e.target.value)}
         onBlur={saveLyricIfChanged}
-        className="h-fit w-[92px] shrink-0 self-start rounded-lg border border-transparent bg-neutral-800/60 px-2 py-2.5 text-center font-mono text-xs text-neutral-400 outline-none transition-colors hover:border-neutral-700 focus:border-primary-500/50 focus:text-neutral-200 focus:ring-2 focus:ring-primary-500/15"
+        aria-label={t("line.timestampLabel")}
+        className="h-fit w-[92px] shrink-0 pointer-coarse:w-30 self-start rounded-lg border border-transparent bg-neutral-800/60 px-2 py-2.5 text-center font-mono text-xs text-neutral-400 outline-none transition-colors hover:border-neutral-700 focus:border-primary-500/50 focus:text-neutral-200 focus:ring-2 focus:ring-primary-500/40"
       />
 
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -196,8 +208,9 @@ export function LineRow({ trackId, line }: Props) {
           value={lyric}
           onChange={(e) => setLyric(e.target.value)}
           onBlur={saveLyricIfChanged}
+          aria-label={t("line.lyricLabel")}
           rows={1}
-          className={`w-full resize-none overflow-hidden rounded-lg bg-neutral-800/30 px-3 py-2.5 leading-snug text-neutral-100 outline-none transition-colors placeholder:text-neutral-600 hover:bg-neutral-800/50 focus:bg-neutral-800/70 focus:ring-2 focus:ring-primary-500/15 ${AUTOSIZE_CLASS}`}
+          className={`w-full resize-none overflow-hidden rounded-lg bg-neutral-800/30 px-3 py-2.5 leading-snug text-neutral-100 outline-none transition-colors placeholder:text-neutral-500 hover:bg-neutral-800/50 focus:bg-neutral-800/70 focus:ring-2 focus:ring-primary-500/40 ${AUTOSIZE_CLASS}`}
         />
 
         {/* KISS 2026-08-26: disabled, see import comment above.
@@ -209,11 +222,12 @@ export function LineRow({ trackId, line }: Props) {
         <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
           <textarea
             ref={translationRef}
+            aria-label={t("line.translationLabel")}
             placeholder={t("line.translationPlaceholder")}
             value={translation}
             onChange={(e) => handleTranslationChange(e.target.value)}
             rows={1}
-            className={`min-w-0 flex-1 resize-none overflow-hidden rounded-lg bg-neutral-800/40 px-3 py-2 leading-snug text-sm text-neutral-300 outline-none transition-colors placeholder:text-neutral-600 hover:bg-neutral-800/60 focus:bg-neutral-800/80 focus:ring-2 focus:ring-primary-500/15 ${AUTOSIZE_CLASS}`}
+            className={`min-w-0 flex-1 resize-none overflow-hidden rounded-lg bg-neutral-800/40 px-3 py-2 leading-snug text-sm text-neutral-300 outline-none transition-colors placeholder:text-neutral-500 hover:bg-neutral-800/60 focus:bg-neutral-800/80 focus:ring-2 focus:ring-primary-500/40 ${AUTOSIZE_CLASS}`}
           />
           <div className="flex shrink-0 items-center gap-2 self-start sm:self-auto">
             {/* "scrape" badge dropped entirely — redundant with the amber
@@ -225,7 +239,8 @@ export function LineRow({ trackId, line }: Props) {
                 onClick={() => revertMutation.mutate()}
                 disabled={revertMutation.isPending}
                 title={t("line.revertTitle")}
-                className="shrink-0 rounded-full p-1.5 text-neutral-500 transition-colors hover:bg-neutral-800 hover:text-primary-400"
+                aria-label={t("line.revertTitle")}
+                className="tap inline-flex shrink-0 items-center justify-center rounded-full p-1.5 text-neutral-500 transition-colors hover:bg-neutral-800 hover:text-primary-400"
               >
                 <RotateCcw className="size-3.5" />
               </button>
@@ -244,12 +259,38 @@ export function LineRow({ trackId, line }: Props) {
         )}
         */}
 
-        {error && <span className="px-1 text-xs text-danger-400">{error}</span>}
+        {line.needs_review && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-medium text-warning-300">
+              <AlertTriangle className="size-3.5" />
+              {t("line.needsReview")}
+            </span>
+            <button
+              onClick={() => updateMutation.mutate({ needs_review: false })}
+              disabled={isSaving}
+              className="tap inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-medium text-neutral-300 transition-colors hover:bg-neutral-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Check className="size-3.5" />
+              {t("line.markChecked")}
+            </button>
+          </div>
+        )}
+
+        {error && (
+          <span role="alert" className="px-1 text-xs text-danger-400">
+            {error}
+          </span>
+        )}
       </div>
 
-      {isSaving && (
-        <Loader2 className="absolute top-3 right-3 size-3.5 animate-spin text-neutral-600" />
-      )}
+      <span role="status" className="absolute top-3 right-3">
+        {isSaving ? (
+          <Loader2 className="size-3.5 animate-spin text-neutral-500" />
+        ) : (
+          justSaved && <Check className="size-3.5 text-success-400" />
+        )}
+        <span className="sr-only">{justSaved ? t("line.saved") : ""}</span>
+      </span>
     </motion.div>
   );
 }

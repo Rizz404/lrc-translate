@@ -7,6 +7,7 @@ export const en = {
     tagline:
       "Find a song, pull its synced lyrics, translate line by line - all in one editor.",
     placeholder: "Search song title…",
+    label: "Song title",
   },
 
   candidates: {
@@ -25,15 +26,26 @@ export const en = {
       "Remove all romanization/translation and restore every line to the original LRC",
     resetAllConfirm:
       "Remove all romanization/translation and restore every line to the original LRC? This cannot be undone.",
-    needsReview_one:
-      "{{count}} line needs a manual check - not necessarily wrong, but nobody has confirmed it yet. It may come from scrape+align (the position is only a guess and could be paired with the wrong original line) or from MT/AI (automatic translation, meaning not guaranteed to be 100% accurate). Marked with a yellow border below, check them one by one - the flag disappears once the line is edited manually.",
-    needsReview_other:
-      "{{count}} lines need a manual check - not necessarily all wrong, but nobody has confirmed them yet. They may come from scrape+align (the position is only a guess and could be paired with the wrong original line) or from MT/AI (automatic translation, meaning not guaranteed to be 100% accurate). Marked with a yellow border below, check them one by one - the flag disappears once a line is edited manually.",
+    reviewSummary_one: "{{count}} line needs a check",
+    reviewSummary_other: "{{count}} lines need a check",
+    reviewHint: "Edit a line, or mark it as checked if it's already right.",
+    reviewWhy: "Why?",
+    reviewExplain:
+      "These lines come from machine/AI translation, or from a scraped translation whose position is only a guess and may be paired with the wrong original line. They're not necessarily wrong, but nobody has confirmed them yet.",
+    reviewPosition: "{{current}} of {{total}}",
+    reviewPrev: "Previous line to check",
+    reviewNext: "Next line to check",
   },
 
   line: {
     translationPlaceholder: "Translation…",
     revertTitle: "Revert to the initial suggestion (if any)",
+    timestampLabel: "Timestamp",
+    lyricLabel: "Lyric",
+    translationLabel: "Translation",
+    needsReview: "Needs a check",
+    markChecked: "Mark as checked",
+    saved: "Saved",
   },
 
   method: {
@@ -61,6 +73,7 @@ export const en = {
     button: "Romanize",
     original: "Original",
     romaji: "Romaji",
+    modeLabel: "Lyric display",
     protectedTitle_one:
       "{{count}} line already uses official/manual romanization - it won't be overwritten, only the other lines are processed.",
     protectedTitle_other:
@@ -75,6 +88,8 @@ export const en = {
 
   translate: {
     button: "Translate",
+    targetLabel: "Target language",
+    sourceLabel: "Translation source",
     sourceScrape: "From scrape data",
     sourceScrapeTitle:
       "Translate from the existing scraped translation, not the original lyrics",
@@ -132,5 +147,11 @@ export const en = {
       "Find a page with this song's translation yourself, then paste its link:",
     urlPlaceholder: "https://…",
     scrapePage: "Scrape this page",
+  },
+
+  errors: {
+    network: "Can't reach the server. Check your connection and try again.",
+    notFound: "Not found. It may have been deleted.",
+    server: "Something went wrong on the server. Try again in a moment. ({{detail}})",
   },
 };

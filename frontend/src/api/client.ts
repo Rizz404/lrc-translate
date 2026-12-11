@@ -20,6 +20,15 @@ import type {
 // this keeps everything on one origin/port, handy when tunneling (ngrok, etc.).
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "/api";
 
+/** Non-2xx response; status lets the UI pick a translated message (utils/errorMessage.ts). */
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE_URL}${path}`, {
     headers: { "Content-Type": "application/json" },
@@ -28,7 +37,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.error ?? `Request failed with status ${res.status}`);
+    throw new ApiError(body.error ?? `Request failed with status ${res.status}`, res.status);
   }
 
   if (res.status === 204) {

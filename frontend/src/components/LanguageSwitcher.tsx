@@ -17,7 +17,7 @@ export function LanguageSwitcher() {
           onClick={() => i18n.changeLanguage(l.code)}
           aria-pressed={current === l.code}
           title={l.label}
-          className={`rounded-md px-2 py-1 font-medium uppercase transition-colors ${
+          className={`tap rounded-md px-2 py-1 font-medium uppercase transition-colors ${
             current === l.code ? "bg-primary-600 text-white" : "text-neutral-400 hover:text-white"
           }`}
         >

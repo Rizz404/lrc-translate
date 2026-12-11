@@ -27,7 +27,8 @@
   --color-neutral-200: oklch(0.920 0.021 320);
   --color-neutral-300: oklch(0.860 0.025 320);
   --color-neutral-400: oklch(0.700 0.028 320);
-  --color-neutral-500: oklch(0.550 0.030 320);
+  /* 0.60 (not 0.55) keeps muted text >= 4.5:1 on neutral-950 */
+  --color-neutral-500: oklch(0.600 0.030 320);
   --color-neutral-600: oklch(0.445 0.030 320);
   --color-neutral-700: oklch(0.370 0.028 320);
   --color-neutral-800: oklch(0.280 0.026 320);
@@ -91,7 +92,7 @@
   --color-warning-100: oklch(0.945 0.029 80);
   --color-warning-200: oklch(0.895 0.055 80);
   --color-warning-300: oklch(0.815 0.085 80);
-  --color-secondary-400: oklch(0.725 0.114 80);
+  --color-warning-400: oklch(0.725 0.114 80);
   --color-warning-500: oklch(0.640 0.130 80);
   --color-warning-600: oklch(0.560 0.114 80);
   --color-warning-700: oklch(0.490 0.100 80);
@@ -160,4 +161,31 @@ body {
 .glow-scrollbar::-webkit-scrollbar {
   height: 6px;
   width: 6px;
+}
+
+@layer base {
+  /* One visible keyboard focus style; inputs that draw their own ring
+     (outline-none + focus:ring-*) still override this via utilities. */
+  :focus-visible {
+    outline: 2px solid var(--color-primary-400);
+    outline-offset: 2px;
+  }
+}
+
+/* Unlayered on purpose so it beats text-xs/text-sm utilities: iOS Safari
+   zooms the page when a focused field is under 16px. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 1rem;
+  }
+}
+
+/* 44px minimum touch target on touch screens, desktop sizing unchanged. */
+@utility tap {
+  @media (pointer: coarse) {
+    min-height: 44px;
+    min-width: 44px;
+  }
 }

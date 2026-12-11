@@ -102,6 +102,8 @@ export interface UpdateLineRequest {
   timestamp?: string;
   time_ms?: number;
   translation?: string;
+  /** false = reviewer confirmed the line as-is; method is kept. */
+  needs_review?: boolean;
 }
 
 /** "original" = translate from the original lyric (default); "scrape" = chain off an already-scraped translation instead (see TranslatePanel.tsx). */
