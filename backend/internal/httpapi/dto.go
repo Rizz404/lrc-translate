@@ -146,6 +146,9 @@ type UpdateLineRequest struct {
 	Timestamp   *string `json:"timestamp"` // "[mm:ss.xx]"
 	TimeMs      *int64  `json:"time_ms"`
 	Translation *string `json:"translation"`
+	// NeedsReview lets a reviewer confirm a flagged line as-is (false)
+	// without editing it, so its method (mt/ai/scrape) is kept.
+	NeedsReview *bool `json:"needs_review"`
 }
 
 // TranslateSource selects what text handleTranslateTrack feeds to

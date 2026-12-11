@@ -6,6 +6,7 @@ import type { TFunction } from "i18next";
 import { Languages, Loader2, Trash2 } from "lucide-react";
 import { api } from "../api/client";
 import { useEditorStore } from "../store/editorStore";
+import { errorMessage } from "../utils/errorMessage";
 import { formatElapsed, useElapsedSeconds } from "../hooks/useElapsedSeconds";
 import type { HealthResponse, Line, TranslateSource } from "../api/types";
 
@@ -148,15 +149,20 @@ export function TranslatePanel({ trackId }: Props) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       {hasScrapeData && (
-        <div className="flex items-center gap-1 rounded-lg border border-neutral-800 bg-neutral-900/60 p-1 text-xs">
+        <div
+          role="group"
+          aria-label={t("translate.sourceLabel")}
+          className="flex items-center gap-1 rounded-lg border border-neutral-800 bg-neutral-900/60 p-1 text-xs"
+        >
           {/* Scrape listed first, matching the default selection above
               (hasScrapeData ? "scrape" : "original") — when scrape data
               exists it's the safer/preferred source, so it shouldn't sit
               behind the destructive "timpa lirik asli" option visually. */}
           <button
             onClick={() => handleSourceChange("scrape")}
+            aria-pressed={source === "scrape"}
             title={t("translate.sourceScrapeTitle")}
-            className={`rounded-md px-2 py-1 font-medium transition-colors ${
+            className={`tap rounded-md px-2 py-1 font-medium transition-colors ${
               source === "scrape" ? "bg-primary-600 text-white" : "text-neutral-400 hover:text-neutral-200"
             }`}
           >
@@ -164,8 +170,9 @@ export function TranslatePanel({ trackId }: Props) {
           </button>
           <button
             onClick={() => handleSourceChange("original")}
+            aria-pressed={source === "original"}
             title={t("translate.sourceOriginalTitle")}
-            className={`rounded-md px-2 py-1 font-medium transition-colors ${
+            className={`tap rounded-md px-2 py-1 font-medium transition-colors ${
               source === "original" ? "bg-primary-600 text-white" : "text-neutral-400 hover:text-neutral-200"
             }`}
           >
@@ -177,7 +184,8 @@ export function TranslatePanel({ trackId }: Props) {
       <select
         value={targetLang}
         onChange={(e) => setTargetLang(e.target.value)}
-        className="rounded-lg border border-neutral-800 bg-neutral-900/60 px-3 py-2 text-sm text-neutral-300 outline-none transition-colors hover:border-neutral-700 focus:border-primary-500/50"
+        aria-label={t("translate.targetLabel")}
+        className="rounded-lg border border-neutral-800 bg-neutral-900/60 px-3 py-2 text-sm text-neutral-300 transition-colors hover:border-neutral-700 focus:border-primary-500/50"
       >
         {LANGS.map((l) => {
           const disabled =
@@ -193,23 +201,28 @@ export function TranslatePanel({ trackId }: Props) {
       </select>
 
       {blockedReason ? (
-        <motion.button
-          key="clear"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          whileTap={{ scale: 0.95 }}
-          onClick={() => clearMutation.mutate()}
-          disabled={clearMutation.isPending}
-          title={t("translate.clearTitle", { reason: t(blockedReason) })}
-          className="inline-flex items-center gap-2 rounded-lg bg-danger-600/90 px-3.5 py-2 text-sm font-medium text-white shadow-md shadow-danger-600/20 transition-colors hover:bg-danger-500 disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:shadow-none"
-        >
-          {clearMutation.isPending ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : (
-            <Trash2 className="size-4" />
-          )}
-          {t("translate.clear")}
-        </motion.button>
+        <>
+          <motion.button
+            key="clear"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={() => clearMutation.mutate()}
+            disabled={clearMutation.isPending}
+            className="inline-flex items-center gap-2 rounded-lg bg-danger-600/90 px-3.5 py-2 text-sm font-medium text-white shadow-md shadow-danger-600/20 transition-colors hover:bg-danger-500 disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:shadow-none"
+          >
+            {clearMutation.isPending ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Trash2 className="size-4" />
+            )}
+            {t("translate.clear")}
+          </motion.button>
+          {/* Visible, not a title tooltip: touch screens never show tooltips. */}
+          <span className="text-xs text-neutral-400">
+            {t("translate.clearTitle", { reason: t(blockedReason) })}
+          </span>
+        </>
       ) : (
         <motion.button
           key="translate"
@@ -234,54 +247,56 @@ export function TranslatePanel({ trackId }: Props) {
         </motion.button>
       )}
 
-      {translateMutation.isPending && (
-        <motion.span
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="text-xs text-neutral-500"
-        >
-          {translatingCaption(healthQuery.data, t)}
-        </motion.span>
-      )}
+      <span role="status" className="contents">
+        {translateMutation.isPending && (
+          <motion.span
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="text-xs text-neutral-500"
+          >
+            {translatingCaption(healthQuery.data, t)}
+          </motion.span>
+        )}
 
-      {translateMutation.isSuccess && (
-        <motion.span
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="text-xs text-neutral-500"
-        >
-          {translateMutation.data.failed?.length
-            ? t("translate.resultWithFailed", {
-                count: translateMutation.data.lines.length,
-                failed: translateMutation.data.failed.length,
-                elapsed: formatElapsed(translateElapsed),
-              })
-            : t("translate.result", {
-                count: translateMutation.data.lines.length,
-                elapsed: formatElapsed(translateElapsed),
-              })}
-        </motion.span>
-      )}
-      {translateMutation.isError && (
-        <span className="text-xs text-danger-400">
-          {t("translate.errorAfter", {
-            message: (translateMutation.error as Error).message,
-            elapsed: formatElapsed(translateElapsed),
-          })}
-        </span>
-      )}
-      {clearMutation.isSuccess && (
-        <motion.span
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="text-xs text-neutral-500"
-        >
-          {t("translate.cleared", { count: clearMutation.data.lines.length })}
-        </motion.span>
-      )}
-      {clearMutation.isError && (
-        <span className="text-xs text-danger-400">{(clearMutation.error as Error).message}</span>
-      )}
+        {translateMutation.isSuccess && (
+          <motion.span
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="text-xs text-neutral-500"
+          >
+            {translateMutation.data.failed?.length
+              ? t("translate.resultWithFailed", {
+                  count: translateMutation.data.lines.length,
+                  failed: translateMutation.data.failed.length,
+                  elapsed: formatElapsed(translateElapsed),
+                })
+              : t("translate.result", {
+                  count: translateMutation.data.lines.length,
+                  elapsed: formatElapsed(translateElapsed),
+                })}
+          </motion.span>
+        )}
+        {translateMutation.isError && (
+          <span className="text-xs text-danger-400">
+            {t("translate.errorAfter", {
+              message: errorMessage(translateMutation.error, t),
+              elapsed: formatElapsed(translateElapsed),
+            })}
+          </span>
+        )}
+        {clearMutation.isSuccess && (
+          <motion.span
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="text-xs text-neutral-500"
+          >
+            {t("translate.cleared", { count: clearMutation.data.lines.length })}
+          </motion.span>
+        )}
+        {clearMutation.isError && (
+          <span className="text-xs text-danger-400">{errorMessage(clearMutation.error, t)}</span>
+        )}
+      </span>
     </div>
   );
 }
