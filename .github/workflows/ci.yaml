@@ -31,7 +31,7 @@ jobs:
     uses: Rizz404/platform-workflows/.github/workflows/ci-go.yaml@447ee8cc2b0adb60ab79f4eebdaf94ed36b281b1 # v0.8.1
     with:
       working-directory: backend
-      go-version: "1.27.3"
+      go-version: "1.27.5"
 
   frontend:
     name: Frontend
