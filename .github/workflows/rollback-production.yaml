@@ -7,6 +7,7 @@ permissions:
   contents: read
   actions: read
   attestations: read
+  id-token: write
 
 concurrency:
   group: platform-cd
@@ -16,7 +17,7 @@ concurrency:
 jobs:
   rollback:
     if: github.ref == 'refs/heads/main'
-    uses: Rizz404/platform-workflows/.github/workflows/rollback.yaml@1d88daa6ce6cbb6eb47cf39a1f6416437ce6a2a4
+    uses: Rizz404/platform-workflows/.github/workflows/rollback.yaml@447ee8cc2b0adb60ab79f4eebdaf94ed36b281b1 # v0.8.1
     secrets:
       CD_SSH_KEY: ${{ secrets.CD_SSH_KEY }}
       CD_KNOWN_HOSTS: ${{ secrets.CD_KNOWN_HOSTS }}
@@ -24,7 +25,7 @@ jobs:
   record:
     needs: rollback
     if: needs.rollback.result == 'success'
-    uses: Rizz404/platform-workflows/.github/workflows/deployment-record.yaml@1d88daa6ce6cbb6eb47cf39a1f6416437ce6a2a4
+    uses: Rizz404/platform-workflows/.github/workflows/deployment-record.yaml@447ee8cc2b0adb60ab79f4eebdaf94ed36b281b1 # v0.8.1
     with:
       evidence: ${{ needs.rollback.outputs.evidence }}
     secrets:
