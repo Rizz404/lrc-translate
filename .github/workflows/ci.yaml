@@ -21,21 +21,21 @@ jobs:
     if: github.event_name == 'pull_request'
     permissions:
       contents: read
-    uses: Rizz404/platform-workflows/.github/workflows/pr-plan.yaml@447ee8cc2b0adb60ab79f4eebdaf94ed36b281b1 # v0.8.1
+    uses: Rizz404/platform-workflows/.github/workflows/pr-plan.yaml@4c5795c4bcbe34bddd3390ca26895c87e2763bad # v0.8.2
     with:
       force-full: false
       fast-paths: '["README\\.md","docs/[^/]+\\.md","frontend/src/.*\\.(tsx|ts|css)","backend/internal/(align|gemini|httpapi)/.*\\.go"]'
 
   backend:
     name: Backend
-    uses: Rizz404/platform-workflows/.github/workflows/ci-go.yaml@447ee8cc2b0adb60ab79f4eebdaf94ed36b281b1 # v0.8.1
+    uses: Rizz404/platform-workflows/.github/workflows/ci-go.yaml@4c5795c4bcbe34bddd3390ca26895c87e2763bad # v0.8.2
     with:
       working-directory: backend
       go-version: "1.27.5"
 
   frontend:
     name: Frontend
-    uses: Rizz404/platform-workflows/.github/workflows/ci-node.yaml@447ee8cc2b0adb60ab79f4eebdaf94ed36b281b1 # v0.8.1
+    uses: Rizz404/platform-workflows/.github/workflows/ci-node.yaml@4c5795c4bcbe34bddd3390ca26895c87e2763bad # v0.8.2
     with:
       working-directory: frontend
       node-version: "26.13.1"
@@ -56,7 +56,7 @@ jobs:
       actions: read
       attestations: read
       id-token: write
-    uses: Rizz404/platform-workflows/.github/workflows/delivery.yaml@447ee8cc2b0adb60ab79f4eebdaf94ed36b281b1 # v0.8.1
+    uses: Rizz404/platform-workflows/.github/workflows/delivery.yaml@4c5795c4bcbe34bddd3390ca26895c87e2763bad # v0.8.2
     with:
       policy: automatic
       metadata: ${{ needs.container.outputs.metadata }}
@@ -70,7 +70,7 @@ jobs:
     name: Source Security
     permissions:
       contents: read
-    uses: Rizz404/platform-workflows/.github/workflows/source-security.yaml@447ee8cc2b0adb60ab79f4eebdaf94ed36b281b1 # v0.8.1
+    uses: Rizz404/platform-workflows/.github/workflows/source-security.yaml@4c5795c4bcbe34bddd3390ca26895c87e2763bad # v0.8.2
 
   container:
     name: Container
@@ -83,7 +83,7 @@ jobs:
       contents: read
       id-token: write
       attestations: write
-    uses: Rizz404/platform-workflows/.github/workflows/container-release.yaml@447ee8cc2b0adb60ab79f4eebdaf94ed36b281b1 # v0.8.1
+    uses: Rizz404/platform-workflows/.github/workflows/container-release.yaml@4c5795c4bcbe34bddd3390ca26895c87e2763bad # v0.8.2
     with:
       registry-username: ${{ vars.DOCKERHUB_USERNAME }}
       image-name: docker.io/rizz404/lrc-translate
@@ -103,7 +103,7 @@ jobs:
     needs: [plan, backend, frontend, source-security, container]
     if: ${{ always() }}
     permissions: {}
-    uses: Rizz404/platform-workflows/.github/workflows/ci-gate.yaml@447ee8cc2b0adb60ab79f4eebdaf94ed36b281b1 # v0.8.1
+    uses: Rizz404/platform-workflows/.github/workflows/ci-gate.yaml@4c5795c4bcbe34bddd3390ca26895c87e2763bad # v0.8.2
     with:
       language-results: '["${{ needs.backend.result }}","${{ needs.frontend.result }}"]'
       security-result: ${{ needs.source-security.result }}
