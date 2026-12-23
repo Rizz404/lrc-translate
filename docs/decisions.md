@@ -80,7 +80,7 @@ Template:
 
 ## ADR-007: Choose one translation provider at startup
 
-**Status:** Accepted, 2026-08
+**Status:** Accepted, 2026-08. Describes the current release; ADR-015 replaces it when RM-25 ships.
 
 **Context:** LLMs produce more natural lyrics than LibreTranslate. A local LLM has no quota, Gemini does, and LibreTranslate can always be self-hosted.
 
@@ -159,3 +159,23 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 **Decision:** Maintain a fixed set of undated documents, each answering one question, as described in the [documentation index](README.md).
 
 **Consequences:** There is one place to look and update. Session-level detail is only available in Git history and pull requests.
+
+## ADR-015: Translate with AI only, and fall back between AI providers
+
+**Status:** Accepted, 2026-12. Not implemented yet ([RM-25](roadmap.md#ai-first-release)).
+
+**Context:** LibreTranslate is heavy on the server and gives literal results that do not suit lyrics. AI is the direction of the product. A local LLM can be offline, which today makes every translation fail until someone changes the settings.
+
+**Decision:** Remove LibreTranslate. Use the configured AI providers in the order local LLM, then Gemini, and try the next one when a request fails. `TRANSLATE_PROVIDER` can still force a single provider. Scraping stays as an advanced option ([ADR-008](#adr-008-scraping-is-the-last-resort)).
+
+**Consequences:** The server needs far less memory and CPU, and an outage of one provider is survivable. Translation no longer works without an AI provider. Lines from one song can come from different models across runs, and lyrics may be sent to Gemini when the local LLM fails.
+
+## ADR-016: Show translation results to users, keep error details on the server
+
+**Status:** Accepted, 2026-12. Not implemented yet ([RM-26](roadmap.md#ai-first-release)).
+
+**Context:** Nobody can tell afterwards whether an AI translation worked. Raw provider errors can contain private server addresses, and the app has no accounts, so anything the API returns is public.
+
+**Decision:** Keep a short history per track with the result, model, duration, and a reason code such as `unavailable` or `rate_limited`. Write the full error to the server log only. Never log lyrics or keys.
+
+**Consequences:** Users get a clear reason in their own language without exposing the server. Diagnosing an unusual failure still needs access to the server log.

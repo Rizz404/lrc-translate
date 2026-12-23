@@ -14,7 +14,7 @@ The app has no analytics, so success is judged by the acceptance criteria below 
 
 ## Main flow
 
-1. Search by song title and pick a version.
+1. Search by song title and pick a version. Pasting an existing LRC is planned as a second way in.
 2. Edit lyrics or timestamps if the source is wrong.
 3. Optionally romanize (Japanese) and translate.
 4. Review the flagged lines.
@@ -33,7 +33,9 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | F1 | Search LRCLIB by title. Candidates show artist, album, and duration, and mark versions without synced lyrics. | Done |
 | F2 | Import a synced version into an editable track with its own URL. | Done |
 | F3 | Returning from the editor restores the previous search and scroll position. | Done |
-| F4 | Reopen recent tracks without knowing their URL. | Planned ([RM-16](roadmap.md#later)) |
+| F4 | Reopen recent tracks without knowing their URL. | Planned ([RM-16](roadmap.md#ai-first-release)) |
+| F5 | Create a track from pasted LRC text or an uploaded `.lrc` file. | Planned ([RM-24](roadmap.md#ai-first-release)) |
+| F6 | Start translating a pasted LRC right away, in a language chosen beforehand. | Planned ([RM-24](roadmap.md#ai-first-release)) |
 
 ### Edit
 
@@ -61,7 +63,10 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | T4 | Refuse a translation into the language the text is already in, and offer to clear it instead. | Done |
 | T5 | Show progress and elapsed time, and name the active model. | Done |
 | T6 | Never discard a manual translation without the user asking for it. | Partial ([RM-05](roadmap.md#now)) |
-| T7 | Retry only the lines that failed. | Planned ([RM-14](roadmap.md#next)) |
+| T7 | Retry only the lines that failed. | Planned ([RM-14](roadmap.md#ai-first-release)) |
+| T8 | Translate with AI only, and try the next configured AI provider when one fails. | Planned ([RM-25](roadmap.md#ai-first-release)) |
+| T9 | Show whether each AI translation run worked, which model was used, and why it failed. | Planned ([RM-26](roadmap.md#ai-first-release)) |
+| T10 | Accept optional style instructions for the AI. | Planned ([RM-28](roadmap.md#ai-first-release)) |
 
 ### Import a published translation
 
@@ -70,7 +75,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | S1 | Find a page on utatime.com automatically, or accept a URL from the user. | Partial ([RM-02](roadmap.md#now), [RM-12](roadmap.md#next)) |
 | S2 | Respect the site's `robots.txt`. | Done |
 | S3 | Align the text to the track and flag every aligned line for review. | Partial ([RM-08](roadmap.md#next)) |
-| S4 | Present this as the last resort, because alignment is a guess. | Done |
+| S4 | Present this as the last resort, because alignment is a guess. | Partial ([RM-27](roadmap.md#ai-first-release)) |
 
 ### Review
 
@@ -100,7 +105,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | Language | Every interface string exists in English and Indonesian. |
 | Errors | Messages say what happened and what to do next, in the user's language. |
 | Security | Untrusted input is validated on the server. Secrets never reach the browser, logs, or Git. |
-| Portability | Runs as one container with one SQLite file, without requiring a paid service. |
+| Portability | Runs as one container with one SQLite file, without requiring a paid service. Translation needs a local LLM or a Gemini key once [RM-25](roadmap.md#ai-first-release) ships. |
 
 Some of these are not fully met yet. The gaps are tracked in the [roadmap](roadmap.md).
 
@@ -116,4 +121,3 @@ Some of these are not fully met yet. The gaps are tracked in the [roadmap](roadm
 
 1. Which WCAG level is the target? AA is suggested, not decided.
 2. How long should unused tracks be kept?
-3. Should a user be able to overwrite manual translations on purpose, or are they always skipped?

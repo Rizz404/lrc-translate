@@ -25,6 +25,13 @@ gets a usable `.lrc` quickly, and every line whose content nobody has confirmed
 (machine/AI translation, scraped and aligned text) is visibly flagged so the
 user reviews only those lines instead of the whole song.
 
+## Direction
+
+AI translation is the main path. Users bring a song from LRCLIB or their own LRC,
+and AI translates it as a whole; importing published translations by scraping is
+an advanced last resort. The roadmap in `docs/roadmap.md` tracks what is not
+built yet.
+
 ## Positioning
 
 One editor that keeps the original timing from LRCLIB and layers translation
