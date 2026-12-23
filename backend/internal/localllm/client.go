@@ -1,11 +1,9 @@
 // Package localllm is a client for a self-hosted OpenAI-compatible chat
 // completions server (LM Studio, Ollama's OpenAI shim, etc.) — typically run
 // on hardware the user owns and reached over a tunnel (e.g. ngrok) since it
-// isn't publicly routable on its own. It's the preferred MT backend over
-// internal/gemini when configured (see cmd/server/main.go's provider
-// auto-resolve priority): same LLM-steered prompt (internal/llmprompt) for
-// natural/lyric-like output, but free and not subject to a cloud provider's
-// rate limit or daily quota.
+// isn't publicly routable on its own. It is tried before internal/gemini (see
+// docs/decisions.md, ADR-015): same prompt (internal/llmprompt), but free and
+// not subject to a cloud provider's rate limit or daily quota.
 package localllm
 
 import (
@@ -233,7 +231,7 @@ func (c *Client) doRequest(ctx context.Context, httpClient *http.Client, body []
 	respBody, _ := io.ReadAll(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
-		err, retryable = llmerr.FromStatus(resp.StatusCode, fmt.Errorf("localllm: status %d: %s", resp.StatusCode, respBody))
+		err, retryable = llmerr.FromStatus(resp.StatusCode, fmt.Errorf("localllm: status %d %s", resp.StatusCode, llmerr.ErrorLabel(respBody)))
 		return "", "", retryable, err
 	}
 

@@ -47,4 +47,22 @@ func TestFromTransport(t *testing.T) {
 	if got := CodeOf(Wrap(Unavailable, context.Canceled)); got != Canceled {
 		t.Errorf("canceled: got %s", got)
 	}
+	if got := CodeOf(context.DeadlineExceeded); got != Timeout {
+		t.Errorf("deadline: got %s", got)
+	}
+}
+
+func TestErrorLabelKeepsOnlyTheCode(t *testing.T) {
+	cases := map[string]string{
+		`{"error":{"code":400,"status":"INVALID_ARGUMENT","message":"a lyric"}}`:      "INVALID_ARGUMENT",
+		`{"error":{"code":"model_not_found","type":"invalid_request_error"}}`:         "model_not_found",
+		`{"error":{"code":"Input was: a private lyric","message":"a private lyric"}}`: "",
+		`{"error":"a private lyric"}`: "",
+		`a private lyric`:             "",
+	}
+	for body, want := range cases {
+		if got := ErrorLabel([]byte(body)); got != want {
+			t.Errorf("ErrorLabel(%s) = %q, want %q", body, got, want)
+		}
+	}
 }

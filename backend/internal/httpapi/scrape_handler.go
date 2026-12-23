@@ -191,9 +191,18 @@ func (s *Server) handleAlignTrack(c *gin.Context) {
 			}
 		}
 
-		if err := s.db.Save(&line).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save aligned line: " + err.Error()})
+		read := track.Lines[i]
+		res := s.db.Select("translation", "translation_lang", "method", "romanized", "romanized_source",
+			"needs_review", "scrape_context").
+			Where("COALESCE(translation, '') = ? AND COALESCE(method, '') = ? AND COALESCE(romanized, '') = ?",
+				read.Translation, read.Method, read.Romanized).
+			Updates(&line)
+		if res.Error != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save aligned line: " + res.Error.Error()})
 			return
+		}
+		if res.RowsAffected == 0 {
+			continue // edited meanwhile, the edit wins
 		}
 		resp.Lines = append(resp.Lines, toLineDTO(line))
 	}

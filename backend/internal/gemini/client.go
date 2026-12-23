@@ -119,10 +119,9 @@ func (c *Client) TranslateBatch(ctx context.Context, lines []string, sourceLang,
 		"contents": []map[string]any{
 			{"parts": []map[string]string{{"text": prompt}}},
 		},
-		"generationConfig": map[string]any{
-			"temperature":     0.3,
-			"maxOutputTokens": batchMaxOutputTokens(len(lines)),
-		},
+		// No maxOutputTokens: the default is the model's own limit, and a
+		// smaller one cuts long songs off (thinking tokens count against it).
+		"generationConfig": map[string]any{"temperature": 0.3},
 	})
 	if err != nil {
 		return nil, err
@@ -151,21 +150,6 @@ func (c *Client) TranslateBatch(ctx context.Context, lines []string, sourceLang,
 		}
 	}
 	return nil, lastErr
-}
-
-// batchMaxOutputTokens scales the output budget with how many lines are in
-// the batch — a single line's worth (~300, see Translate's call above)
-// times the count, floored so a tiny batch still gets real headroom and
-// capped so one request can't demand an unreasonably large generation.
-func batchMaxOutputTokens(n int) int {
-	tokens := 300 * n
-	if tokens < 1024 {
-		return 1024
-	}
-	if tokens > 8192 {
-		return 8192
-	}
-	return tokens
 }
 
 // exponentialBackoff doubles each attempt (1s, 2s, 4s for attempts 1-3, ~7s
@@ -202,7 +186,7 @@ func (c *Client) doRequest(ctx context.Context, body []byte) (text string, retry
 	respBody, _ := io.ReadAll(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
-		err, retryable = llmerr.FromStatus(resp.StatusCode, fmt.Errorf("gemini: status %d: %s", resp.StatusCode, respBody))
+		err, retryable = llmerr.FromStatus(resp.StatusCode, fmt.Errorf("gemini: status %d %s", resp.StatusCode, llmerr.ErrorLabel(respBody)))
 		return "", retryable, err
 	}
 
@@ -218,6 +202,10 @@ func (c *Client) doRequest(ctx context.Context, body []byte) (text string, retry
 	}
 	if err := json.Unmarshal(respBody, &parsed); err != nil {
 		return "", false, llmerr.Wrap(llmerr.BadResponse, fmt.Errorf("gemini: decode response: %w", err))
+	}
+	if len(parsed.Candidates) > 0 && parsed.Candidates[0].FinishReason == "MAX_TOKENS" {
+		// Asking again would be cut off at the same place.
+		return "", false, llmerr.Wrap(llmerr.BadResponse, fmt.Errorf("gemini: answer cut off at the output token limit"))
 	}
 	if len(parsed.Candidates) == 0 || len(parsed.Candidates[0].Content.Parts) == 0 {
 		reason := "unknown"

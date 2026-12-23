@@ -30,11 +30,18 @@ func (s *Server) handleRomanizeTrack(c *gin.Context) {
 			resp.SkippedCount++
 			continue
 		}
+		previousSource := line.RomanizedSource
 		line.Romanized = s.romanizer.ToRomaji(line.Original)
 		line.RomanizedSource = "internal"
-		if err := s.db.Save(&line).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		res := s.db.Select("romanized", "romanized_source").
+			Where("original = ? AND COALESCE(romanized_source, '') = ?", line.Original, previousSource).
+			Updates(&line)
+		if res.Error != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": res.Error.Error()})
 			return
+		}
+		if res.RowsAffected == 0 {
+			continue // edited meanwhile, the edit wins
 		}
 		resp.Lines = append(resp.Lines, toLineDTO(line))
 	}

@@ -116,7 +116,7 @@ func (s *Server) handleGetAIReference(c *gin.Context) {
 			line.ScrapeContext = string(encoded)
 		}
 
-		if err := s.db.Save(&line).Error; err != nil {
+		if err := s.db.Select("scrape_context").Updates(&line).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save AI reference: " + err.Error()})
 			return
 		}

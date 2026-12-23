@@ -74,7 +74,11 @@ func Parse(raw string) ([]Line, error) {
 
 		// Text is everything after the last timestamp tag.
 		lastEnd := matches[len(matches)-1][1]
-		text := strings.TrimSpace(wordTagRe.ReplaceAllString(rawLine[lastEnd:], ""))
+		text := strings.TrimSpace(rawLine[lastEnd:])
+		if wordTagRe.MatchString(text) {
+			// Tags often have a space on both sides, which would be left doubled.
+			text = strings.Join(strings.Fields(wordTagRe.ReplaceAllString(text, "")), " ")
+		}
 
 		for _, m := range matches {
 			minStr := rawLine[m[2]:m[3]]

@@ -2,6 +2,8 @@ package db
 
 import (
 	"fmt"
+	"log"
+	"time"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
@@ -26,7 +28,12 @@ func Open(cfgDriver, dsn string) (*gorm.DB, error) {
 	}
 
 	gdb, err := gorm.Open(dialector, &gorm.Config{
-		Logger: logger.Default.LogMode(logger.Warn),
+		// Parameterized: a slow or failed query must not log lyrics.
+		Logger: logger.New(log.Default(), logger.Config{
+			SlowThreshold:        200 * time.Millisecond,
+			LogLevel:             logger.Warn,
+			ParameterizedQueries: true,
+		}),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("open db: %w", err)

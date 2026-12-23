@@ -9,12 +9,14 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
 	appdb "lrc-translate/backend/internal/db"
 	"lrc-translate/backend/internal/llmerr"
+	"lrc-translate/backend/internal/romanize"
 )
 
 type fakeAI struct {
@@ -23,15 +25,19 @@ type fakeAI struct {
 	calls        int
 	gotLines     []string
 	instructions string
+	timeLeft     time.Duration // 0 when the call had no deadline
 }
 
 func (f *fakeAI) Translate(context.Context, string, string, string) (string, error) {
 	return "AI", f.err
 }
 
-func (f *fakeAI) TranslateBatch(_ context.Context, lines []string, _, _, instructions string) ([]string, error) {
+func (f *fakeAI) TranslateBatch(ctx context.Context, lines []string, _, _, instructions string) ([]string, error) {
 	f.calls++
 	f.gotLines, f.instructions = lines, instructions
+	if deadline, ok := ctx.Deadline(); ok {
+		f.timeLeft = time.Until(deadline)
+	}
 	if f.hook != nil {
 		f.hook()
 	}
@@ -88,6 +94,9 @@ func TestTranslateFallsBackAndLogsTheRun(t *testing.T) {
 	if cloud.instructions != "more poetic" {
 		t.Errorf("instructions = %q", cloud.instructions)
 	}
+	if local.timeLeft <= 0 || local.timeLeft > fallbackBudget || cloud.timeLeft != 0 {
+		t.Errorf("only a provider with a fallback is time-limited: %v, %v", local.timeLeft, cloud.timeLeft)
+	}
 
 	logs := call[[]TranslationLogDTO](t, h, "GET", "/api/tracks/t1/translation-logs", "", 200)
 	if len(logs) != 1 {
@@ -96,6 +105,37 @@ func TestTranslateFallsBackAndLogsTheRun(t *testing.T) {
 	l := logs[0]
 	if l.Status != "success" || l.Model != "flash" || l.FallbackFrom != "qwen" || l.Reason != "unavailable" || l.LinesTranslated != 1 {
 		t.Errorf("unexpected log: %+v", l)
+	}
+}
+
+// onlyFails rejects the batch that contains text.
+type onlyFails struct {
+	fakeAI
+	text string
+}
+
+func (f *onlyFails) TranslateBatch(ctx context.Context, lines []string, from, to, instructions string) ([]string, error) {
+	if lines[0] == f.text {
+		return nil, llmerr.Wrap(llmerr.BadResponse, errors.New("no"))
+	}
+	return f.fakeAI.TranslateBatch(ctx, lines, from, to, instructions)
+}
+
+// Lines in two languages are two requests; the fallback used by one of them
+// must show in the run, whichever request happens to go last.
+func TestTranslationLogKeepsTheFallbackAcrossGroups(t *testing.T) {
+	gdb, h := newTestServer(t,
+		[]Provider{{"localllm", "qwen", &onlyFails{text: "scraped"}}, {"gemini", "flash", &fakeAI{}}},
+		appdb.Line{LineIndex: 0, Original: "a", Translation: "scraped", TranslationLang: "en", Method: appdb.MethodScrape},
+		appdb.Line{LineIndex: 1, Original: "b"})
+
+	for range 8 { // group order is random
+		gdb.Model(&appdb.Line{}).Where("id = 1").Updates(map[string]any{"translation": "scraped", "translation_lang": "en", "method": appdb.MethodScrape})
+		call[TranslateResponse](t, h, "POST", "/api/tracks/t1/translate", `{"target_lang":"id","source":"scrape"}`, 200)
+		logs := call[[]TranslationLogDTO](t, h, "GET", "/api/tracks/t1/translation-logs", "", 200)
+		if l := logs[0]; l.Model != "flash" || l.FallbackFrom != "qwen" || l.Status != "success" {
+			t.Fatalf("unexpected log: %+v", l)
+		}
 	}
 }
 
@@ -168,6 +208,52 @@ func TestTranslateKeepsEditsMadeWhileRunning(t *testing.T) {
 	}
 }
 
+// Every handler that writes a line must leave alone what changed after it
+// read that line.
+func TestHandlersKeepEditsMadeAfterReading(t *testing.T) {
+	romanizer, err := romanize.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct{ name, method, path, body string }{
+		{"update", "PUT", "/api/tracks/t1/lines/1", `{"needs_review":false}`},
+		{"revert", "POST", "/api/tracks/t1/lines/1/revert", ""},
+		{"reset", "POST", "/api/tracks/t1/reset", ""},
+		{"clear", "POST", "/api/tracks/t1/translate/clear", ""},
+		{"romanize", "POST", "/api/tracks/t1/romanize", ""},
+		{"align", "POST", "/api/tracks/t1/align", `{"scrape_source_id":1}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			gdb, _ := newTestServer(t, nil, appdb.Line{
+				Original: "a", Translation: "old", Method: appdb.MethodAI, SuggestedMethod: appdb.MethodAI,
+			})
+			gdb.Create(&appdb.ScrapeSource{TrackID: "t1", RawText: "one"})
+			edited := false
+			gdb.Callback().Query().After("gorm:after_query").Register("test:edit", func(tx *gorm.DB) {
+				if tx.Statement.Table != "lines" || edited {
+					return
+				}
+				edited = true
+				gdb.Exec("UPDATE lines SET timestamp = '[00:09.00]' WHERE id = 1")
+			})
+
+			h := NewRouter(NewServer(gdb, nil, nil, romanizer), "", "")
+			call[json.RawMessage](t, h, tc.method, tc.path, tc.body, 200)
+
+			var line appdb.Line
+			gdb.First(&line, 1)
+			if !edited || line.Timestamp != "[00:09.00]" {
+				t.Errorf("edit lost: %+v", line)
+			}
+			if (tc.name == "reset" || tc.name == "clear") &&
+				(line.Translation != "" || line.Method != appdb.MethodNone || line.SuggestedMethod != "") {
+				t.Errorf("not cleared: %+v", line)
+			}
+		})
+	}
+}
+
 func TestTranslationLogsAreTrimmed(t *testing.T) {
 	gdb, h := newTestServer(t, []Provider{{"gemini", "flash", &fakeAI{}}}, appdb.Line{Original: "a"})
 	for range maxTranslationLogs + 3 {
@@ -215,6 +301,11 @@ func TestImportLRCRejectsBadInput(t *testing.T) {
 	call[map[string]string](t, h, "POST", "/api/tracks/import-lrc", `{"lrc":""}`, 400)
 	many := strings.Repeat(`[00:01.00]x\n`, maxLRCLines+1)
 	call[map[string]string](t, h, "POST", "/api/tracks/import-lrc", `{"lrc":"`+many+`"}`, 422)
-	huge := strings.Repeat("x", maxLRCBytes)
+	huge := strings.Repeat("x", maxLRCBytes+1)
 	call[map[string]string](t, h, "POST", "/api/tracks/import-lrc", `{"lrc":"`+huge+`"}`, 413)
+	call[map[string]string](t, h, "POST", "/api/tracks/import-lrc", `{"lrc":"`+huge+huge+`"}`, 413)
+
+	// Escaping makes the body bigger than the text, which must still fit.
+	atLimit := "[00:01.00]" + strings.Repeat(`\"`, maxLRCBytes-10)
+	call[TrackDTO](t, h, "POST", "/api/tracks/import-lrc", `{"lrc":"`+atLimit+`"}`, 201)
 }

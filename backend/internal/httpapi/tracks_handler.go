@@ -61,14 +61,16 @@ const (
 // POST /api/tracks/import-lrc { lrc, title?, artist? }
 // Creates a track from LRC text the user already has.
 func (s *Server) handleImportLRC(c *gin.Context) {
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxLRCBytes)
+	// Twice the text limit, because JSON escaping makes the body larger.
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 2*maxLRCBytes)
 	var req ImportLRCRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
-			c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": "the LRC text is too large (limit 200 KB)"})
-			return
-		}
+	err := c.ShouldBindJSON(&req)
+	var bodyTooLarge *http.MaxBytesError
+	if errors.As(err, &bodyTooLarge) || len(req.LRC) > maxLRCBytes {
+		c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": "the LRC text is too large (limit 200 KB)"})
+		return
+	}
+	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -208,10 +210,8 @@ func (s *Server) handleDeleteTrack(c *gin.Context) {
 		return
 	}
 	err = s.db.Transaction(func(tx *gorm.DB) error {
-		for _, related := range []any{&appdb.TranslationLog{}, &appdb.ScrapeSource{}} {
-			if err := tx.Where("track_id = ?", track.ID).Delete(related).Error; err != nil {
-				return err
-			}
+		if err := tx.Where("track_id = ?", track.ID).Delete(&appdb.TranslationLog{}).Error; err != nil {
+			return err
 		}
 		return tx.Select("Lines").Delete(track).Error
 	})
@@ -244,18 +244,25 @@ func (s *Server) handleUpdateLine(c *gin.Context) {
 		return
 	}
 
+	// Only the columns this request changes are written, so a translation that
+	// finishes at the same moment is not overwritten with the older copy.
+	var changed []string
 	if req.Original != nil {
 		line.Original = *req.Original
+		changed = append(changed, "original")
 	}
 	if req.Romanized != nil {
 		line.Romanized = *req.Romanized
 		line.RomanizedSource = "manual"
+		changed = append(changed, "romanized", "romanized_source")
 	}
 	if req.Timestamp != nil {
 		line.Timestamp = *req.Timestamp
+		changed = append(changed, "timestamp")
 	}
 	if req.TimeMs != nil {
 		line.TimeMs = *req.TimeMs
+		changed = append(changed, "time_ms")
 	}
 	if req.Translation != nil {
 		// Snapshot the last auto-generated suggestion before overwriting it,
@@ -274,17 +281,27 @@ func (s *Server) handleUpdateLine(c *gin.Context) {
 		// needs_review was asking for — see handleTranslateTrack and
 		// handleAlignTrack for where it gets set true.
 		line.NeedsReview = false
+		changed = append(changed, "translation", "method", "translation_lang", "needs_review",
+			"suggested_translation", "suggested_method", "suggested_translation_lang")
 	}
 	if req.NeedsReview != nil {
 		line.NeedsReview = *req.NeedsReview
+		changed = append(changed, "needs_review")
 	}
 
-	if err := s.db.Save(&line).Error; err != nil {
+	if len(changed) > 0 {
+		if err := s.db.Select(changed).Updates(&line).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+	}
+	var saved appdb.Line
+	if err := s.db.First(&saved, line.ID).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 
-	c.JSON(http.StatusOK, toLineDTO(line))
+	c.JSON(http.StatusOK, toLineDTO(saved))
 }
 
 func (s *Server) loadTrack(id string) (*appdb.Track, error) {

@@ -94,7 +94,7 @@ func TestFormatTimestamp(t *testing.T) {
 }
 
 func TestParse_AppliesOffsetAndStripsWordTags(t *testing.T) {
-	lines, err := Parse("[offset:+500]\n[00:00.20]early\n[00:02.00]<00:02.00>hello <00:02.50>world")
+	lines, err := Parse("[offset:+500]\n[00:00.20]early\n[00:02.00]<00:02.00> hello <00:02.50> world")
 	if err != nil {
 		t.Fatal(err)
 	}

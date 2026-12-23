@@ -21,6 +21,11 @@ import (
 // maxInstructionRunes keeps the user's style note a note, not a second prompt.
 const maxInstructionRunes = 300
 
+// fallbackBudget caps all attempts of a provider that has a fallback, so the
+// next one gets its turn before the browser gives up — see docs/decisions.md
+// (ADR-017). The last provider keeps its own limits.
+const fallbackBudget = 4 * time.Minute
+
 // reasonSameLanguage marks a line that needs no translation. It sits next to
 // the llmerr codes in TranslateResponse.Failed.
 const reasonSameLanguage llmerr.Code = "same_language"
@@ -123,8 +128,9 @@ func (s *Server) handleTranslateTrack(c *gin.Context) {
 		entry.LinesTotal += len(items)
 
 		result := s.translateWithFallback(c.Request.Context(), track.ID, texts, lang, req.TargetLang, instructions)
-		entry.Provider, entry.Model = result.provider.ID, result.provider.Model
-		if result.fallbackFrom != "" {
+		// Once any group needed the fallback, the run reports the fallback model.
+		if result.fallbackFrom != "" || entry.FallbackFrom == "" {
+			entry.Provider, entry.Model = result.provider.ID, result.provider.Model
 			entry.FallbackFrom = result.fallbackFrom
 		}
 		if result.reason != "" {
@@ -188,20 +194,25 @@ type batchResult struct {
 func (s *Server) translateWithFallback(ctx context.Context, trackID string, texts []string, sourceLang, targetLang, instructions string) batchResult {
 	result := batchResult{reason: llmerr.NotConfigured}
 	for i, p := range s.providers {
-		if i > 0 && result.fallbackFrom == "" {
-			result.fallbackFrom = result.provider.Model
-		}
-		if i == 0 {
-			result.reason = ""
+		if i > 0 {
+			result.fallbackFrom = s.providers[0].Model
 		}
 		result.provider = p
 
+		attemptCtx, cancel := ctx, context.CancelFunc(func() {})
+		if i < len(s.providers)-1 {
+			attemptCtx, cancel = context.WithTimeout(ctx, fallbackBudget)
+		}
 		start := time.Now()
-		lines, err := p.Client.TranslateBatch(ctx, texts, sourceLang, targetLang, instructions)
+		lines, err := p.Client.TranslateBatch(attemptCtx, texts, sourceLang, targetLang, instructions)
+		cancel()
 		took := time.Since(start).Round(time.Millisecond)
 		if err == nil {
 			log.Printf("translate ok track=%s provider=%s model=%q target=%s lines=%d took=%s",
 				trackID, p.ID, p.Model, targetLang, len(texts), took)
+			if i == 0 {
+				result.reason = "" // after a fallback it says why the first one failed
+			}
 			result.lines = lines
 			return result
 		}
@@ -287,7 +298,9 @@ func (s *Server) handleClearTranslation(c *gin.Context) {
 		line.SuggestedTranslationLang = ""
 		line.NeedsReview = false
 
-		if err := s.db.Save(&line).Error; err != nil {
+		// Only these columns: the lyric may have been edited since it was read.
+		if err := s.db.Select("translation", "translation_lang", "method", "suggested_translation",
+			"suggested_method", "suggested_translation_lang", "needs_review").Updates(&line).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to clear line: " + err.Error()})
 			return
 		}

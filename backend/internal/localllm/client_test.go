@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 )
@@ -174,6 +175,19 @@ func TestTranslate_DoesNotRetryOn400(t *testing.T) {
 	}
 	if attempts != 1 {
 		t.Errorf("expected exactly 1 attempt (no retry on 400), got %d", attempts)
+	}
+}
+
+func TestTranslateBatch_ErrorLeavesOutTheResponseBody(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		w.Write([]byte(`{"error":{"message":"bad input: a private lyric","code":"model_not_found"}}`))
+	}))
+	defer srv.Close()
+
+	_, err := New(srv.URL, "", "test-model").TranslateBatch(context.Background(), []string{"a private lyric"}, "en", "id", "")
+	if err == nil || !strings.Contains(err.Error(), "model_not_found") || strings.Contains(err.Error(), "a private lyric") {
+		t.Errorf("unexpected error: %v", err)
 	}
 }
 

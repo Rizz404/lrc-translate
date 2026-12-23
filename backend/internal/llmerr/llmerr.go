@@ -1,13 +1,15 @@
 // Package llmerr classifies AI provider failures into short, stable codes.
 // The code is safe to store and show to users; the wrapped error can contain
-// server URLs or response bodies and belongs in the server log only.
+// server URLs and belongs in the server log only.
 package llmerr
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
+	"regexp"
 )
 
 // Code is mirrored by FailureReason in frontend/src/api/types.ts.
@@ -45,7 +47,35 @@ func CodeOf(err error) Code {
 	if errors.As(err, &coded) {
 		return coded.code
 	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return Timeout // ran out of time between retries
+	}
 	return Other
+}
+
+var labelRe = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)
+
+// ErrorLabel picks the short error code out of a provider's error body, or "".
+// The rest of the body is never logged: a server can echo the request back,
+// and that holds lyrics.
+func ErrorLabel(body []byte) string {
+	var parsed struct {
+		Error struct {
+			Code   any    `json:"code"`
+			Status string `json:"status"`
+			Type   string `json:"type"`
+		} `json:"error"`
+	}
+	if json.Unmarshal(body, &parsed) != nil {
+		return ""
+	}
+	code, _ := parsed.Error.Code.(string)
+	for _, label := range []string{code, parsed.Error.Status, parsed.Error.Type} {
+		if labelRe.MatchString(label) {
+			return label
+		}
+	}
+	return ""
 }
 
 // FromTransport classifies an error from http.Client.Do. A timeout is not
