@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"regexp"
 	"runtime/debug"
 	"strings"
 	"time"
@@ -130,6 +131,9 @@ func (s *Server) executeRomanize(run *translateRun, lines []appdb.Line) {
 	}
 }
 
+// particleWo is を spelled as written, which models do against ADR-022.
+var particleWo = regexp.MustCompile(`\bwo\b`)
+
 // askRomaji returns one romaji line per text, or an error.
 func askRomaji(ctx context.Context, ai Translator, texts []string, hints llmprompt.Hints) ([]string, error) {
 	answer, err := ai.Complete(ctx, llmprompt.BuildRomaji(texts, hints))
@@ -142,6 +146,9 @@ func askRomaji(ctx context.Context, ai Translator, texts []string, hints llmprom
 	}
 	for i, line := range out {
 		out[i] = strings.TrimSpace(line)
+		if strings.ContainsRune(texts[i], 'を') {
+			out[i] = particleWo.ReplaceAllString(out[i], "o")
+		}
 		if out[i] == "" || romanize.HasJapanese(out[i]) {
 			return nil, llmerr.WrapRetryable(llmerr.BadResponse, fmt.Errorf("line %d is not romaji", i+1))
 		}

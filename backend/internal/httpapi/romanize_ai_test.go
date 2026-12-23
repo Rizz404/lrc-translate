@@ -107,3 +107,15 @@ func TestAIRomanizeOnlyForJapanese(t *testing.T) {
 		t.Error("the model was asked")
 	}
 }
+
+func TestAIRomanizeSpellsTheObjectParticleAsSung(t *testing.T) {
+	ai := &fakeAI{answer: `["hon wo yomu wo","wo oh"]`}
+	gdb, h := newTestServer(t, []Provider{{"a", "m", ai}},
+		appdb.Line{LineIndex: 0, Original: "本を読むを"}, appdb.Line{LineIndex: 1, Original: "wo oh"})
+	gdb.Model(&appdb.Track{ID: "t1"}).Update("language", "ja")
+
+	romanizeAI(t, h)
+	if got, want := storedRomaji(t, h), "hon o yomu o/ai, wo oh/ai"; got != want {
+		t.Errorf("stored %q, want %q", got, want)
+	}
+}

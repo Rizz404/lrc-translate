@@ -208,7 +208,7 @@ func BuildRomaji(lines []string, hints Hints) string {
 			"1. Hepburn spelling (shi, chi, tsu, fu, ji, sha, ja), in lowercase.\n"+
 			"2. Long vowels written out as in kana (toukyou, nyuusu), without "+
 			"macrons or hyphens.\n"+
-			"3. Particles as pronounced: は is wa, へ is e, を is o.\n"+
+			"3. Particles as pronounced: は is wa, へ is e, を is o (never wo).\n"+
 			"4. ん is n' before a vowel or y (kon'ya).\n"+
 			"5. Verb and adjective endings joined to their word (miteita, "+
 			"yurusarenakute). Nouns, particles, and other words are separated "+
