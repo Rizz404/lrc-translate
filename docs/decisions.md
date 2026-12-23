@@ -229,3 +229,33 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 **Decision:** Start the translation, answer at once, and let the editor ask for progress every two seconds. One translation may take ten minutes in total. Each model gets an equal share of the time left, and the last one gets all of it. Allow one translation per track and four at the same time on the server. Keep running and finished translations in memory for up to an hour.
 
 **Consequences:** Proxy limits no longer matter, and users can leave and return. Progress is lost when the server restarts, including on every deployment; translations already saved stay, and the editor asks the user to try again. It still relies on a single server process.
+
+## ADR-022: Romaji is written the way it is sung
+
+**Status:** Proposed, 2026-12. Not implemented yet ([RM-35](roadmap.md#rm-35-romaji)).
+
+**Context:** Romaji is for singing along. The automatic output mixes spelling systems, writes particles as spelled instead of as pronounced, and separates verb endings from their verbs.
+
+**Decision:** Use Hepburn spelling (`shi`, `fu`, `ja`). Particles follow their pronunciation: `wa`, `e`, `o`. Long vowels are written out as in kana (`toukyou`, `nyuusu`), without macrons or hyphens. Verb endings are joined to the verb. Our own table replaces `gojp/kana`; Kagome stays, as in ADR-003.
+
+**Consequences:** One dependency less, and a table to maintain. Scraped romaji may follow other conventions, so a song can mix styles. Readings can still be wrong.
+
+## ADR-023: Retrieval uses only corrections the owner approved
+
+**Status:** Proposed, 2026-12. Not implemented yet ([RM-42](roadmap.md#ai-quality)).
+
+**Context:** Corrections show the wording the owner prefers, but the app has no accounts, so anyone can edit a line.
+
+**Decision:** Only corrections the owner approved on the server are used as examples. Embeddings come from an OpenAI-compatible provider with its own optional settings; without them, retrieval is off. Vectors are stored in SQLite with the name of the model that made them, and vectors from different models are never compared.
+
+**Consequences:** Visitors cannot influence other people's translations. Approving takes a manual step, so examples grow slowly. Lyrics are also sent to the embedding provider, and changing its model means creating the vectors again.
+
+## ADR-024: AI monitoring is public and shows totals only
+
+**Status:** Proposed, 2026-12. Not implemented yet ([RM-44](roadmap.md#ai-quality)).
+
+**Context:** The figures should be easy to show to others, and the app has no login.
+
+**Decision:** Publish one read-only page with totals per model and period. It never contains song titles, track IDs or links, lyrics, user instructions, server addresses, keys, or raw error messages.
+
+**Consequences:** Anyone can see usage and cost. Problems with a single song still need that song's history or the server log.

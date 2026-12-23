@@ -44,14 +44,17 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | E1 | Edit the original, romanization, translation, and timestamp of each line. Changes save automatically. | Partial ([RM-06](roadmap.md#now)) |
 | E2 | Revert a manually edited translation to the last automatic suggestion. | Partial ([RM-12](roadmap.md#next)) |
 | E3 | Reset all translation and romanization progress on a track, after confirmation. Lyrics and timestamps stay. | Done |
+| E4 | See the timestamp of every line while reading, without opening the line. | Planned ([RM-36](roadmap.md#next)) |
+| E5 | Keep the pinned bottom bar small on phones, so most of the screen shows lyrics. | Planned ([RM-37](roadmap.md#next)) |
 
 ### Romanize
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| R1 | Romanize Japanese lyrics on request. | Partial ([RM-13](roadmap.md#next)) |
+| R1 | Romanize Japanese lyrics on request. | Partial ([RM-13](roadmap.md#next), [RM-35](roadmap.md#rm-35-romaji)) |
 | R2 | Never overwrite scraped or manually edited romanization with automatic output. | Done |
 | R3 | Switch the editor between original and romanized lyrics. | Done |
+| R4 | Optionally romanize with AI, which can choose readings from context. The automatic romaji stays the default. | Planned ([RM-39](roadmap.md#next)) |
 
 ### Translate
 
@@ -69,6 +72,9 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | T10 | Accept optional style instructions for the AI. | Done |
 | T11 | Support several AI providers, each with its own URL and fallback models, tried in a configured order. | Done |
 | T12 | Keep translating when the page is closed or reloaded, and show the result on return. | Done |
+| T13 | Give the AI the song title and artist as context. | Planned ([RM-38](roadmap.md#next)) |
+| T14 | Use earlier corrections of similar lines, approved by the owner, as examples for new translations. | Planned ([RM-42](roadmap.md#ai-quality)) |
+| T15 | Ask the AI to revise the translation in plain words, then accept or reject each proposed line. | Planned ([RM-43](roadmap.md#ai-quality)) |
 
 ### Import a published translation
 
@@ -87,6 +93,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | V2 | Unconfirmed lines are flagged with text and an icon, not color alone. | Done |
 | V3 | Jump to the next or previous flagged line. | Done |
 | V4 | Confirm a line as it is, without changing its recorded source. | Done |
+| V5 | After a translation, a second AI pass points out doubtful lines and says why. | Planned ([RM-41](roadmap.md#ai-quality)) |
 
 ### Export
 
@@ -107,6 +114,8 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | Accessibility | Every control has an accessible name, focus is visible, status changes are announced, and reduced motion is respected. |
 | Language | Every interface string exists in English and Indonesian. |
 | Errors | Messages say what happened and what to do next, in the user's language. |
+| AI quality | Changes to models, prompts, or retrieval are compared on a fixed set of songs. Planned ([RM-40](roadmap.md#ai-quality)). |
+| AI monitoring | A public page shows duration, failures, tokens, and cost per model, as totals only. Planned ([RM-44](roadmap.md#ai-quality)). |
 | Security | Untrusted input is validated on the server. Secrets never reach the browser, logs, or Git. |
 | Portability | Runs as one container with its data in SQLite files, without requiring a paid service. Translation needs at least one OpenAI-compatible AI server. |
 
@@ -115,8 +124,10 @@ Some of these are not fully met yet. The gaps are tracked in the [roadmap](roadm
 ## Out of scope
 
 - Accounts, roles, and collaboration.
-- Hosting or playing audio.
-- Creating timestamps for songs that have no synced lyrics.
+- Hosting or playing audio. Music players already do this, and many can create LRC files.
+- Creating timestamps for songs that have no synced lyrics. Doing it accurately would need a music provider's API.
+- Explaining a single line's words and grammar. It costs extra tokens, and one line alone can be explained out of context.
+- Showing a translation line by line while it is generated. It makes the app feel like a generic chatbot.
 - Letting visitors choose the translation provider.
 - Bypassing `robots.txt` or bot protection.
 
