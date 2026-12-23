@@ -40,7 +40,7 @@ Template:
 
 ## ADR-003: Romanize on the server, trust better sources first
 
-**Status:** Accepted, 2026-08
+**Status:** Accepted, 2026-08. ADR-022 replaces `gojp/kana`.
 
 **Context:** Romanization needs a large Japanese dictionary. utatime.com's own romaji is generally more accurate than automatic output.
 
@@ -232,13 +232,13 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 ## ADR-022: Romaji is written the way it is sung
 
-**Status:** Proposed, 2026-12. Not implemented yet ([RM-35](roadmap.md#rm-35-romaji)).
+**Status:** Accepted, 2026-12
 
 **Context:** Romaji is for singing along. The automatic output mixes spelling systems, writes particles as spelled instead of as pronounced, and separates verb endings from their verbs.
 
-**Decision:** Use Hepburn spelling (`shi`, `fu`, `ja`). Particles follow their pronunciation: `wa`, `e`, `o`. Long vowels are written out as in kana (`toukyou`, `nyuusu`), without macrons or hyphens. Verb endings are joined to the verb. Our own table replaces `gojp/kana`; Kagome stays, as in ADR-003.
+**Decision:** Use Hepburn spelling (`shi`, `fu`, `ja`). Particles follow their pronunciation: `wa`, `e`, `o`. Long vowels are written out as in kana (`toukyou`, `nyuusu`), without macrons or hyphens, and ん is `n'` before a vowel or `y`. Verb endings are joined to the verb. Our own table replaces `gojp/kana`; Kagome stays, as in ADR-003.
 
-**Consequences:** One dependency less, and a table to maintain. Scraped romaji may follow other conventions, so a song can mix styles. Readings can still be wrong.
+**Consequences:** One dependency less, and a table to maintain. Scraped romaji may follow other conventions, so a song can mix styles. Readings can still be wrong. Stored romaji changes only when the user runs Romanize again.
 
 ## ADR-023: Retrieval uses only corrections the owner approved
 

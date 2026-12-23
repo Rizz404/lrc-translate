@@ -1,15 +1,15 @@
 // Package romanize converts Japanese text (kanji/kana) to romaji.
 //
-// This is the Go equivalent of kuromoji+kuroshiro (see docs/decisions.md, ADR-003):
-// kagome tokenizes the text and reports each token's reading in katakana
-// (its dictionary is embedded in the binary, no separate file to load), and
-// gojp/kana converts that katakana reading to romaji.
+// Kagome tokenizes the text and reports each token's reading and pronunciation
+// in katakana (its dictionary is embedded in the binary, no separate file to
+// load), and kana.go spells that in Hepburn. See docs/decisions.md, ADR-003
+// and ADR-022.
 package romanize
 
 import (
+	"slices"
 	"strings"
 
-	"github.com/gojp/kana"
 	"github.com/ikawaha/kagome-dict/ipa"
 	"github.com/ikawaha/kagome/v2/tokenizer"
 )
@@ -27,50 +27,107 @@ func New() (*Romanizer, error) {
 	if err != nil {
 		return nil, err
 	}
-	kana.Initialize()
 	return &Romanizer{tok: tok}, nil
 }
 
-// sokuonSuffix is the small tsu (っ/ッ) that marks a doubled consonant. When
-// it's the last kana of a token's reading, the doubling only makes sense
-// together with the *next* token's leading consonant (e.g. 知って = "shi"+
-// small-tsu | "te" -> "shitte"). Romanizing each token in isolation loses
-// that lookahead and gojp/kana emits a garbled placeholder instead of the
-// doubled consonant — so such a token's reading is merged into the next
-// one before conversion instead of being converted on its own.
-const sokuonSuffix = "ッ"
+// word is one romaji word: the readings of the tokens written together.
+type word struct {
+	reading string
+	space   bool // whether a space goes before it
+}
 
-// ToRomaji tokenizes text and joins each token's romanized reading with
-// spaces. Tokens with no dictionary reading (e.g. punctuation, text that's
-// already Latin) fall back to their surface form.
+// ToRomaji spells text the way it is sung: particles as pronounced, verb
+// endings joined to the verb, and Latin text left as written.
 func (r *Romanizer) ToRomaji(text string) string {
-	tokens := r.tok.Tokenize(text)
+	var words []word
+	// verbal: the last word can take an ending. plain: it is not Japanese.
+	// spaced: the lyric has a space here.
+	var verbal, plain, spaced bool
 
-	// Group token readings so that a trailing sokuon stays joined with the
-	// reading that follows it, then romanize once per group — this is what
-	// lets gojp/kana see the consonant it needs to double.
-	var groups []string
-	for _, t := range tokens {
+	for _, t := range r.tok.Tokenize(text) {
 		if t.Class == tokenizer.DUMMY {
 			continue // BOS/EOS marker, shouldn't appear with OmitBosEos but skip defensively
 		}
-
-		reading, ok := t.Reading()
-		if !ok || reading == "" {
-			reading = t.Surface
+		if strings.TrimSpace(t.Surface) == "" {
+			spaced = true
+			continue
 		}
 
-		if n := len(groups); n > 0 && strings.HasSuffix(groups[n-1], sokuonSuffix) {
-			groups[n-1] += reading
+		reading := pronouncedReading(t)
+		isPlain := !isJapanese(reading)
+		pos := append(t.POS(), "", "")
+
+		ending := verbal && isEnding(t.Surface, pos[0], pos[1])
+		join := false
+		if n := len(words); n > 0 && !spaced {
+			switch {
+			case ending:
+				join = true
+			case isPlain:
+				join = plain // as written: "don't", "oh,"
+			default:
+				// っ doubles the next consonant and ー lengthens the last vowel,
+				// so both have to be converted together with their neighbor.
+				join = !plain && (strings.HasSuffix(toKatakana(words[n-1].reading), "ッ") || strings.HasPrefix(reading, "ー"))
+			}
+		}
+
+		if join {
+			words[len(words)-1].reading += reading
 		} else {
-			groups = append(groups, reading)
+			words = append(words, word{reading: reading, space: len(words) > 0})
+		}
+		verbal = (join && ending) || slices.Contains([]string{"動詞", "形容詞", "助動詞"}, pos[0])
+		plain, spaced = isPlain, false
+	}
+
+	var out strings.Builder
+	for _, w := range words {
+		romaji := kanaToRomaji(w.reading)
+		if romaji == "" {
+			continue
+		}
+		if w.space && out.Len() > 0 {
+			out.WriteByte(' ')
+		}
+		out.WriteString(romaji)
+	}
+	return out.String()
+}
+
+// pronouncedReading is the dictionary reading, with the particles は and へ
+// written as pronounced. The full pronunciation is not used: it writes おう
+// as a long mark and would lose the "ou". Tokens without a reading (text that
+// is already Latin, unknown words) keep their surface form.
+func pronouncedReading(t tokenizer.Token) string {
+	reading, ok := t.Reading()
+	if !ok || reading == "" {
+		return t.Surface
+	}
+	pronunciation, ok := t.Pronunciation()
+	if !ok {
+		return reading
+	}
+	spoken := []rune(pronunciation)
+	out := []rune(reading)
+	for i, c := range out {
+		if i < len(spoken) && (c == 'ハ' && spoken[i] == 'ワ' || c == 'ヘ' && spoken[i] == 'エ') {
+			out[i] = spoken[i]
 		}
 	}
+	return string(out)
+}
 
-	parts := make([]string, len(groups))
-	for i, g := range groups {
-		parts[i] = kana.KanaToRomaji(g)
+// isEnding reports whether a token is written together with the verb,
+// adjective, or auxiliary before it.
+func isEnding(surface, pos, detail string) bool {
+	switch pos {
+	case "助動詞":
+		return true
+	case "動詞":
+		return detail == "非自立" || detail == "接尾"
+	case "助詞":
+		return detail == "接続助詞" && slices.Contains([]string{"て", "で", "ば", "ちゃ"}, surface)
 	}
-
-	return strings.Join(parts, " ")
+	return false
 }
