@@ -42,7 +42,7 @@ func TestToRomaji_SokuonAcrossTokenBoundary(t *testing.T) {
 
 	cases := map[string]string{
 		"知ってる":   "shitteru",
-		"劣ってるのは": "ototteru no ha",
+		"劣ってるのは": "ototteru no wa",
 		"解ってるよ":  "wakatteru yo",
 	}
 	for input, want := range cases {
@@ -52,6 +52,40 @@ func TestToRomaji_SokuonAcrossTokenBoundary(t *testing.T) {
 		}
 		if strings.ContainsRune(got, '�') {
 			t.Errorf("ToRomaji(%q) = %q contains a replacement character (U+FFFD)", input, got)
+		}
+	}
+}
+
+// The examples of docs/roadmap.md RM-35 and ADR-022.
+func TestToRomaji_Spelling(t *testing.T) {
+	r, err := New()
+	if err != nil {
+		t.Fatalf("New() returned error: %v", err)
+	}
+
+	cases := map[string]string{
+		"さぁ": "saa", "あぁ": "aa",
+		"こんな": "konna", "こんにちは": "konnichiwa",
+		"ニュース": "nyuusu", "コーヒー": "koohii",
+		"八方塞がり": "happoufusagari",
+		"小遣い":   "kozukai", "行き詰まり": "ikizumari",
+		"私は": "watashi wa", "本当は": "hontouwa",
+		"東京へ": "toukyou e", "愛を": "ai o",
+		"あっ":    "a",
+		"居なければ": "inakereba", "見ていた": "miteita", "許されなくて": "yurusarenakute",
+		"さぁ 出発だ": "saa shuppatsu da",
+		// small vowels, ん before a vowel or y, and っ before ch
+		"ファンタジー": "fantajii", "パーティー": "paatii", "ウィンドウ": "windou", "ヴァイオリン": "vaiorin",
+		"今夜": "kon'ya", "恋愛": "ren'ai", "まっちゃ": "matcha",
+		"きっと": "kitto", "泣かないで": "nakanaide",
+		// Latin text stays as written
+		"oh, don't stop": "oh, don't stop",
+		"愛してる baby":     "aishiteru baby",
+		"あっ 君":          "a kimi",
+	}
+	for input, want := range cases {
+		if got := r.ToRomaji(input); got != want {
+			t.Errorf("ToRomaji(%q) = %q, want %q", input, got, want)
 		}
 	}
 }

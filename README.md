@@ -34,7 +34,7 @@ Browser (React SPA)
 Go backend (Gin) ── SQLite (tracks, lines, scraped text)
    ├─ LRCLIB API                      lyrics search and import
    ├─ AI providers, in order          translation
-   ├─ Kagome + kana                   romanization
+   ├─ Kagome                          romanization
    └─ External lyric pages            scrape and align
 ```
 
