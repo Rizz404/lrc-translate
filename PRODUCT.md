@@ -16,9 +16,9 @@ LRC files. Users arrive without an account and may be on desktop or a phone.
 
 ## Product Purpose
 
-LRC Translate turns a song title into an export-ready `.lrc` file: search
-LRCLIB, import the synced track, add translations and romanization line by
-line, review and edit, then copy or download.
+LRC Translate turns a song title or an existing LRC into an export-ready `.lrc`
+file: search LRCLIB or paste your own, translate with AI, add romanization,
+review and edit, then copy or download.
 
 Success is balanced between speed and care. A session succeeds when the user
 gets a usable `.lrc` quickly, and every line whose content nobody has confirmed
@@ -29,8 +29,7 @@ user reviews only those lines instead of the whole song.
 
 AI translation is the main path. Users bring a song from LRCLIB or their own LRC,
 and AI translates it as a whole; importing published translations by scraping is
-an advanced last resort. The roadmap in `docs/roadmap.md` tracks what is not
-built yet.
+an advanced last resort.
 
 ## Positioning
 
@@ -44,18 +43,20 @@ translation, or a manual edit, and unconfirmed lines are marked for review.
 - Flow: search page, then the editor page for one track; export at the end.
 - Data sources: LRCLIB for synced lyrics; external lyric pages (with a
   dedicated `utatime.com` parser) for published translations and romaji.
-- Translation runs through one server-selected provider (local
-  OpenAI-compatible LLM, Gemini, or LibreTranslate); the user does not choose
-  the provider.
+- Translation runs on server-configured AI: a local OpenAI-compatible LLM, with
+  Gemini as the fallback. The user does not choose the provider.
 - Output is consumed outside the product, in music players or karaoke apps that
   load `.lrc`; export options control whether translation is added as a second
   line at the same timestamp and whether it is wrapped in parentheses.
 
 ## Capabilities and Constraints
 
-- Search and import from LRCLIB; edit original, translation, romaji, and
-  timestamps per line; per-line revert and full track reset.
-- Translate all or selected lines.
+- Search and import from LRCLIB, or create a track from pasted or uploaded LRC;
+  edit original, translation, romaji, and timestamps per line; per-line revert
+  and full track reset.
+- Translate all or selected lines, with optional style instructions, retry of
+  failed lines, and a short history of runs. Manual translations are kept.
+- Recent songs are remembered in the user's browser only.
 - Romanize Japanese with Kagome; official/manual romaji is never overwritten.
 - Import a published translation from a lyric page and align it to the track
   (positional, block-based, or proportional). Imported lines are always marked

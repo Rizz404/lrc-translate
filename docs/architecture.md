@@ -9,7 +9,7 @@ flowchart LR
     B[Browser: React SPA] -->|/api| G[Go server: Gin]
     G --> D[(SQLite)]
     G --> L[LRCLIB]
-    G --> T[One translation provider]
+    G --> T[Local LLM, then Gemini]
     G --> W[Lyric pages]
     P[Prometheus] -->|separate port| G
 ```
@@ -20,7 +20,7 @@ There are no accounts. A track's URL contains a random UUID, and anyone with the
 
 ## Backend
 
-Entry point: [`cmd/server/main.go`](../backend/cmd/server/main.go). It loads settings, opens the database, picks the translation provider, loads the Japanese dictionary, and starts the server.
+Entry point: [`cmd/server/main.go`](../backend/cmd/server/main.go). It loads settings, opens the database, lists the AI providers, loads the Japanese dictionary, and starts the server.
 
 | Package | Responsibility |
 | --- | --- |
@@ -29,8 +29,9 @@ Entry point: [`cmd/server/main.go`](../backend/cmd/server/main.go). It loads set
 | `httpapi` | Routes, handlers, request and response shapes |
 | `lrclib` | LRCLIB search and fetch |
 | `lrc` | Parsing and formatting LRC text |
-| `localllm`, `gemini`, `libretranslate` | Translation providers behind the `Translator` interface |
-| `llmprompt` | Prompt and response parsing shared by both LLM providers |
+| `localllm`, `gemini` | AI providers behind the `Translator` interface |
+| `llmprompt` | Prompt and response parsing shared by both providers |
+| `llmerr` | Turns provider failures into short reason codes |
 | `romanize` | Japanese to romaji with Kagome |
 | `scrape` | `robots.txt` check, page fetch, text extraction, utatime.com parser |
 | `align` | Matching scraped lines to track lines |
@@ -43,12 +44,13 @@ Entry point: [`cmd/server/main.go`](../backend/cmd/server/main.go). It loads set
 | Part | Responsibility |
 | --- | --- |
 | `pages/` | Search and editor screens |
-| `components/` | Line editor, review navigator, and panels for translate, romanize, scrape, and export |
+| `components/` | Line editor, review navigator, LRC import, recent songs, translation history, and panels for translate, romanize, scrape, and export |
 | `store/editorStore.ts` | The open track and the original/romaji switch |
 | `store/searchStore.ts` | Search text, results, and scroll position, kept while navigating |
 | `api/` | Fetch wrapper and hand-written types that mirror `httpapi/dto.go` |
 | `i18n/` | English and Indonesian text; Indonesian is the fallback |
 | `utils/lrcFormat.ts` | Builds the exported LRC text |
+| `utils/recentTracks.ts` | Recently opened tracks, in `localStorage` only |
 
 TanStack Query loads data and runs mutations. Once loaded, the track lives in the editor store, and mutation responses patch it line by line. Refetching on focus and reconnect is off because it would reset the editor.
 
@@ -56,10 +58,11 @@ TanStack Query loads data and runs mutations. Once loaded, the track lives in th
 
 | Table | Contents |
 | --- | --- |
-| `tracks` | Song metadata, detected language, and the raw LRC as imported |
+| `tracks` | Song metadata, source (LRCLIB or pasted), detected language, and the raw LRC as imported |
 | `lines` | One row per timestamp: original, romanized, translation, and review state |
 | `scrape_sources` | Raw text fetched from a lyric page |
 | `translation_caches` | Single-line translation results; only used by the disabled AI-reference feature |
+| `translation_logs` | The last 20 AI translation runs of each track, with a reason code, never the raw error |
 
 The schema is migrated automatically at startup with GORM `AutoMigrate`.
 
@@ -70,8 +73,8 @@ The schema is migrated automatically at startup with GORM `AutoMigrate`.
 | Value | Source |
 | --- | --- |
 | `none` | No translation |
-| `mt` | LibreTranslate |
-| `ai` | Gemini or local LLM |
+| `mt` | LibreTranslate, removed; only older data has it |
+| `ai` | Local LLM or Gemini |
 | `scrape` | Published translation, aligned automatically |
 | `manual` | Edited by the user |
 
@@ -88,16 +91,22 @@ The first manual edit stores the previous translation in the `suggested_*` field
 
 ### Import
 
-The server fetches the chosen LRCLIB entry, parses its LRC, guesses whether the lyrics are Japanese, and saves a new track. A source line with several timestamps becomes several lines. Importing the same song twice creates two independent tracks.
+The LRC comes from the chosen LRCLIB entry, or from text the user pasted or uploaded (at most 200 KB and 500 lines). The server parses it, applies `[offset:]`, removes per-word tags, guesses whether the lyrics are Japanese, and saves a new track. For pasted text, title and artist come from the form, then from `[ti:]` and `[ar:]`. A source line with several timestamps becomes several lines. Importing the same song twice creates two independent tracks.
+
+"Create & translate" hands the chosen language to the editor in memory, so a refresh never starts the translation again.
 
 ### Translate
 
 1. Load the track and pick the source text: the original lyric, or an imported translation where one exists.
-2. Skip lines already in the target language.
+2. Skip lines the user translated by hand, and lines already in the target language.
 3. Group lines by source language, usually one group, and send each group as a single request.
-4. Save each result as `mt` or `ai` and flag it for review.
+4. If a provider fails, send the same request to the next one.
+5. Save each result as `ai` and flag it for review, but only if the line has not changed since step 1.
+6. Record the run in `translation_logs`.
 
-LLM providers must return a JSON array with exactly one entry per line. A different count is rejected and retried, because there is no safe way to guess which line is missing.
+A provider failure is not an HTTP error: the response lists the failed lines with a reason code, and the user can retry just those.
+
+Providers must return a JSON array with exactly one entry per line. A different count is rejected and retried, because there is no safe way to guess which line is missing. A user's style instructions are quoted in the prompt and rank below this format.
 
 ### Scrape and align
 
@@ -108,7 +117,7 @@ LLM providers must return a JSON array with exactly one entry per line. A differ
    3. same number of blocks: block by block;
    4. otherwise: proportional.
 
-Every aligned line is flagged for review.
+Every aligned line is flagged for review. Translations the user wrote by hand are kept.
 
 ### Save and export
 
@@ -120,11 +129,10 @@ Translations save 800 ms after typing stops; lyrics and timestamps save when the
 | --- | --- | --- |
 | LRCLIB | 10 s | 1 |
 | Lyric pages | 15 s | 1 |
-| LibreTranslate | 30 s | 3 |
-| Gemini | 30 s | 4 |
 | Local LLM | 15 min per song | 3 |
+| Gemini | 2 min per song | 4 |
 
-Translation providers retry on rate limits, server errors, and network failures.
+Providers retry on rate limits, server errors, and network failures, but not on a timeout. A provider that has a fallback gets four minutes in total ([ADR-017](decisions.md#adr-017-give-a-provider-with-a-fallback-four-minutes)).
 
 ## Disabled code
 
@@ -133,5 +141,5 @@ The AI reference endpoint and the `ScrapeReference` component are kept but not r
 ## Constraints
 
 - One server process with one SQLite file. Running several replicas is not supported.
-- Saving is last-write-wins; there is no conflict detection.
+- Each request writes only the columns it changes, and long actions skip lines edited meanwhile. Two edits of the same field are still last-write-wins.
 - Known defects are listed in the [roadmap](roadmap.md).

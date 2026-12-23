@@ -6,11 +6,11 @@ How the app is released, monitored, and recovered. Settings are listed in the [R
 
 | Environment | File | Notes |
 | --- | --- | --- |
-| Standalone | `docker-compose.yml` | App and LibreTranslate, built locally |
+| Standalone | `docker-compose.yml` | App only, built locally |
 | Staging | `compose.staging.yaml` | App only, on `127.0.0.1:${APP_PORT:-18081}`, joins the `lrc-staging-metrics` network |
-| Production | `compose.production.yaml` | App and LibreTranslate, app on `127.0.0.1:${APP_PORT:-8081}`, external volumes and network |
+| Production | `compose.production.yaml` | App only, on `127.0.0.1:${APP_PORT:-8081}`, external volume and network |
 
-Both managed files require `APP_IMAGE`. Staging also requires `APP_ENV_FILE`. Production requires `APP_DATA_VOLUME`, `LIBRETRANSLATE_DATA_VOLUME`, and `APP_NETWORK`. These values live on the host, not in this repository.
+Both managed files require `APP_IMAGE`. Staging also requires `APP_ENV_FILE`. Production requires `APP_DATA_VOLUME` and `APP_NETWORK`. These values live on the host, not in this repository.
 
 Staging and production run on a host managed by [platform-infra](https://github.com/Rizz404/platform-infra). Do not rebuild or restart managed containers by hand.
 
@@ -52,7 +52,7 @@ Run these from the GitHub Actions page on `main`.
 
 ## Monitoring
 
-- **Health:** `GET /api/health` returns the status and the active translation provider and model. It does not test the database or the provider.
+- **Health:** `GET /api/health` returns the status and the first translation provider and model. It does not test the database or the provider.
 - **Container health:** in the default setup, the image's health check also verifies that the SQLite file is readable and writable.
 - **Metrics:** set `METRICS_ADDR` to expose `/metrics` on a separate port. Never publish that port. It provides `http_server_requests_total` and `http_server_request_duration_seconds`.
 - **Staging** is scraped by [centralized-monitoring-deployment](https://github.com/Rizz404/centralized-monitoring-deployment) at `lrc-translate-staging-metrics:9091`.
@@ -62,14 +62,16 @@ Run these from the GitHub Actions page on `main`.
 
 | Symptom | Likely cause | Action |
 | --- | --- | --- |
-| All lines fail to translate with `rate limited (429)` | Provider quota used up | Wait for the quota to reset, or switch provider |
-| Local LLM requests fail | Its server or tunnel is down | Restore it, or switch provider |
+| Translation history shows the usage limit reason | Provider quota used up | Wait for the quota to reset, or configure the other provider |
+| Translations always fall back to Gemini | The local LLM server or tunnel is down, or slower than four minutes | Restore it, or use a smaller model |
 | Local LLM returns an empty or cut-off answer | Token budget spent on reasoning | Retry, or reduce reasoning in the model server |
-| First LibreTranslate request fails after a fresh start | Models are still downloading | Wait for the download to finish |
+| Translation stops with "page was closed or the connection dropped" | The reverse proxy timed out first | Raise its read timeout to about six minutes |
 | Server exits at startup naming `TRANSLATE_PROVIDER` | A provider is forced without its URL or key | Set the missing value, or leave the provider empty |
 | Container job fails in **Enforce vulnerability policy** | A base image or dependency has a fixed vulnerability | Update the image digest or dependency |
 
-To switch provider, set `TRANSLATE_PROVIDER` to `localllm`, `gemini`, or `libretranslate` and restart the app. In managed environments, change it through the host configuration. Staging has no LibreTranslate service of its own.
+The users' translation history holds only a reason code. The server log has the provider, model, duration, and HTTP status of each attempt, never lyrics or keys.
+
+To use one provider alone, set `TRANSLATE_PROVIDER` to `localllm` or `gemini` and restart the app. In managed environments, change it through the host configuration.
 
 ## Backup and restore (standalone)
 

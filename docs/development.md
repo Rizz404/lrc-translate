@@ -60,8 +60,8 @@ Edit `db/models.go`. `AutoMigrate` adds new tables and columns at startup, but i
 ### Add a translation provider
 
 1. Implement `Translator` from `httpapi/router.go`: `Translate` and `TranslateBatch`. A batch must return one result per input line, in order.
-2. If it is an LLM, reuse `internal/llmprompt`.
-3. Add its settings to `config.go` and its selection to `main.go`.
+2. Reuse `internal/llmprompt`, and report failures with `internal/llmerr` codes. Never put a response body in an error, because it can echo lyrics.
+3. Add its settings to `config.go` and its place in the fallback order to `resolveProviders` in `main.go`.
 4. Add it to both `.env.example` files, the Compose files, and the README.
 5. Record any change to the provider order in [decisions](decisions.md).
 

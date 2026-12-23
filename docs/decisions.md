@@ -80,7 +80,7 @@ Template:
 
 ## ADR-007: Choose one translation provider at startup
 
-**Status:** Accepted, 2026-08. Describes the current release; ADR-015 replaces it when RM-25 ships.
+**Status:** Superseded by ADR-015.
 
 **Context:** LLMs produce more natural lyrics than LibreTranslate. A local LLM has no quota, Gemini does, and LibreTranslate can always be self-hosted.
 
@@ -162,7 +162,7 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 ## ADR-015: Translate with AI only, and fall back between AI providers
 
-**Status:** Accepted, 2026-12. Not implemented yet ([RM-25](roadmap.md#ai-first-release)).
+**Status:** Accepted, 2026-12
 
 **Context:** LibreTranslate is heavy on the server and gives literal results that do not suit lyrics. AI is the direction of the product. A local LLM can be offline, which today makes every translation fail until someone changes the settings.
 
@@ -172,10 +172,20 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 ## ADR-016: Show translation results to users, keep error details on the server
 
-**Status:** Accepted, 2026-12. Not implemented yet ([RM-26](roadmap.md#ai-first-release)).
+**Status:** Accepted, 2026-12
 
 **Context:** Nobody can tell afterwards whether an AI translation worked. Raw provider errors can contain private server addresses, and the app has no accounts, so anything the API returns is public.
 
-**Decision:** Keep a short history per track with the result, model, duration, and a reason code such as `unavailable` or `rate_limited`. Write the full error to the server log only. Never log lyrics or keys.
+**Decision:** Keep a short history per track with the result, model, duration, and a reason code such as `unavailable` or `rate_limited`. Write the technical detail to the server log only: network errors, the HTTP status, and the provider's short error code. Never log lyrics or keys, so response bodies are not logged and database queries are logged without their values.
 
 **Consequences:** Users get a clear reason in their own language without exposing the server. Diagnosing an unusual failure still needs access to the server log.
+
+## ADR-017: Give a provider with a fallback four minutes
+
+**Status:** Accepted, 2026-12. Extends ADR-012.
+
+**Context:** A local LLM may take 15 minutes per song and retries bad answers. Browsers give up on a request after about five minutes, so a stuck local model would keep Gemini from ever being tried.
+
+**Decision:** Cap all attempts of a provider that has a fallback at four minutes. A provider that is last, or alone, keeps its own limits.
+
+**Consequences:** Gemini can still answer within the same request. A slow local model that needs more than four minutes loses long songs to Gemini; `TRANSLATE_PROVIDER=localllm` restores the longer limit. A reverse proxy in front of the app must allow more than four minutes.
