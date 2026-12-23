@@ -9,6 +9,7 @@ frontend/dist
 
 backend/tmp
 backend/data
+backend/eval-runs
 backend/*.sqlite
 
 **/.env

@@ -1,0 +1,21 @@
+{
+  "id": "ja-station",
+  "title": "雨上がりの駅",
+  "artist": "LRC Translate evaluation set",
+  "source_lang": "ja",
+  "target_lang": "id",
+  "reference_status": "draft",
+  "lines": [
+    { "text": "雨上がりの駅で君を待ってた", "reference": "Di stasiun selepas hujan, aku menunggumu" },
+    { "text": "傘はもう閉じたままで", "reference": "Dengan payung yang sudah lama terlipat" },
+    { "text": "言いたいことは山ほどあるのに", "reference": "Padahal begitu banyak yang ingin kukatakan" },
+    { "text": "口を開けば天気の話", "reference": "Tapi yang terucap hanya soal cuaca" },
+    { "text": "ねえ、気づいてよ", "reference": "Hei, sadarlah" },
+    { "text": "この胸の音に", "reference": "Akan debar di dadaku ini" },
+    { "text": "虹が消えるまで", "reference": "Sampai pelangi itu memudar" },
+    { "text": "あと少しだけ", "reference": "Sebentar lagi saja" },
+    { "text": "次の電車が来ても", "reference": "Walau kereta berikutnya datang" },
+    { "text": "乗らないで", "reference": "Jangan naik" },
+    { "text": "ねえ、気づいてよ", "reference": "Hei, sadarlah" }
+  ]
+}

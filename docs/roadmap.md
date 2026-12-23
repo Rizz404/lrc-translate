@@ -31,17 +31,15 @@ Better results, lower risk, and clearer feedback.
 
 ## AI quality
 
-Separate features, in this order. Evaluation comes first so the later ones can be measured.
+Separate features, in this order. Measure each with [`cmd/eval`](development.md#compare-translation-quality).
 
 | ID | Work | Done when |
 | --- | --- | --- |
-| RM-40 | Evaluation: a developer command that translates a fixed set of songs, scores the results, and compares them with an earlier run. | Two models or prompts can be compared with one command, and the report shows scores, duration, and failures per song. |
 | RM-41 | AI reviewer: after a translation, a second request reads the original and the result, and marks doubtful lines with a short reason. | Doubtful lines can be stepped through first. Other lines stay unchecked, the reviewer never changes text, and its failure does not affect the translation. |
 | RM-42 | Retrieval (RAG): find earlier corrections of similar lines with embeddings, and send the best few as examples. | RM-40 compares results with and without retrieval. Translation still works when retrieval fails or finds nothing. |
 | RM-43 | Revision assistant: the user describes a change, such as "make the chorus more poetic". The AI uses tools to read and search the lines, then proposes changes. | Nothing is saved until the user accepts a line. Rejected and untouched lines stay the same, and an edit made meanwhile wins. |
 | RM-44 | AI monitoring: duration, failures, fallbacks, tokens, and cost per model over time. | Figures come from real runs, unknown token counts or costs are shown as unknown, and no lyrics or keys are stored. |
 
-- **RM-40:** do not commit copyrighted lyrics. Use original or public-domain text, or keep the songs outside Git. A model should not be the only judge of its own output; include reference translations approved by a person. The songs are original lyrics written for this purpose and kept in the repository. Mark references as drafts until the owner approves them.
 - **RM-41:** measure how many real mistakes it finds and how many good lines it marks. It adds one request per translation.
 - **RM-42:** see [ADR-023](decisions.md#adr-023-retrieval-uses-only-corrections-the-owner-approved). A correction is a line where the stored AI suggestion and the manual translation differ. The owner lists and approves corrections with a command on the server; nothing is approved by default. Match the language pair, treat examples as data and not as instructions, and never use the evaluation songs as examples. Start with a similarity search in the server over SQLite data; a separate vector database is not needed at this size.
 - **RM-43:** the AI gets only tools that read lines and propose changes, never one that saves. Limit the steps, time, and tokens per request, and treat lyrics as data and not as instructions. Check that each configured model supports tool calling. This is a panel in the editor, not a general chat.
@@ -64,3 +62,4 @@ Separate features, in this order. Evaluation comes first so the later ones can b
 
 1. **RM-03:** does any script or external tool use the listing or deletion endpoints?
 2. **RM-19:** how long are unused tracks kept?
+3. **Evaluation:** are the draft reference translations in `backend/internal/evalset/songs` right? Scores are provisional until they are approved.

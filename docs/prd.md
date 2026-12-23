@@ -114,7 +114,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | Accessibility | Every control has an accessible name, focus is visible, status changes are announced, and reduced motion is respected. |
 | Language | Every interface string exists in English and Indonesian. |
 | Errors | Messages say what happened and what to do next, in the user's language. |
-| AI quality | Changes to models, prompts, or retrieval are compared on a fixed set of songs. Planned ([RM-40](roadmap.md#ai-quality)). |
+| AI quality | Changes to models, prompts, or retrieval are compared on a fixed set of songs with [`cmd/eval`](development.md#compare-translation-quality). The reference translations are still drafts. |
 | AI monitoring | A public page shows duration, failures, tokens, and cost per model, as totals only. Planned ([RM-44](roadmap.md#ai-quality)). |
 | Security | Untrusted input is validated on the server. Secrets never reach the browser, logs, or Git. |
 | Portability | Runs as one container with its data in SQLite files, without requiring a paid service. Translation needs at least one OpenAI-compatible AI server. |
