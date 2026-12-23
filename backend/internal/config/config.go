@@ -16,24 +16,17 @@ type Config struct {
 	AllowedOrigin string
 	StaticDir     string // if set, backend also serves the built frontend (SPA) from this dir
 
-	// TranslateProvider restricts translation to one AI provider: "localllm"
-	// or "gemini". Empty uses every configured provider, local LLM first and
-	// Gemini as the fallback — see resolveProviders in cmd/server and
-	// docs/decisions.md (ADR-015).
-	TranslateProvider string
-	// TranslateTimeout caps one translate request. Zero keeps the server's
-	// default, which is what a proxied deployment needs.
+	// TranslateTimeout caps one translation run. Zero keeps the default.
 	TranslateTimeout time.Duration
-	GeminiAPIKey     string
-	GeminiModel      string
 
-	// LocalLLMURL, if set, points at a self-hosted OpenAI-compatible chat
-	// completions server (LM Studio, Ollama's OpenAI shim, etc.) — usually
-	// reached over a tunnel (e.g. ngrok) since it isn't publicly routable on
-	// its own. See internal/localllm.
-	LocalLLMURL    string
-	LocalLLMAPIKey string // only needed if the server requires an Authorization: Bearer token (e.g. LM Studio's "require API key" setting)
-	LocalLLMModel  string
+	// Deprecated: used only when no AI_n_* setting is present, see
+	// LoadAIProviders and docs/decisions.md (ADR-018).
+	TranslateProvider string
+	GeminiAPIKey      string
+	GeminiModel       string
+	LocalLLMURL       string // without /v1
+	LocalLLMAPIKey    string
+	LocalLLMModel     string
 }
 
 // Load reads configuration from environment variables, applying sane defaults
@@ -49,7 +42,7 @@ func Load() Config {
 		TranslateProvider: getEnv("TRANSLATE_PROVIDER", ""),
 		TranslateTimeout:  getDuration("TRANSLATE_TIMEOUT"),
 		GeminiAPIKey:      getEnv("GEMINI_API_KEY", ""),
-		GeminiModel:       getEnv("GEMINI_MODEL", "gemini-2.5-flash"),
+		GeminiModel:       getEnv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
 		LocalLLMURL:       getEnv("LOCAL_LLM_URL", ""),
 		LocalLLMAPIKey:    getEnv("LOCAL_LLM_API_KEY", ""),
 		LocalLLMModel:     getEnv("LOCAL_LLM_MODEL", "Qwen3.6 35B A3B Uncensored HauhauCS Aggressive Q5 K P (modified)"),

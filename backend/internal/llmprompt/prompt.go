@@ -1,5 +1,5 @@
 // Package llmprompt builds the song-lyric translation prompt shared by every
-// LLM-based MT backend (internal/gemini, internal/localllm). Unlike plain
+// LLM-based MT backend (internal/openaicompat, internal/gemini). Unlike plain
 // machine translation, an LLM can be steered by instructions to
 // translate like a song lyric — natural/idiomatic, informal register, full
 // coverage of the line — instead of a stiff word-for-word mapping. The

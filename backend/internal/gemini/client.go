@@ -1,6 +1,6 @@
 // Package gemini is a client for the Google AI Studio (Gemini) generateContent
-// API, used when internal/localllm isn't configured or fails — see
-// docs/decisions.md (ADR-015). Shares its prompt with internal/localllm.
+// API. It only serves the deprecated GEMINI_* settings; new setups reach Gemini
+// through internal/openaicompat — see docs/decisions.md (ADR-018).
 package gemini
 
 import (
@@ -101,14 +101,9 @@ func (c *Client) Translate(ctx context.Context, text, sourceLang, targetLang str
 	return "", lastErr
 }
 
-// TranslateBatch sends every targeted line of a song through Gemini in one
-// request, letting the model use the whole song as context instead of
-// guessing at each line in isolation — see llmprompt.BuildBatch. Retries
-// with the same backoff as Translate, plus treats a count-mismatched
-// response (see llmprompt.ParseBatch) as retryable: temperature > 0 means a
-// different sample has a real shot at following the "JSON array only"
-// instruction, so it's worth another attempt rather than failing the whole
-// batch outright.
+// TranslateBatch sends every targeted line of a song in one request, letting
+// the model use the whole song as context — see llmprompt.BuildBatch. It asks
+// once; the caller decides about retries and other models.
 func (c *Client) TranslateBatch(ctx context.Context, lines []string, sourceLang, targetLang, instructions string) ([]string, error) {
 	if len(lines) == 0 {
 		return nil, nil
@@ -127,29 +122,15 @@ func (c *Client) TranslateBatch(ctx context.Context, lines []string, sourceLang,
 		return nil, err
 	}
 
-	var lastErr error
-	for attempt := 1; attempt <= maxAttempts; attempt++ {
-		text, retryable, err := c.doRequest(ctx, body)
-		if err == nil {
-			out, parseErr := llmprompt.ParseBatch(text, len(lines))
-			if parseErr == nil {
-				return out, nil
-			}
-			err = llmerr.Wrap(llmerr.BadResponse, parseErr)
-			retryable = true
-		}
-		lastErr = err
-		if !retryable || attempt == maxAttempts {
-			break
-		}
-
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-time.After(exponentialBackoff(attempt)):
-		}
+	text, _, err := c.doRequest(ctx, body)
+	if err != nil {
+		return nil, err
 	}
-	return nil, lastErr
+	out, err := llmprompt.ParseBatch(text, len(lines))
+	if err != nil {
+		return nil, llmerr.WrapRetryable(llmerr.BadResponse, err)
+	}
+	return out, nil
 }
 
 // exponentialBackoff doubles each attempt (1s, 2s, 4s for attempts 1-3, ~7s

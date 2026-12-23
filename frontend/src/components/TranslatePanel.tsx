@@ -1,36 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import { useTranslation } from "react-i18next";
-import type { TFunction } from "i18next";
 import { Languages, Loader2, MessageSquareText, RefreshCw, Trash2 } from "lucide-react";
-import { api } from "../api/client";
+import { api, ApiError } from "../api/client";
 import { useEditorStore } from "../store/editorStore";
 import { errorMessage } from "../utils/errorMessage";
 import { MAX_INSTRUCTIONS, TARGET_LANGUAGES } from "../utils/languages";
 import { formatElapsed, useElapsedSeconds } from "../hooks/useElapsedSeconds";
-import type { HealthResponse, Line, TranslateRequest, TranslateSource } from "../api/types";
+import type { Line, TranslateRequest, TranslateSource } from "../api/types";
 
 interface Props {
   trackId: string;
 }
 
-/**
- * In-progress caption, tailored to the first provider (see HealthResponse)
- * because a self-hosted LLM can run for minutes and a plain spinner reads as
- * "hung". Names the actual model rather than the internal provider id.
- */
-function translatingCaption(health: HealthResponse | undefined, t: TFunction): string {
-  const model = health?.translate_model ? ` (${health.translate_model})` : "";
-  switch (health?.translate_provider) {
-    case "localllm":
-      return t("translate.captionLocalLlm", { model });
-    case "gemini":
-      return t("translate.captionGemini", { model });
-    default:
-      return t("translate.captionDefault");
-  }
-}
+const POLL_MS = 2000;
 
 /**
  * Most common translation_lang among scrape-sourced lines — a track is
@@ -59,6 +43,9 @@ function dominantScrapeLang(lines: Line[]): string {
  * the user picks an imported (scraped) translation. A target language equal
  * to the source language makes no sense, so the panel offers to clear the
  * translation instead (`blockedReason`).
+ *
+ * The translation runs on the server and this panel follows it, so it also
+ * picks up one that was started before the page was opened or reloaded.
  */
 export function TranslatePanel({ trackId }: Props) {
   const { t } = useTranslation();
@@ -90,7 +77,7 @@ export function TranslatePanel({ trackId }: Props) {
         ? ("translate.blockedScrape" as const)
         : null;
 
-  // Cached indefinitely and never retried: the providers are a startup-time
+  // Cached indefinitely and never retried: the models are a startup-time
   // config choice, and this is only used for messages.
   const healthQuery = useQuery({
     queryKey: ["health"],
@@ -98,19 +85,56 @@ export function TranslatePanel({ trackId }: Props) {
     staleTime: Infinity,
     retry: false,
   });
-  const notConfigured = healthQuery.data?.translate_provider === "";
+  const notConfigured = healthQuery.data?.translate_model === "";
 
-  const translateMutation = useMutation({
-    mutationFn: (request: TranslateRequest) => api.translateTrack(trackId, request),
-    onSuccess: (resp) => {
-      for (const line of resp.lines) patchLine(line.id, line);
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["translation-logs", trackId] }),
+  // gcTime 0: a result left in the cache would put old text back over edits
+  // made since when the user returns to this track.
+  const runKey = ["translate-run", trackId];
+  const runQuery = useQuery({
+    queryKey: runKey,
+    queryFn: () => api.translateRun(trackId),
+    gcTime: 0,
+    refetchInterval: (query) => (query.state.data?.status === "running" ? POLL_MS : false),
   });
-  const translateElapsed = useElapsedSeconds(translateMutation.isPending);
+  const run = runQuery.data;
+
+  const startMutation = useMutation({
+    mutationFn: (request: TranslateRequest) => api.startTranslation(trackId, request),
+    onMutate: () => queryClient.cancelQueries({ queryKey: runKey }),
+    onSuccess: (started) => queryClient.setQueryData(runKey, started),
+    // Already running, started from another tab: follow that one instead.
+    onError: (err) => {
+      if (err instanceof ApiError && err.status === 409) queryClient.invalidateQueries({ queryKey: runKey });
+    },
+  });
+  const isRunning = startMutation.isPending || run?.status === "running";
+  const elapsed = useElapsedSeconds(isRunning, run?.status === "running" ? run.elapsed_ms : 0);
+  const startError = startMutation.error;
+  const startFailed = !!startError && !(startError instanceof ApiError && startError.status === 409);
+
+  // A run that disappears was lost to a server restart.
+  const [interrupted, setInterrupted] = useState(false);
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    if (run?.status === "running") {
+      wasRunning.current = true;
+      setInterrupted(false);
+      return;
+    }
+    if (run?.status === "finished") {
+      for (const line of run.lines) patchLine(line.id, line);
+    } else if (run === null && wasRunning.current) {
+      setInterrupted(true);
+      queryClient.invalidateQueries({ queryKey: ["track", trackId] }); // part of it may be saved
+    }
+    if (wasRunning.current) queryClient.invalidateQueries({ queryKey: ["translation-logs", trackId] });
+    wasRunning.current = false;
+    // Only when the run changes state, not on every poll.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [run?.id, run?.status, run === null]);
 
   function translate() {
-    translateMutation.mutate({
+    startMutation.mutate({
       target_lang: targetLang,
       source: effectiveSource,
       instructions: instructions.trim() || undefined,
@@ -136,7 +160,7 @@ export function TranslatePanel({ trackId }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const result = translateMutation.data;
+  const result = run?.status === "finished" && !isRunning ? run : null;
   const failed = result?.failed?.filter((f) => f.error !== "same_language") ?? [];
 
   return (
@@ -226,13 +250,13 @@ export function TranslatePanel({ trackId }: Props) {
           animate={{ opacity: 1 }}
           whileTap={{ scale: 0.95 }}
           onClick={translate}
-          disabled={translateMutation.isPending || notConfigured}
+          disabled={isRunning || notConfigured}
           className="tap inline-flex items-center gap-2 rounded-lg bg-primary-600 px-3.5 py-2 text-sm font-medium text-white shadow-md shadow-primary-600/20 transition-colors hover:bg-primary-500 disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:shadow-none"
         >
-          {translateMutation.isPending ? (
+          {isRunning ? (
             <>
               <Loader2 className="size-4 animate-spin" />
-              {t("translate.inProgress", { elapsed: formatElapsed(translateElapsed) })}
+              {t("translate.inProgress", { elapsed: formatElapsed(elapsed) })}
             </>
           ) : (
             <>
@@ -243,12 +267,14 @@ export function TranslatePanel({ trackId }: Props) {
         </motion.button>
       )}
 
-      {failed.length > 0 && !translateMutation.isPending && !blockedReason && (
+      {result && failed.length > 0 && !blockedReason && (
         <button
           // Same settings as the failed run, even if the controls changed since.
           onClick={() =>
-            translateMutation.mutate({
-              ...translateMutation.variables!,
+            startMutation.mutate({
+              target_lang: result.target_lang,
+              source: result.source,
+              instructions: result.instructions,
               line_ids: failed.map((f) => f.line_id),
             })
           }
@@ -272,33 +298,42 @@ export function TranslatePanel({ trackId }: Props) {
 
       <div role="status" className="contents text-xs">
         {notConfigured && <span className="text-xs text-warning-300">{t("reason.not_configured")}</span>}
-        {translateMutation.isPending && (
-          <span className="text-xs text-neutral-500">{translatingCaption(healthQuery.data, t)}</span>
+        {isRunning && (
+          <span className="text-xs text-neutral-400">
+            {run?.status === "running" && run.model
+              ? t("translate.captionModel", { model: run.model })
+              : t("translate.captionDefault")}
+          </span>
         )}
-        {result && !translateMutation.isPending && (
+        {result && (
           <span className={`text-xs ${failed.length > 0 ? "text-warning-300" : "text-neutral-400"}`}>
             {failed.length > 0
               ? t("translate.resultWithFailed", {
                   count: result.lines.length,
                   failed: failed.length,
-                  elapsed: formatElapsed(translateElapsed),
+                  elapsed: formatElapsed(Math.round(result.elapsed_ms / 1000)),
                 })
               : t("translate.result", {
                   count: result.lines.length,
-                  elapsed: formatElapsed(translateElapsed),
+                  elapsed: formatElapsed(Math.round(result.elapsed_ms / 1000)),
                 })}
             {failed.length > 0 && ` ${t(`reason.${failed[0].error}`)}`}
             {!!result.skipped_manual && ` ${t("translate.skippedManual", { count: result.skipped_manual })}`}
             {!!result.skipped_changed && ` ${t("translate.skippedChanged", { count: result.skipped_changed })}`}
           </span>
         )}
-        {translateMutation.isError && (
+        {interrupted && !isRunning && (
+          <span className="text-xs text-warning-300">{t("translate.interrupted")}</span>
+        )}
+        {startFailed && (
           <span className="text-xs text-danger-400">
-            {t("translate.errorAfter", {
-              message: errorMessage(translateMutation.error, t),
-              elapsed: formatElapsed(translateElapsed),
-            })}
+            {startError instanceof ApiError && startError.status === 429
+              ? t("translate.busy")
+              : errorMessage(startError, t)}
           </span>
+        )}
+        {isRunning && runQuery.isError && (
+          <span className="text-xs text-warning-300">{errorMessage(runQuery.error, t)}</span>
         )}
         {clearMutation.isSuccess && (
           <span className="text-xs text-neutral-500">

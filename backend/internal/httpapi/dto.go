@@ -96,7 +96,7 @@ type AIReferenceRequest struct {
 }
 
 // AIReferenceResponse reports the outcome of an AI-reference batch — same
-// shape as TranslateResponse, reused here rather than shared with it since
+// shape as TranslateRunDTO, reused here rather than shared with it since
 // the two endpoints' semantics differ enough (this one never touches
 // Translation/Method) to keep confusing them.
 type AIReferenceResponse struct {
@@ -195,9 +195,18 @@ type TranslateFailure struct {
 	Error  string `json:"error"`
 }
 
-// TranslateResponse reports the outcome of a translate batch. Provider
-// failures are reported in Failed with status 200, not as an HTTP error.
-type TranslateResponse struct {
+// TranslateRunDTO is a running or finished translation. Failures of the AI are
+// reported in Failed, not as an HTTP error. Target, source, and instructions
+// are included so the failed lines can be retried with the same settings.
+type TranslateRunDTO struct {
+	ID           string          `json:"id"`
+	Status       string          `json:"status"` // "running" or "finished"
+	Model        string          `json:"model"`
+	ElapsedMs    int64           `json:"elapsed_ms"`
+	TargetLang   string          `json:"target_lang"`
+	Source       TranslateSource `json:"source"`
+	Instructions string          `json:"instructions,omitempty"`
+
 	Lines  []LineDTO          `json:"lines"`
 	Failed []TranslateFailure `json:"failed,omitempty"`
 	// SkippedManual counts lines kept because the user wrote them.
@@ -206,20 +215,26 @@ type TranslateResponse struct {
 	SkippedChanged int `json:"skipped_changed,omitempty"`
 }
 
+// TranslationAttempt is one model that failed during a run.
+type TranslationAttempt struct {
+	Model  string `json:"model"`
+	Reason string `json:"reason"` // internal/llmerr code
+}
+
 // TranslationLogDTO is one entry of GET /api/tracks/:id/translation-logs, see
 // db.TranslationLog.
 type TranslationLogDTO struct {
-	ID              uint      `json:"id"`
-	CreatedAt       time.Time `json:"created_at"`
-	TargetLang      string    `json:"target_lang"`
-	Status          string    `json:"status"`
-	Model           string    `json:"model"`
-	FallbackFrom    string    `json:"fallback_from,omitempty"`
-	Reason          string    `json:"reason,omitempty"`
-	LinesTotal      int       `json:"lines_total"`
-	LinesTranslated int       `json:"lines_translated"`
-	LinesFailed     int       `json:"lines_failed"`
-	DurationMs      int64     `json:"duration_ms"`
+	ID         uint      `json:"id"`
+	CreatedAt  time.Time `json:"created_at"`
+	TargetLang string    `json:"target_lang"`
+	Status     string    `json:"status"`
+	Model      string    `json:"model"`
+	// Attempts lists the models that failed, in order.
+	Attempts        []TranslationAttempt `json:"attempts,omitempty"`
+	LinesTotal      int                  `json:"lines_total"`
+	LinesTranslated int                  `json:"lines_translated"`
+	LinesFailed     int                  `json:"lines_failed"`
+	DurationMs      int64                `json:"duration_ms"`
 }
 
 // ClearTranslationRequest is the body of POST /api/tracks/:id/translate/clear.

@@ -108,14 +108,13 @@ export const id = {
     skippedManual_other: "{{count}} baris yang kamu edit dipertahankan.",
     skippedChanged_other: "{{count}} baris yang berubah selama proses tidak ditimpa.",
     inProgress: "Menerjemahkan… {{elapsed}}",
-    captionLocalLlm:
-      "Menerjemahkan pakai LLM lokal{{model}} - makin panjang lagunya, makin lama (lagu penuh bisa semenit atau lebih).",
-    captionGemini: "Menerjemahkan pakai Gemini{{model}}…",
+    captionModel: "Menerjemahkan pakai {{model}}. Halaman ini boleh ditutup, prosesnya tetap jalan.",
+    busy: "Server sedang sibuk dengan terjemahan lain. Coba lagi sebentar lagi.",
+    interrupted: "Terjemahan terhenti karena server dimulai ulang. Coba lagi.",
     captionDefault: "Menerjemahkan…",
     result_other: "{{count}} baris diterjemahkan · selesai dalam {{elapsed}}.",
     resultWithFailed_other:
       "{{count}} baris diterjemahkan, {{failed}} gagal · selesai dalam {{elapsed}}.",
-    errorAfter: "{{message}} (setelah {{elapsed}})",
     cleared_other: "{{count}} baris dihapus translation-nya",
   },
 
@@ -172,7 +171,7 @@ export const id = {
     failed: "Gagal",
     lines: "{{done}} dari {{total}} baris",
     model: "Model: {{model}}",
-    fallback: "Dipakai sebagai cadangan karena {{model}} gagal.",
+    attempt: "{{model}} gagal:",
   },
 
   reason: {

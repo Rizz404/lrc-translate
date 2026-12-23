@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -100,14 +101,37 @@ func call[T any](t *testing.T, h http.Handler, method, path, body string, wantSt
 	return out
 }
 
+// translate starts a translation of t1 and waits for it to finish.
+func translate(t *testing.T, h http.Handler, body string) TranslateRunDTO {
+	t.Helper()
+	started := call[TranslateRunDTO](t, h, "POST", "/api/tracks/t1/translate", body, 202)
+	return waitForRun(t, h, "t1", started.ID)
+}
+
+func waitForRun(t *testing.T, h http.Handler, trackID, runID string) TranslateRunDTO {
+	t.Helper()
+	for range 1000 {
+		run := call[TranslateRunDTO](t, h, "GET", "/api/tracks/"+trackID+"/translate", "", 200)
+		if run.ID != runID {
+			t.Fatalf("got run %q, want %q", run.ID, runID)
+		}
+		if run.Status == "finished" {
+			return run
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("the translation did not finish")
+	return TranslateRunDTO{}
+}
+
 func TestTranslateFallsBackAndLogsTheRun(t *testing.T) {
 	secret := "https://private-tunnel.example"
 	local := &fakeAI{err: llmerr.Wrap(llmerr.Unavailable, errors.New("dial "+secret))}
 	cloud := &fakeAI{}
-	_, h := newTestServer(t, []Provider{{"localllm", "qwen", local}, {"gemini", "flash", cloud}},
+	_, h := newTestServer(t, []Provider{{"local", "qwen", local}, {"gemini", "flash", cloud}},
 		appdb.Line{Original: "hello"})
 
-	resp := call[TranslateResponse](t, h, "POST", "/api/tracks/t1/translate", `{"target_lang":"id","instructions":" more  poetic "}`, 200)
+	resp := translate(t, h, `{"target_lang":"id","instructions":" more  poetic "}`)
 	if len(resp.Lines) != 1 || resp.Lines[0].Translation != "AI hello" || resp.Lines[0].Method != "ai" || !resp.Lines[0].NeedsReview {
 		t.Fatalf("unexpected response: %+v", resp)
 	}
@@ -123,7 +147,7 @@ func TestTranslateFallsBackAndLogsTheRun(t *testing.T) {
 		t.Fatalf("got %d logs", len(logs))
 	}
 	l := logs[0]
-	if l.Status != "success" || l.Model != "flash" || l.FallbackFrom != "qwen" || l.Reason != "unavailable" || l.LinesTranslated != 1 {
+	if l.Status != "success" || l.Model != "flash" || l.LinesTranslated != 1 || !slices.Equal(l.Attempts, []TranslationAttempt{{"qwen", "unavailable"}}) {
 		t.Errorf("unexpected log: %+v", l)
 	}
 }
@@ -145,15 +169,15 @@ func (f *onlyFails) TranslateBatch(ctx context.Context, lines []string, from, to
 // must show in the run, whichever request happens to go last.
 func TestTranslationLogKeepsTheFallbackAcrossGroups(t *testing.T) {
 	gdb, h := newTestServer(t,
-		[]Provider{{"localllm", "qwen", &onlyFails{text: "scraped"}}, {"gemini", "flash", &fakeAI{}}},
+		[]Provider{{"local", "qwen", &onlyFails{text: "scraped"}}, {"gemini", "flash", &fakeAI{}}},
 		appdb.Line{LineIndex: 0, Original: "a", Translation: "scraped", TranslationLang: "en", Method: appdb.MethodScrape},
 		appdb.Line{LineIndex: 1, Original: "b"})
 
 	for range 8 { // group order is random
 		gdb.Model(&appdb.Line{}).Where("id = 1").Updates(map[string]any{"translation": "scraped", "translation_lang": "en", "method": appdb.MethodScrape})
-		call[TranslateResponse](t, h, "POST", "/api/tracks/t1/translate", `{"target_lang":"id","source":"scrape"}`, 200)
+		translate(t, h, `{"target_lang":"id","source":"scrape"}`)
 		logs := call[[]TranslationLogDTO](t, h, "GET", "/api/tracks/t1/translation-logs", "", 200)
-		if l := logs[0]; l.Model != "flash" || l.FallbackFrom != "qwen" || l.Status != "success" {
+		if l := logs[0]; l.Model != "flash" || len(l.Attempts) != 1 || l.Attempts[0].Model != "qwen" || l.Status != "success" {
 			t.Fatalf("unexpected log: %+v", l)
 		}
 	}
@@ -162,9 +186,10 @@ func TestTranslationLogKeepsTheFallbackAcrossGroups(t *testing.T) {
 func TestTranslateFailureIsReportedWithoutLeakingDetails(t *testing.T) {
 	secret := "https://private-tunnel.example"
 	ai := &fakeAI{err: llmerr.Wrap(llmerr.Auth, errors.New("401 from "+secret))}
-	_, h := newTestServer(t, []Provider{{"localllm", "qwen", ai}}, appdb.Line{Original: "hello"})
+	_, h := newTestServer(t, []Provider{{"local", "qwen", ai}}, appdb.Line{Original: "hello"})
 
-	raw := call[json.RawMessage](t, h, "POST", "/api/tracks/t1/translate", `{"target_lang":"id"}`, 200)
+	translate(t, h, `{"target_lang":"id"}`)
+	raw := call[json.RawMessage](t, h, "GET", "/api/tracks/t1/translate", "", 200)
 	rawLogs := call[json.RawMessage](t, h, "GET", "/api/tracks/t1/translation-logs", "", 200)
 	for _, body := range []string{string(raw), string(rawLogs)} {
 		if strings.Contains(body, secret) {
@@ -181,7 +206,7 @@ func TestTranslateFailureIsReportedWithoutLeakingDetails(t *testing.T) {
 
 func TestTranslateWithoutProvider(t *testing.T) {
 	_, h := newTestServer(t, nil, appdb.Line{Original: "hello"})
-	resp := call[TranslateResponse](t, h, "POST", "/api/tracks/t1/translate", `{"target_lang":"id"}`, 200)
+	resp := translate(t, h, `{"target_lang":"id"}`)
 	if len(resp.Failed) != 1 || resp.Failed[0].Error != "not_configured" {
 		t.Fatalf("unexpected response: %+v", resp)
 	}
@@ -193,7 +218,7 @@ func TestTranslateSkipsManualLines(t *testing.T) {
 		appdb.Line{LineIndex: 0, Original: "a", Translation: "mine", Method: appdb.MethodManual},
 		appdb.Line{LineIndex: 1, Original: "b", Method: appdb.MethodNone})
 
-	resp := call[TranslateResponse](t, h, "POST", "/api/tracks/t1/translate", `{"target_lang":"id"}`, 200)
+	resp := translate(t, h, `{"target_lang":"id"}`)
 	if resp.SkippedManual != 1 || len(resp.Lines) != 1 || len(ai.gotLines) != 1 {
 		t.Fatalf("unexpected response: %+v", resp)
 	}
@@ -213,7 +238,7 @@ func TestTranslateKeepsEditsMadeWhileRunning(t *testing.T) {
 		call[LineDTO](t, h, "PUT", "/api/tracks/t1/lines/2", `{"timestamp":"[00:09.00]"}`, 200)
 	}
 
-	resp := call[TranslateResponse](t, h, "POST", "/api/tracks/t1/translate", `{"target_lang":"id"}`, 200)
+	resp := translate(t, h, `{"target_lang":"id"}`)
 	if resp.SkippedChanged != 1 || len(resp.Lines) != 1 {
 		t.Fatalf("unexpected response: %+v", resp)
 	}
@@ -279,7 +304,7 @@ func TestTranslationLogsAreTrimmed(t *testing.T) {
 	s.db.Create(&appdb.Track{ID: "t1", Lines: []appdb.Line{{Original: "a"}}})
 	h := NewRouter(s, "", "")
 	for range maxTranslationLogs + 3 {
-		call[TranslateResponse](t, h, "POST", "/api/tracks/t1/translate", `{"target_lang":"id"}`, 200)
+		translate(t, h, `{"target_lang":"id"}`)
 	}
 	var count int64
 	s.logs.Model(&appdb.TranslationLog{}).Count(&count)
@@ -293,7 +318,7 @@ func TestTranslationLogsSurviveARestartAndGoWithTheTrack(t *testing.T) {
 	providers := []Provider{{"gemini", "flash", &fakeAI{}}}
 	first := openTestServer(t, dir, providers)
 	first.db.Create(&appdb.Track{ID: "t1", Lines: []appdb.Line{{Original: "a"}}})
-	call[TranslateResponse](t, NewRouter(first, "", ""), "POST", "/api/tracks/t1/translate", `{"target_lang":"id"}`, 200)
+	translate(t, NewRouter(first, "", ""), `{"target_lang":"id"}`)
 	closeDB(first.db)
 	closeDB(first.logs)
 
@@ -335,7 +360,7 @@ func TestTranslateWorksWithoutHistory(t *testing.T) {
 			s := open(t)
 			s.db.Create(&appdb.Track{ID: "t1", Lines: []appdb.Line{{Original: "a"}}})
 			h := NewRouter(s, "", "")
-			if resp := call[TranslateResponse](t, h, "POST", "/api/tracks/t1/translate", `{"target_lang":"id"}`, 200); len(resp.Lines) != 1 {
+			if resp := translate(t, h, `{"target_lang":"id"}`); len(resp.Lines) != 1 {
 				t.Fatalf("unexpected response: %+v", resp)
 			}
 			if logs := call[[]TranslationLogDTO](t, h, "GET", "/api/tracks/t1/translation-logs", "", 200); len(logs) != 0 {
@@ -361,8 +386,8 @@ func TestTranslateStopsAtTheRequestTimeLimit(t *testing.T) {
 		status     string
 		translated int
 	}{
-		{"every provider hangs", []Provider{{"localllm", "qwen", &hangingAI{}}, {"gemini", "flash", &hangingAI{}}}, "failed", 0},
-		{"the fallback answers", []Provider{{"localllm", "qwen", &hangingAI{}}, {"gemini", "flash", &fakeAI{}}}, "success", 2},
+		{"every provider hangs", []Provider{{"local", "qwen", &hangingAI{}}, {"gemini", "flash", &hangingAI{}}}, "failed", 0},
+		{"the fallback answers", []Provider{{"local", "qwen", &hangingAI{}}, {"gemini", "flash", &fakeAI{}}}, "success", 2},
 		{"one provider", []Provider{{"gemini", "flash", &hangingAI{}}}, "failed", 0},
 	}
 	for _, tc := range cases {
@@ -377,7 +402,7 @@ func TestTranslateStopsAtTheRequestTimeLimit(t *testing.T) {
 			h := NewRouter(s, "", "")
 
 			start := time.Now()
-			resp := call[TranslateResponse](t, h, "POST", "/api/tracks/t1/translate", `{"target_lang":"id","source":"scrape"}`, 200)
+			resp := translate(t, h, `{"target_lang":"id","source":"scrape"}`)
 			if took := time.Since(start); took > 2*time.Second {
 				t.Errorf("took %v", took)
 			}
@@ -390,7 +415,7 @@ func TestTranslateStopsAtTheRequestTimeLimit(t *testing.T) {
 				}
 			}
 			logs := call[[]TranslationLogDTO](t, h, "GET", "/api/tracks/t1/translation-logs", "", 200)
-			if len(logs) != 1 || logs[0].Status != tc.status || logs[0].Reason != "timeout" {
+			if len(logs) != 1 || logs[0].Status != tc.status || logs[0].Attempts[0].Reason != "timeout" {
 				t.Errorf("unexpected log: %+v", logs)
 			}
 		})

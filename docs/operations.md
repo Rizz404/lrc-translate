@@ -36,7 +36,7 @@ Pull requests skip the container job when they only touch `README.md`, `docs/*.m
 2. Squash merge.
 3. The pipeline publishes the image, deploys it to staging, verifies it, and promotes the same image digest to production.
 
-**Merging to `main` therefore releases to production**, including documentation-only changes.
+**Merging to `main` therefore releases to production**, including documentation-only changes. A release also ends translations that are still running.
 
 The deployment runtime backs up the main SQLite database, applies the image, checks health, and restores the previous image if the check fails.
 
@@ -54,7 +54,7 @@ Run these from the GitHub Actions page on `main`.
 
 ## Monitoring
 
-- **Health:** `GET /api/health` returns the status and the first translation provider and model. It does not test the database or the provider.
+- **Health:** `GET /api/health` returns the status and the first AI model. It does not test the database or the AI.
 - **Container health:** in the default setup, the image's health check also verifies that the SQLite file is readable and writable.
 - **Metrics:** set `METRICS_ADDR` to expose `/metrics` on a separate port. Never publish that port. It provides `http_server_requests_total` and `http_server_request_duration_seconds`.
 - **Staging** is scraped by [centralized-monitoring-deployment](https://github.com/Rizz404/centralized-monitoring-deployment) at `lrc-translate-staging-metrics:9091`.
@@ -64,18 +64,18 @@ Run these from the GitHub Actions page on `main`.
 
 | Symptom | Likely cause | Action |
 | --- | --- | --- |
-| Translation history shows the usage limit reason | Provider quota used up | Wait for the quota to reset, or configure the other provider |
-| Translations always fall back to Gemini | The local LLM server or tunnel is down, or slower than its share of the time limit | Restore it, or use a smaller model |
-| Local LLM returns an empty or cut-off answer | Token budget spent on reasoning | Retry, or reduce reasoning in the model server |
-| Translation fails with the "took too long" reason | The request used up `TRANSLATE_TIMEOUT` | Retry the failed lines. Raise the limit only if every proxy in front of the app allows more |
-| Translation stops with "page was closed or the connection dropped", or a 524 error | A proxy timed out before the app did | Set `TRANSLATE_TIMEOUT` below that proxy's limit |
+| History shows the usage limit reason | A model's quota is used up | Wait for the reset, or add another model or provider |
+| A provider is always skipped | Its server is unreachable from the app, or its key is rejected | Check the reason in the history, then the server log. In a container, `127.0.0.1` is the container itself |
+| A model always fails with "can't be reached" while its server works | The model ID is wrong | Compare it with `GET <URL>/models` |
+| A model fails with the "took too long" reason | It used up its share of `TRANSLATE_TIMEOUT` | List fewer models, use a faster one, or raise the limit |
+| Answers are incomplete or in the wrong format | The model does not follow the format, or reached its output limit | Use another model |
 | Translation history stays empty | The history file cannot be opened or written | Check the server log and the permissions of the data directory |
-| Server exits at startup naming `TRANSLATE_PROVIDER` | A provider is forced without its URL or key | Set the missing value, or leave the provider empty |
+| Server exits at startup naming an `AI_n_` setting | That provider is only partly filled in | Set the named value, or empty the whole group |
 | Container job fails in **Enforce vulnerability policy** | A base image or dependency has a fixed vulnerability | Update the image digest or dependency |
 
 The users' translation history holds only a reason code. The server log has the provider, model, duration, and HTTP status of each attempt, never lyrics or keys.
 
-To use one provider alone, set `TRANSLATE_PROVIDER` to `localllm` or `gemini` and restart the app. In managed environments, change it through the host configuration.
+AI providers are set with `AI_n_*` and need a restart. In managed environments, change them through the host configuration. The Compose file on the host must pass them on, and a deployment does not update that file.
 
 ## Backup and restore (standalone)
 

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -17,22 +18,21 @@ import (
 	"lrc-translate/backend/internal/romanize"
 )
 
-// Translator is implemented by every AI backend (internal/localllm,
-// internal/gemini).
+// Translator is one AI model (internal/openaicompat, internal/gemini).
 type Translator interface {
 	// Translate translates one line in isolation — only used by the disabled
 	// handleGetAIReference.
 	Translate(ctx context.Context, text, sourceLang, targetLang string) (string, error)
 	// TranslateBatch translates every line together in one call, in order, so
 	// the model can use the whole song as context (see llmprompt.BuildBatch).
-	// It must return exactly one result per line. instructions is an optional
-	// style note from the user.
+	// It must return exactly one result per line, and asks the model only once.
+	// instructions is an optional style note from the user.
 	TranslateBatch(ctx context.Context, lines []string, sourceLang, targetLang, instructions string) ([]string, error)
 }
 
-// Provider is one configured AI backend.
+// Provider is one model to try. Several models can share a server.
 type Provider struct {
-	ID     string // "localllm" or "gemini"
+	ID     string // label of the server, only for the log
 	Model  string // actual model id, shown to users instead of ID
 	Client Translator
 }
@@ -47,19 +47,23 @@ type Server struct {
 	// providers are tried in order until one succeeds. May be empty.
 	providers []Provider
 	romanizer *romanize.Romanizer
-	// TranslateTimeout caps one translate request as a whole.
+	// TranslateTimeout caps one translation run as a whole.
 	TranslateTimeout time.Duration
+
+	runsMu sync.Mutex
+	runs   map[string]*translateRun // latest run by track ID
 }
 
-// DefaultTranslateTimeout stays under the 125 seconds after which Cloudflare
-// drops a request, see docs/decisions.md (ADR-017).
-const DefaultTranslateTimeout = 110 * time.Second
+// DefaultTranslateTimeout leaves a slow model room without letting a stuck one
+// block the track for long, see docs/decisions.md (ADR-021).
+const DefaultTranslateTimeout = 10 * time.Minute
 
 // NewServer builds a Server with its dependencies.
 func NewServer(db, logs *gorm.DB, lrclibClient *lrclib.Client, providers []Provider, romanizer *romanize.Romanizer) *Server {
 	return &Server{
 		db: db, logs: logs, lrclib: lrclibClient, providers: providers, romanizer: romanizer,
 		TranslateTimeout: DefaultTranslateTimeout,
+		runs:             map[string]*translateRun{},
 	}
 }
 
@@ -102,6 +106,7 @@ func NewRouter(s *Server, allowedOrigin, staticDir string) *gin.Engine {
 		api.POST("/tracks/:id/reset", s.handleResetTrack)
 
 		api.POST("/tracks/:id/translate", s.handleTranslateTrack)
+		api.GET("/tracks/:id/translate", s.handleGetTranslateRun)
 		api.POST("/tracks/:id/translate/clear", s.handleClearTranslation)
 		api.GET("/tracks/:id/translation-logs", s.handleListTranslationLogs)
 		api.POST("/tracks/:id/romanize", s.handleRomanizeTrack)

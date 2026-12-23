@@ -162,7 +162,7 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 ## ADR-015: Translate with AI only, and fall back between AI providers
 
-**Status:** Accepted, 2026-12. ADR-018 replaces the fixed provider order when RM-29 ships.
+**Status:** Accepted, 2026-12. ADR-018 replaces the fixed provider order and settings.
 
 **Context:** LibreTranslate is heavy on the server and gives literal results that do not suit lyrics. AI is the direction of the product. A local LLM can be offline, which today makes every translation fail until someone changes the settings.
 
@@ -182,7 +182,7 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 ## ADR-017: Cap a translate request as a whole
 
-**Status:** Accepted, 2026-12. Extends ADR-012 and limits its 15 minutes.
+**Status:** Superseded by ADR-021.
 
 **Context:** A local LLM may take 15 minutes per song and retries bad answers, and a song in two languages is sent twice. Production sits behind Cloudflare, which drops a request after 125 seconds, and nginx allows 300. A request cut off that way shows no reason and never reaches the fallback.
 
@@ -192,17 +192,17 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 ## ADR-018: One ordered list of OpenAI-compatible providers
 
-**Status:** Accepted, 2026-12. Not implemented yet ([RM-29](roadmap.md#ai-providers-and-redesign)).
+**Status:** Accepted, 2026-12
 
 **Context:** The app has one slot for a "local LLM" and one for Gemini. The local slot already speaks the OpenAI-compatible format, so it can reach a gateway such as OmniRoute, but then the real local LLM has no place and the name is wrong. Gemini offers the same format.
 
 **Decision:** Configure providers as numbered entries, each with a URL, a key, and an ordered list of models. Try the models of one provider first, then move to the next provider. Skip the remaining models when the provider itself is unreachable or rejects the key. Call them "AI providers" regardless of where they run. The owner's intended first entry is OmniRoute. Numbered variables were chosen over a JSON setting or free-form names because they are easy to edit and Compose files can list them explicitly.
 
-**Consequences:** Any compatible server works without new code, and one client replaces two. All models share one time limit, so a slow model in a long list gets less time. Lyrics may be sent to every configured provider. Provider-specific features are not available.
+**Consequences:** Any compatible server works without new code, and one client replaces two. All models share one time limit, so a slow model in a long list gets less time. Only the last model is retried, because moving on is faster. A 404 or 403 counts as a problem with the model, since it can mean either. The older `LOCAL_LLM_*` and `GEMINI_*` settings still work when no `AI_n_*` setting is present, so an existing server keeps running after an upgrade. Lyrics may be sent to every configured provider. Provider-specific features are not available.
 
 ## ADR-019: Redesign the layout, keep the identity
 
-**Status:** Accepted, 2026-12. Not implemented yet ([RM-30](roadmap.md#ai-providers-and-redesign)).
+**Status:** Accepted, 2026-12. Not implemented yet ([RM-30](roadmap.md#redesign)).
 
 **Context:** The first interface pass improved accessibility and mobile use but kept the look on purpose, so the app still feels the same as at the start. The owner wants a visible change that stays recognizable.
 
@@ -219,3 +219,13 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 **Decision:** Store it in `translation-logs.sqlite`, in the same directory as the main database. A file that cannot be opened or written is logged and otherwise ignored.
 
 **Consequences:** The main schema stays as it was, so deployment and rollback work unchanged. The deployment backup does not include the history, so it can be lost in a restore. Deleting a track removes its history only on a best-effort basis. A test fails when the main schema changes.
+
+## ADR-021: Translate in the background
+
+**Status:** Accepted, 2026-12. Supersedes ADR-017.
+
+**Context:** Translating inside one web request tied it to the shortest proxy limit, 125 seconds in production. That left each fallback model too little time, and closing the page stopped the work.
+
+**Decision:** Start the translation, answer at once, and let the editor ask for progress every two seconds. One translation may take ten minutes in total. Each model gets an equal share of the time left, and the last one gets all of it. Allow one translation per track and four at the same time on the server. Keep running and finished translations in memory for up to an hour.
+
+**Consequences:** Proxy limits no longer matter, and users can leave and return. Progress is lost when the server restarts, including on every deployment; translations already saved stay, and the editor asks the user to try again. It still relies on a single server process.

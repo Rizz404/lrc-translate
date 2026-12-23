@@ -6,13 +6,9 @@
 export type Method = "none" | "mt" | "ai" | "scrape" | "manual";
 export type TrackSource = "lrclib" | "manual";
 
-/**
- * translate_provider is the first AI provider the backend will try: "localllm", "gemini", or "" when none is configured.
- * translate_model is its actual model id. Used by TranslatePanel for its in-progress and "not configured" messages.
- */
+/** translate_model is the first AI model the backend will try, or "" when translation is not set up. */
 export interface HealthResponse {
   status: string;
-  translate_provider: string;
   translate_model: string;
 }
 
@@ -129,7 +125,17 @@ export type FailureReason =
   | "other"
   | "same_language";
 
-export interface TranslateResponse {
+/** A translation running on the server, or its result. It keeps running when the page is closed. */
+export interface TranslateRun {
+  id: string;
+  status: "running" | "finished";
+  /** The model being tried, or the last one tried. */
+  model: string;
+  elapsed_ms: number;
+  target_lang: string;
+  source: TranslateSource;
+  instructions?: string;
+  /** Translated lines as they are now; empty while running. */
   lines: Line[];
   failed?: { line_id: number; error: FailureReason }[];
   /** Lines kept because the user wrote their translation. */
@@ -144,9 +150,8 @@ export interface TranslationLog {
   target_lang: string;
   status: "success" | "partial" | "failed";
   model: string;
-  /** Model that failed before `model` was tried. */
-  fallback_from?: string;
-  reason?: FailureReason;
+  /** Models that failed, in order. */
+  attempts?: { model: string; reason: FailureReason }[];
   lines_total: number;
   lines_translated: number;
   lines_failed: number;

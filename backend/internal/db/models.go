@@ -131,11 +131,14 @@ type TranslationLog struct {
 	Status     string
 	Provider   string
 	Model      string
-	// FallbackFrom is the model that failed before Model was tried.
+	// FallbackFrom is the first model that failed, if another one was used.
 	FallbackFrom string
 	// Reason is an internal/llmerr code. It is also set on success after a
-	// fallback, where it says why the first provider failed.
-	Reason          string
+	// fallback, where it says why the first model failed.
+	Reason string
+	// Attempts is every failed model with its reason, in order, as JSON (see
+	// httpapi.TranslationAttempt). Empty when none failed.
+	Attempts        string `gorm:"type:text"`
 	LinesTotal      int
 	LinesTranslated int
 	LinesFailed     int
