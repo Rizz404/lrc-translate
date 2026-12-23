@@ -18,7 +18,7 @@
  * but are unused — add new roles here instead of reaching for `bg-pink-500`.
  */
 @theme {
-  --font-sans: "Inter", system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Inter", system-ui, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
 
   /* neutral: plum-tinted darks from the shadows/outlines (hue 320) */
@@ -133,20 +133,7 @@ html {
 
 body {
   margin: 0;
-  @apply bg-neutral-950 text-neutral-200 antialiased;
-  /* Soft rose glow top-left fading to peach top-right — the hair's gradient. */
-  background-image:
-    radial-gradient(
-      ellipse 80% 50% at 20% -10%,
-      color-mix(in oklab, var(--color-primary-500) 24%, transparent),
-      transparent
-    ),
-    radial-gradient(
-      ellipse 60% 40% at 100% 0%,
-      color-mix(in oklab, var(--color-secondary-400) 12%, transparent),
-      transparent
-    );
-  background-attachment: fixed;
+  @apply bg-neutral-900 text-neutral-200 antialiased;
 }
 
 ::selection {
@@ -158,9 +145,12 @@ body {
   scrollbar-width: thin;
 }
 
-.glow-scrollbar::-webkit-scrollbar {
-  height: 6px;
-  width: 6px;
+/* Content between the editor's pinned bars: scrolled or focused into view, it
+   stops clear of them. Margins on the content, not scroll-padding on the page,
+   which would also move the page when a control inside a bar gets focus. */
+.between-bars :is(button, input, textarea, select, a, summary, [tabindex]) {
+  scroll-margin-top: 5rem;
+  scroll-margin-bottom: calc(var(--bottom-bar, 5rem) + 0.75rem);
 }
 
 @layer base {
@@ -175,8 +165,8 @@ body {
 /* Unlayered on purpose so it beats text-xs/text-sm utilities: iOS Safari
    zooms the page when a focused field is under 16px. */
 @media (pointer: coarse) {
-  input,
-  textarea,
+  input:not(.keep-size),
+  textarea:not(.keep-size), /* keep-size: already larger */
   select {
     font-size: 1rem;
   }

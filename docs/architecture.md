@@ -125,7 +125,7 @@ Every aligned line is flagged for review. Translations the user wrote by hand ar
 
 ### Save and export
 
-Translations save 800 ms after typing stops; lyrics and timestamps save when the field loses focus. Export runs entirely in the browser from the editor state.
+Translations save 800 ms after typing stops. Leaving a field, line, or page saves whatever is still pending. Export runs entirely in the browser from the editor state.
 
 ## External calls
 

@@ -3,11 +3,12 @@ import type { ChangeEvent, FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { FileUp, Languages, Loader2 } from "lucide-react";
+import { FileUp, Loader2 } from "lucide-react";
 import { api } from "../api/client";
 import { useEditorStore } from "../store/editorStore";
 import { errorMessage } from "../utils/errorMessage";
 import { MAX_INSTRUCTIONS, TARGET_LANGUAGES } from "../utils/languages";
+import { BTN_PRIMARY, BTN_QUIET, BTN_TEXT, FIELD } from "../utils/ui";
 
 // maxLRCBytes and maxLRCLines in backend/internal/httpapi/tracks_handler.go.
 // Checked here too so the message is in the user's language.
@@ -18,9 +19,6 @@ const TIMESTAMP_RE = /\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]/g;
 function readTag(lrc: string, tag: "ti" | "ar"): string {
   return lrc.match(new RegExp(`^\\s*\\[${tag}:([^\\]\\r\\n]*)\\]`, "im"))?.[1].trim() ?? "";
 }
-
-const FIELD =
-  "tap w-full rounded-lg border border-neutral-800 bg-neutral-900/70 px-3 py-2 text-sm text-neutral-100 outline-none transition-colors placeholder:text-neutral-500 focus:border-primary-500/60 focus:ring-2 focus:ring-primary-500/40";
 
 /** Turns LRC text the user already has into a track, optionally translating it right away. */
 export function LrcImportPanel() {
@@ -82,18 +80,18 @@ export function LrcImportPanel() {
         e.preventDefault();
         submit(true);
       }}
-      className="flex w-full flex-col gap-3"
+      className="flex w-full flex-col gap-4"
     >
       <div className="flex items-center justify-between gap-3">
-        <label htmlFor="lrc-text" className="text-sm font-medium text-neutral-300">
+        <label htmlFor="lrc-text" className="text-sm text-neutral-300">
           {t("lrcImport.textLabel")}
         </label>
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
-          className="tap inline-flex items-center gap-2 rounded-lg border border-neutral-800 bg-neutral-900/60 px-3 py-1.5 text-sm font-medium text-neutral-300 transition-colors hover:border-neutral-700 hover:text-white"
+          className={`${BTN_TEXT} -mr-3 px-3!`}
         >
-          <FileUp className="size-4" />
+          <FileUp className="size-4" aria-hidden />
           {t("lrcImport.upload")}
         </button>
         <input ref={fileRef} type="file" accept=".lrc,.txt,text/plain" onChange={handleFile} hidden />
@@ -110,31 +108,31 @@ export function LrcImportPanel() {
         placeholder={"[00:12.34]…\n[00:15.80]…"}
         aria-describedby={error ? "lrc-error" : undefined}
         aria-invalid={!!inputError}
-        className={`${FIELD} resize-y font-mono leading-relaxed`}
+        className={`${FIELD} -mt-2 w-full resize-y rounded-2xl! p-4! font-mono leading-relaxed`}
       />
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="flex flex-col gap-1 text-xs text-neutral-400">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="flex min-w-0 flex-col gap-1.5 text-sm text-neutral-300">
           {t("lrcImport.title")}
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={readTag(lrc, "ti") || t("lrcImport.optional")}
-            className={FIELD}
+            className={`${FIELD} w-full`}
           />
         </label>
-        <label className="flex flex-col gap-1 text-xs text-neutral-400">
+        <label className="flex min-w-0 flex-col gap-1.5 text-sm text-neutral-300">
           {t("lrcImport.artist")}
           <input
             value={artist}
             onChange={(e) => setArtist(e.target.value)}
             placeholder={readTag(lrc, "ar") || t("lrcImport.optional")}
-            className={FIELD}
+            className={`${FIELD} w-full`}
           />
         </label>
-        <label className="flex flex-col gap-1 text-xs text-neutral-400">
+        <label className="flex min-w-0 flex-col gap-1.5 text-sm text-neutral-300">
           {t("translate.targetLabel")}
-          <select value={targetLang} onChange={(e) => setTargetLang(e.target.value)} className={FIELD}>
+          <select value={targetLang} onChange={(e) => setTargetLang(e.target.value)} className={`${FIELD} w-full`}>
             {TARGET_LANGUAGES.map((l) => (
               <option key={l.code} value={l.code}>
                 {l.label}
@@ -142,38 +140,38 @@ export function LrcImportPanel() {
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-xs text-neutral-400">
+        <label className="flex min-w-0 flex-col gap-1.5 text-sm text-neutral-300">
           {t("translate.instructionsLabel")}
           <input
             value={instructions}
             onChange={(e) => setInstructions(e.target.value)}
             maxLength={MAX_INSTRUCTIONS}
             placeholder={t("translate.instructionsPlaceholder")}
-            className={FIELD}
+            className={`${FIELD} w-full`}
           />
         </label>
       </div>
 
       {error && (
-        <p id="lrc-error" role="alert" className="text-sm text-danger-400">
+        <p id="lrc-error" role="alert" className="text-sm text-danger-300">
           {error}
         </p>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <button
           type="submit"
           disabled={importMutation.isPending || !lrc.trim()}
-          className="tap inline-flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white shadow-md shadow-primary-600/20 transition-colors hover:bg-primary-500 disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:shadow-none"
+          className={BTN_PRIMARY}
         >
-          {importMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Languages className="size-4" />}
+          {importMutation.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />}
           {t("lrcImport.createAndTranslate")}
         </button>
         <button
           type="button"
           onClick={() => submit(false)}
           disabled={importMutation.isPending || !lrc.trim()}
-          className="tap rounded-lg border border-neutral-800 bg-neutral-900/60 px-4 py-2 text-sm font-medium text-neutral-300 transition-colors hover:border-neutral-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+          className={BTN_QUIET}
         >
           {t("lrcImport.createOnly")}
         </button>

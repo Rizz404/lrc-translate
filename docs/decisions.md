@@ -202,7 +202,7 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 ## ADR-019: Redesign the layout, keep the identity
 
-**Status:** Accepted, 2026-12. Not implemented yet ([RM-30](roadmap.md#redesign)).
+**Status:** Accepted, 2026-12. Implemented as the "lyric booklet" direction, described in [DESIGN.md](../DESIGN.md).
 
 **Context:** The first interface pass improved accessibility and mobile use but kept the look on purpose, so the app still feels the same as at the start. The owner wants a visible change that stays recognizable.
 

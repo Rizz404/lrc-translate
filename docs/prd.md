@@ -41,7 +41,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| E1 | Edit the original, romanization, translation, and timestamp of each line. Changes save automatically. | Partial ([RM-06](roadmap.md#now), [RM-07](roadmap.md#now)) |
+| E1 | Edit the original, romanization, translation, and timestamp of each line. Changes save automatically. | Partial ([RM-06](roadmap.md#now)) |
 | E2 | Revert a manually edited translation to the last automatic suggestion. | Partial ([RM-12](roadmap.md#next)) |
 | E3 | Reset all translation and romanization progress on a track, after confirmation. Lyrics and timestamps stay. | Done |
 
@@ -102,7 +102,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | Area | Requirement |
 | --- | --- |
 | Data integrity | A long-running action never overwrites an edit made while it ran. |
-| Visual design | Lyrics and the next useful action stand out first. The look follows one documented direction. Planned ([RM-30](roadmap.md#redesign)). |
+| Visual design | Lyrics and the next useful action stand out first. The look follows one documented direction. See [DESIGN.md](../DESIGN.md). |
 | Mobile | The editor is usable at 375px. Fields are at least 16px and touch targets at least 44px on touch devices. |
 | Accessibility | Every control has an accessible name, focus is visible, status changes are announced, and reduced motion is respected. |
 | Language | Every interface string exists in English and Indonesian. |

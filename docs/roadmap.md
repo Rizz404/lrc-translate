@@ -1,6 +1,6 @@
 # Roadmap
 
-Planned work in priority order. There are no delivery dates: **Now** comes first, then **Redesign**, then **Next**, and **Later** holds ideas that still need a decision or a reason to start.
+Planned work in priority order. There are no delivery dates: **Now** comes first, then **Next**, and **Later** holds ideas that still need a decision or a reason to start.
 
 IDs are permanent. When an item ships, remove it here and update the [PRD](prd.md); the pull request keeps the record. Each fix comes with a test that fails without it, where a test is practical.
 
@@ -15,29 +15,6 @@ Release blockers, security, and protection of user edits.
 | RM-02 | Tighten URL handling for lyric-page scraping. | Regression tests pass and public lyric pages still import. |
 | RM-03 | Restrict track listing and deletion, which the frontend does not use. | Regression tests pass and the README endpoint table is updated. |
 | RM-06 | Validate timestamps on the server and keep `time_ms` in step with them. Repair rows that already differ. | Bad formats are rejected and export order follows the edited time. |
-| RM-07 | Save a pending translation edit when the user leaves the field or page. | Typing and immediately pressing Back keeps the edit. |
-
-## Redesign
-
-Changes the layout, not the identity.
-
-| ID | Work | Done when |
-| --- | --- | --- |
-| RM-30 | Propose two or three design directions as mockups of the start page and editor, on a phone and on desktop. See [ADR-019](decisions.md#adr-019-redesign-the-layout-keep-the-identity). | One direction is approved and written down in `DESIGN.md`, before any interface code changes. |
-| RM-31 | Redesign the start page. | It matches the approved direction, and the difference is obvious in a before and after screenshot. |
-| RM-32 | Redesign the editor. | Same as RM-31, and no existing action is lost. |
-
-### Implementation notes
-
-**RM-30 to RM-32, redesign**
-
-- **Keep:** the name, the dark plum background, the rose and peach accents, Inter and JetBrains Mono, and every current feature.
-- **Change:** layout, hierarchy, spacing, surfaces, and component shapes.
-- **Start page:** give searching and pasting an LRC equal clarity, and make recent songs useful at a glance.
-- **Editor:** lyrics come first. Today most elements are similar bordered boxes, and the toolbar holds many equally loud controls. Give Translate one clear primary place, group secondary actions, and make lines read like lyrics rather than a list of forms.
-- Avoid generic AI-tool styling, such as decorative gradients, glows, and glass panels without a purpose.
-- Keep the accessibility, mobile, and language requirements in the [PRD](prd.md#quality-requirements), and reuse the color roles in `index.css`.
-- An audit or polish pass does not count as this redesign. The previous one ([pull request #47](https://github.com/Rizz404/lrc-translate/pull/47)) deliberately kept the look.
 
 ## Next
 
@@ -69,4 +46,3 @@ Better results, lower risk, and clearer feedback.
 
 1. **RM-03:** does any script or external tool use the listing or deletion endpoints?
 2. **RM-19:** how long are unused tracks kept?
-3. **RM-30:** which of the proposed design directions is built?

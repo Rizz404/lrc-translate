@@ -6,6 +6,7 @@ import { errorMessage } from "../utils/errorMessage";
 import { ChevronDown, Eraser, ExternalLink, Globe2, Link2, Loader2, Wand2 } from "lucide-react";
 import { api } from "../api/client";
 import { useEditorStore } from "../store/editorStore";
+import { BTN_QUIET, BTN_TEXT, FIELD } from "../utils/ui";
 
 interface Props {
   trackId: string;
@@ -59,11 +60,11 @@ export function ScrapePanel({ trackId }: Props) {
   }
 
   return (
-    <div className="rounded-xl border border-neutral-800/70 bg-neutral-900/40">
+    <div>
       <button
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="tap flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-sm font-medium text-neutral-300 transition-colors hover:text-white"
+        className="flex min-h-11 w-full items-center justify-between gap-2 py-4 text-left text-sm font-semibold text-neutral-100 transition-colors hover:text-white"
       >
         <span className="flex items-center gap-2">
           <Globe2 className="size-4" />
@@ -81,8 +82,8 @@ export function ScrapePanel({ trackId }: Props) {
             transition={{ duration: 0.2 }}
             className="overflow-hidden"
           >
-            <div className="flex flex-col gap-3 border-t border-neutral-800/70 px-4 py-4">
-              <p className="text-xs text-neutral-500">
+            <div className="flex flex-col gap-3 pb-5">
+              <p className="text-sm text-neutral-300">
                 <Trans
                   i18nKey="scrape.disclaimer"
                   components={{ em: <em /> }}
@@ -90,11 +91,10 @@ export function ScrapePanel({ trackId }: Props) {
               </p>
 
               <div className="flex flex-wrap items-center gap-2">
-                <motion.button
-                  whileTap={{ scale: 0.95 }}
+                <button
                   onClick={() => scrapeMutation.mutate(undefined)}
                   disabled={scrapeMutation.isPending}
-                  className="tap inline-flex items-center gap-2 rounded-lg bg-primary-600 px-3.5 py-2 text-sm font-medium text-white shadow-md shadow-primary-600/20 transition-colors hover:bg-primary-500 disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:shadow-none"
+                  className={BTN_QUIET}
                 >
                   {scrapeMutation.isPending ? (
                     <Loader2 className="size-4 animate-spin" />
@@ -102,16 +102,13 @@ export function ScrapePanel({ trackId }: Props) {
                     <Globe2 className="size-4" />
                   )}
                   {t("scrape.auto")}
-                </motion.button>
+                </button>
 
                 {scrapeMutation.isSuccess && !needsManualLanguage && (
-                  <motion.button
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    whileTap={{ scale: 0.95 }}
+                  <button
                     onClick={() => alignMutation.mutate(scrapeMutation.data.scrape_source_id)}
                     disabled={alignMutation.isPending}
-                    className="tap inline-flex items-center gap-2 rounded-lg bg-warning-600 px-3.5 py-2 text-sm font-medium text-white shadow-md shadow-warning-600/20 transition-colors hover:bg-warning-500 disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:shadow-none"
+                    className={BTN_QUIET}
                   >
                     {alignMutation.isPending ? (
                       <Loader2 className="size-4 animate-spin" />
@@ -119,30 +116,25 @@ export function ScrapePanel({ trackId }: Props) {
                       <Wand2 className="size-4" />
                     )}
                     {t("scrape.align")}
-                  </motion.button>
+                  </button>
                 )}
               </div>
 
               {needsManualLanguage && (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="flex flex-wrap items-center gap-2 rounded-lg border border-warning-500/30 bg-warning-500/[0.06] px-3 py-2.5"
-                >
-                  <span className="text-xs text-neutral-400">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm text-neutral-300">
                     <Trans i18nKey="scrape.languagePrompt" components={{ code: <code /> }} />
                   </span>
                   <input
                     value={scrapedLanguage}
                     onChange={(e) => setScrapedLanguage(e.target.value)}
                     placeholder={t("scrape.languagePlaceholder")}
-                    className="tap w-20 rounded-lg border border-neutral-800 bg-neutral-950/60 px-2.5 py-1.5 text-center text-sm text-neutral-200 outline-none transition-colors placeholder:text-neutral-500 focus:border-primary-500/50 focus:ring-2 focus:ring-primary-500/40"
+                    className={`${FIELD} w-24`}
                   />
-                  <motion.button
-                    whileTap={{ scale: 0.95 }}
+                  <button
                     onClick={() => alignMutation.mutate(scrapeMutation.data!.scrape_source_id)}
                     disabled={alignMutation.isPending || !scrapedLanguage.trim()}
-                    className="tap inline-flex items-center gap-2 rounded-lg bg-warning-600 px-3.5 py-2 text-sm font-medium text-white shadow-md shadow-warning-600/20 transition-colors hover:bg-warning-500 disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:shadow-none"
+                    className={BTN_QUIET}
                   >
                     {alignMutation.isPending ? (
                       <Loader2 className="size-4 animate-spin" />
@@ -150,12 +142,12 @@ export function ScrapePanel({ trackId }: Props) {
                       <Wand2 className="size-4" />
                     )}
                     {t("scrape.align")}
-                  </motion.button>
-                </motion.div>
+                  </button>
+                </div>
               )}
 
               {scrapeMutation.isError && (
-                <p role="alert" className="text-xs text-danger-400">
+                <p role="alert" className="text-sm text-danger-300">
                   {errorMessage(scrapeMutation.error, t)}
                 </p>
               )}
@@ -166,30 +158,31 @@ export function ScrapePanel({ trackId }: Props) {
                     href={scrapeMutation.data.resolved_url}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex w-fit items-center gap-1.5 text-xs text-success-400 hover:underline"
+                    className="inline-flex max-w-full flex-wrap items-center gap-1.5 text-sm break-all text-success-300 hover:underline"
                   >
-                    <ExternalLink className="size-3.5" />
+                    <ExternalLink className="size-4 shrink-0" />
                     {scrapeMutation.data.auto_discovered ? t("scrape.autoDiscovered") : t("scrape.source")}
                     {scrapeMutation.data.resolved_url}
                   </a>
 
                   {scrapeMutation.data.raw_romanized && (
-                    <p className="text-xs text-info-400">
+                    <p className="text-sm text-neutral-300">
                       {t("scrape.romanizedTaken")}
                     </p>
                   )}
 
-                  <div className="rounded-lg border border-neutral-800 bg-neutral-950/50">
+                  <div>
                     <button
                       onClick={() => setShowRaw((v) => !v)}
-                      className="tap w-full px-3 py-2 text-left text-xs text-neutral-500 hover:text-neutral-300"
+                      aria-expanded={showRaw}
+                      className={`${BTN_TEXT} -ml-4`}
                     >
                       {t(showRaw ? "scrape.hideRaw" : "scrape.showRaw", {
                         count: scrapeMutation.data.raw_text.split("\n").length,
                       })}
                     </button>
                     {showRaw && (
-                      <pre className="max-h-48 overflow-auto border-t border-neutral-800 p-3 text-xs whitespace-pre-wrap text-neutral-400">
+                      <pre className="max-h-48 overflow-auto text-sm whitespace-pre-wrap text-neutral-300">
                         {scrapeMutation.data.raw_text}
                       </pre>
                     )}
@@ -198,10 +191,10 @@ export function ScrapePanel({ trackId }: Props) {
               )}
 
               {alignMutation.isError && (
-                <p role="alert" className="text-xs text-danger-400">{errorMessage(alignMutation.error, t)}</p>
+                <p role="alert" className="text-sm text-danger-300">{errorMessage(alignMutation.error, t)}</p>
               )}
               {alignMutation.isSuccess && (
-                <p role="status" className="text-xs text-success-400">
+                <p role="status" className="text-sm text-success-300">
                   {t(
                     scrapeMutation.data?.raw_romanized ? "scrape.alignedWithRomanized" : "scrape.aligned",
                     { count: alignMutation.data.lines.length },
@@ -211,34 +204,33 @@ export function ScrapePanel({ trackId }: Props) {
                 </p>
               )}
 
-              <div className="border-t border-neutral-800/70 pt-3">
+              <div>
                 {!showManual ? (
                   <button
                     onClick={() => setShowManual(true)}
-                    className="tap text-left text-xs text-neutral-500 hover:text-neutral-300"
+                    className={`${BTN_TEXT} -ml-4`}
                   >
                     {t("scrape.pasteLink")}
                   </button>
                 ) : (
                   <div className="flex flex-col gap-2">
-                    <p className="text-xs text-neutral-500">
+                    <p className="text-sm text-neutral-300">
                       {t("scrape.pasteLinkPrompt")}
                     </p>
                     <div className="flex flex-wrap items-center gap-2">
                       <div className="relative min-w-0 flex-1">
-                        <Link2 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-neutral-500" />
+                        <Link2 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-neutral-300" />
                         <input
                           value={url}
                           onChange={(e) => setUrl(e.target.value)}
                           placeholder={t("scrape.urlPlaceholder")}
-                          className="tap w-full rounded-lg border border-neutral-800 bg-neutral-950/60 py-2 pr-3 pl-9 text-sm text-neutral-200 outline-none transition-colors placeholder:text-neutral-500 focus:border-primary-500/50 focus:ring-2 focus:ring-primary-500/40"
+                          className={`${FIELD} w-full pl-9!`}
                         />
                       </div>
-                      <motion.button
-                        whileTap={{ scale: 0.95 }}
+                      <button
                         onClick={() => scrapeMutation.mutate(url)}
                         disabled={scrapeMutation.isPending || !url.trim()}
-                        className="tap inline-flex items-center gap-2 rounded-lg border border-neutral-800 bg-neutral-900/60 px-3.5 py-2 text-sm font-medium text-neutral-300 transition-colors hover:border-neutral-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                        className={BTN_QUIET}
                       >
                         {scrapeMutation.isPending ? (
                           <Loader2 className="size-4 animate-spin" />
@@ -246,7 +238,7 @@ export function ScrapePanel({ trackId }: Props) {
                           <Globe2 className="size-4" />
                         )}
                         {t("scrape.scrapePage")}
-                      </motion.button>
+                      </button>
                     </div>
                   </div>
                 )}
@@ -256,9 +248,9 @@ export function ScrapePanel({ trackId }: Props) {
                 <button
                   onClick={reset}
                   title={t("editor.resetScrapeTitle")}
-                  className="tap inline-flex w-fit items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-neutral-500 transition-colors hover:bg-neutral-900/60 hover:text-neutral-300"
+                  className={`${BTN_TEXT} w-fit`}
                 >
-                  <Eraser className="size-3.5" />
+                  <Eraser className="size-4 shrink-0" />
                   {t("editor.resetScrape")}
                 </button>
               )}
