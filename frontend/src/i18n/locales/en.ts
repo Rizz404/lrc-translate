@@ -5,105 +5,106 @@ export const en = {
 
   search: {
     tagline:
-      "Find a song or paste your own LRC, and let AI translate it line by line - all in one editor.",
+      "Search for a song or paste your own LRC. AI translates it, and you only check the lines that need it.",
     modeLabel: "How to start",
     modeSearch: "Search a song",
     modePaste: "Paste LRC",
-    placeholder: "Search song title…",
+    placeholder: "Search song title",
     label: "Song title",
   },
 
   candidates: {
-    empty: "No results. Try another title.",
-    noAlbum: "no album",
-    noSyncedLyrics: "no synced lyrics",
+    empty: "No results. Try another title, or paste your own LRC.",
+    noAlbum: "No album",
+    noSyncedLyrics: "No synced lyrics, so it can't be opened",
   },
 
   editor: {
-    back: "Search another song",
+    back: "Back",
     resetScrape: "Reset scrape search",
     resetScrapeTitle:
       "Clear the scrape search results (URL, raw text, alignment status) without changing lines that are already aligned",
+    lineCount_one: "{{count}} line",
+    lineCount_other: "{{count}} lines",
+    tools: "More tools",
     resetAll: "Reset all lines",
     resetAllTitle:
-      "Remove all romanization/translation and restore every line to the original LRC",
+      "Removes every translation and romanization. Lyrics and timestamps stay.",
     resetAllConfirm:
-      "Remove all romanization/translation and restore every line to the original LRC? This cannot be undone.",
+      "Remove every translation and romanization in this song? This cannot be undone.",
     reviewSummary_one: "{{count}} line needs a check",
     reviewSummary_other: "{{count}} lines need a check",
-    reviewHint: "Edit a line, or mark it as checked if it's already right.",
-    reviewWhy: "Why?",
+    reviewDone: "Every translation is checked",
+    reviewPosition: "{{current}} of {{total}} to check",
     reviewExplain:
-      "These lines come from machine/AI translation, or from a scraped translation whose position is only a guess and may be paired with the wrong original line. They're not necessarily wrong, but nobody has confirmed them yet.",
-    reviewPosition: "{{current}} of {{total}}",
+      "A dotted underline means nobody has checked that translation yet. It is not necessarily wrong, but a translation from the web can sit on the wrong line.",
     reviewPrev: "Previous line to check",
     reviewNext: "Next line to check",
   },
 
   line: {
-    translationPlaceholder: "Translation…",
-    revertTitle: "Revert to the initial suggestion (if any)",
+    gap: "Break without lyrics, {{time}}",
+    openLabel: "Line {{time}}",
+    translationPlaceholder: "Write a translation",
     timestampLabel: "Timestamp",
     lyricLabel: "Lyric",
     translationLabel: "Translation",
     needsReview: "Needs a check",
-    markChecked: "Mark as checked",
+    unchecked: "not checked",
+    markChecked: "Looks right",
+    edit: "Edit",
+    revert: "Restore suggestion",
+    close: "Close",
     saved: "Saved",
   },
 
   method: {
-    none: "not translated",
-    mt: "MT",
-    ai: "AI",
-    scrape: "scrape",
-    manual: "manual",
+    none: "Not translated",
+    mt: "Machine translation",
+    ai: "AI translation",
+    scrape: "Translation from the web, position is a guess",
+    manual: "Edited by hand",
   },
 
   copyBar: {
-    copy: "Copy LRC",
-    copied: "Copied!",
-    download: "Download .lrc",
-    options: "Export options",
-    copyFailed: "Failed to copy to clipboard. Select the text manually.",
-    mainLyricHint:
-      "The main lyric follows what the editor currently shows: <mode>{{mode}}</mode> - change it with the Original/Romaji toggle next to Romanize.",
+    title: "Export options",
+    copy: "Copy",
+    copied: "Copied",
+    download: "Download",
+    copyFailed: "Couldn't copy. Use Download instead.",
+    mainLyricHint: "The main lyric follows what the editor shows now: <mode>{{mode}}</mode>.",
     includeTranslation: "Include translation",
     includeTranslationHint: "Added as a second line at the same timestamp.",
     wrapInParens: 'Wrap in parentheses "( )"',
   },
 
   romanize: {
-    button: "Romanize",
+    button: "Create romaji again",
     original: "Original",
     romaji: "Romaji",
     modeLabel: "Lyric display",
-    protectedTitle_one:
-      "{{count}} line already uses official/manual romanization - it won't be overwritten, only the other lines are processed.",
-    protectedTitle_other:
-      "{{count}} lines already use official/manual romanization - they won't be overwritten, only the other lines are processed.",
     protectedNote_one:
-      "{{count}} line with official/manual romanization - won't be overwritten",
+      "{{count}} line uses official romaji or your edit, and won't be overwritten.",
     protectedNote_other:
-      "{{count}} lines with official/manual romanization - won't be overwritten",
-    kept_one: "{{count}} line kept",
-    kept_other: "{{count}} lines kept",
+      "{{count}} lines use official romaji or your edits, and won't be overwritten.",
+    done_one: "Romaji created for {{count}} line.",
+    done_other: "Romaji created for {{count}} lines.",
   },
 
   translate: {
+    barLabel: "Translation and review",
     button: "Translate",
+    start: "Start translating",
+    cancel: "Cancel",
     targetLabel: "Target language",
     sourceLabel: "Translation source",
-    sourceScrape: "From scrape data",
-    sourceScrapeTitle:
-      "Translate from the existing scraped translation, not the original lyrics",
-    sourceOriginal: "From original lyrics",
-    sourceOriginalTitle:
-      "Translate from the original lyrics. Lines you edited are kept.",
+    sourceScrape: "Translation from the web",
+    sourceOriginal: "Original lyrics",
     alreadyInLang: " (already in this language)",
     blockedOriginal: "is the same as the original lyrics' language",
     blockedScrape: "is the same as the scraped result's language",
     clear: "Clear translation",
-    clearTitle: "Target language {{reason}} - clear the translation instead",
+    clearTitle: "The target language {{reason}}. Pick another language, or clear the translation.",
     instructionsLabel: "Instructions for the AI",
     instructionsPlaceholder: "e.g. more poetic, keep names as they are",
     retryFailed_one: "Retry {{count}} failed line",
@@ -112,7 +113,6 @@ export const en = {
     skippedManual_other: "{{count}} lines you edited were kept.",
     skippedChanged_one: "{{count}} line changed meanwhile was left alone.",
     skippedChanged_other: "{{count}} lines changed meanwhile were left alone.",
-    inProgress: "Translating… {{elapsed}}",
     captionModel: "Translating with {{model}}. You can leave this page, it keeps running.",
     busy: "The server is busy with other translations. Try again in a moment.",
     interrupted: "The translation was interrupted by a server restart. Try again.",
@@ -123,14 +123,12 @@ export const en = {
       "{{count}} line translated, {{failed}} failed · done in {{elapsed}}.",
     resultWithFailed_other:
       "{{count}} lines translated, {{failed}} failed · done in {{elapsed}}.",
-    cleared_one: "Translation cleared on {{count}} line",
-    cleared_other: "Translation cleared on {{count}} lines",
   },
 
   scrape: {
     title: "Advanced: import a published translation from the web",
     disclaimer:
-      'Last resort - use Translate (AI) first. This places a published translation by position only, so lines can end up paired with the wrong lyric while still looking sensible. The result is always marked <em>"needs review"</em>, never verified.',
+      'Last resort - use Translate (AI) first. This places a published translation by position only, so lines can end up paired with the wrong lyric while still looking sensible. The result is always marked <em>"needs a check"</em>, never verified.',
     auto: "Auto search (utatime.com)",
     align: "Apply Alignment",
     languagePrompt:
@@ -145,14 +143,14 @@ export const en = {
     hideRaw_one: "Hide raw scraped text ({{count}} line)",
     hideRaw_other: "Hide raw scraped text ({{count}} lines)",
     aligned_one:
-      "{{count}} line aligned (translation) - check them one by one, lines are marked amber below.",
+      "{{count}} line aligned (translation). Check the lines with a dotted underline.",
     aligned_other:
-      "{{count}} lines aligned (translation) - check them one by one, lines are marked amber below.",
+      "{{count}} lines aligned (translation). Check the lines with a dotted underline.",
     alignedWithRomanized_one:
-      "{{count}} line aligned (translation + romanization) - check them one by one, lines are marked amber below.",
+      "{{count}} line aligned (translation + romanization). Check the lines with a dotted underline.",
     alignedWithRomanized_other:
-      "{{count}} lines aligned (translation + romanization) - check them one by one, lines are marked amber below.",
-    pasteLink: "or paste a page link manually →",
+      "{{count}} lines aligned (translation + romanization). Check the lines with a dotted underline.",
+    pasteLink: "or paste a page link yourself",
     pasteLinkPrompt:
       "Find a page with this song's translation yourself, then paste its link:",
     urlPlaceholder: "https://…",

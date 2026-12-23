@@ -8,6 +8,7 @@ These are living documents: they describe the app as it is now and change togeth
 | --- | --- |
 | [README](../README.md) | What is this, how do I run it, which settings and endpoints exist? |
 | [PRODUCT](../PRODUCT.md) | Who is it for, and which principles guide it? |
+| [DESIGN](../DESIGN.md) | What does the interface look like, and which rules keep it consistent? |
 | [PRD](prd.md) | What must the app do, and what counts as done? |
 | [Roadmap](roadmap.md) | What are we fixing or building next? |
 | [Architecture](architecture.md) | How do the parts fit together? |
@@ -29,6 +30,7 @@ Update the documents in the same pull request as the code.
 | Tooling, tests, or conventions | Development |
 | CI, deployment, monitoring, or recovery | Operations |
 | Audience, voice, or principles | PRODUCT |
+| Colors, type, layout, or shared components | DESIGN |
 
 ## Rules
 

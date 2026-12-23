@@ -2,7 +2,6 @@ import { Routes, Route, useLocation } from "react-router-dom";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { SearchPage } from "./pages/SearchPage";
 import { EditorPage } from "./pages/EditorPage";
-import { LanguageSwitcher } from "./components/LanguageSwitcher";
 
 export default function App() {
   const location = useLocation();
@@ -11,7 +10,6 @@ export default function App() {
   return (
     // "user": skip transform/layout animation when the OS asks for reduced motion.
     <MotionConfig reducedMotion="user">
-      <LanguageSwitcher />
       <AnimatePresence mode="wait">
         <motion.div
           key={location.pathname}
