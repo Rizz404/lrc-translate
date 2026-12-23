@@ -32,7 +32,7 @@ const aiReferenceConcurrency = 1
 // language) reference to compare against instead, without touching
 // Translation/Method/NeedsReview at all — purely additive, using
 // translateOneCached's per-line caching (handleTranslateTrack no longer
-// does — see TranslateResponse's doc comment) so re-running this (e.g.
+// does — see docs/decisions.md, ADR-009) so re-running this (e.g.
 // after fixing a few lines by hand) doesn't re-spend API calls on lines
 // whose Original text hasn't changed.
 func (s *Server) handleGetAIReference(c *gin.Context) {

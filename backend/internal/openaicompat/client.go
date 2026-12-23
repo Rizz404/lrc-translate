@@ -1,10 +1,7 @@
-// Package localllm is a client for a self-hosted OpenAI-compatible chat
-// completions server (LM Studio, Ollama's OpenAI shim, etc.) — typically run
-// on hardware the user owns and reached over a tunnel (e.g. ngrok) since it
-// isn't publicly routable on its own. It is tried before internal/gemini (see
-// docs/decisions.md, ADR-015): same prompt (internal/llmprompt), but free and
-// not subject to a cloud provider's rate limit or daily quota.
-package localllm
+// Package openaicompat is a client for any server with an OpenAI-compatible
+// chat completions API: a gateway such as OmniRoute, a self-hosted server such
+// as LM Studio or Ollama, or a cloud provider. See docs/decisions.md (ADR-018).
+package openaicompat
 
 import (
 	"bytes"
@@ -21,7 +18,7 @@ import (
 	"lrc-translate/backend/internal/llmprompt"
 )
 
-// Client talks to an OpenAI-compatible /v1/chat/completions endpoint.
+// Client talks to one model on one server.
 type Client struct {
 	baseURL string
 	apiKey  string
@@ -37,9 +34,8 @@ type Client struct {
 	httpBatch *http.Client
 }
 
-// New creates a Client. apiKey may be empty for a server that doesn't
-// require one (LM Studio's "require API key" setting is off by default —
-// only pass one if that setting is turned on).
+// New creates a Client. baseURL includes /v1 where the server uses it. apiKey
+// may be empty for a server that doesn't require one.
 func New(baseURL, apiKey, model string) *Client {
 	return &Client{
 		baseURL: strings.TrimRight(baseURL, "/"),
@@ -106,69 +102,42 @@ func (c *Client) Translate(ctx context.Context, text, sourceLang, targetLang str
 	return "", lastErr
 }
 
-// TranslateBatch sends every targeted line of a song through the local model
-// in one request, letting it use the whole song as context instead of
-// guessing at each line in isolation — see llmprompt.BuildBatch. This also
-// tends to be faster overall than the old one-request-per-line approach on
-// constrained hardware: a reasoning model's hidden chain-of-thought (see
-// maxTokens' doc comment) is paid once per request instead of once per line,
-// even though any single request now runs longer (see httpBatch).
+// TranslateBatch sends every targeted line of a song in one request, letting
+// the model use the whole song as context instead of guessing at each line in
+// isolation — see llmprompt.BuildBatch. It asks once; the caller decides about
+// retries and other models.
 func (c *Client) TranslateBatch(ctx context.Context, lines []string, sourceLang, targetLang, instructions string) ([]string, error) {
 	if len(lines) == 0 {
 		return nil, nil
 	}
 	prompt := llmprompt.BuildBatch(lines, sourceLang, targetLang, instructions)
 
+	// No max_tokens: servers reject a value above the model's own limit, and a
+	// smaller one cuts long songs off (reasoning counts against it).
 	body, err := json.Marshal(map[string]any{
 		"model": c.model,
 		"messages": []map[string]string{
 			{"role": "user", "content": prompt},
 		},
 		"temperature": 0.3,
-		"max_tokens":  batchMaxTokens(len(lines)),
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	var lastErr error
-	for attempt := 1; attempt <= maxAttempts; attempt++ {
-		result, retryable, err := c.doTranslateBatch(ctx, body, len(lines))
-		if err == nil {
-			return result, nil
-		}
-		lastErr = err
-		if !retryable || attempt == maxAttempts {
-			break
-		}
-
-		backoff := time.Duration(attempt) * time.Second
-		backoff += time.Duration(rand.Intn(300)) * time.Millisecond // jitter
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-time.After(backoff):
-		}
+	content, finishReason, _, err := c.doRequest(ctx, c.httpBatch, body)
+	if err != nil {
+		return nil, err
 	}
-	return nil, lastErr
-}
-
-// batchMaxTokens scales the completion budget with how many lines are in
-// the batch. maxTokens (2048) was tuned per single line to cover a
-// reasoning model's outsized hidden chain-of-thought — translating N lines
-// in one request needs roughly that budget N times over, floored so a tiny
-// batch still gets real headroom and capped so one request can't demand an
-// unreasonably large generation.
-func batchMaxTokens(n int) int {
-	tokens := maxTokens * n
-	if tokens < maxTokens {
-		return maxTokens
+	if finishReason == "length" {
+		// Asking again would be cut off at the same place.
+		return nil, llmerr.Wrap(llmerr.BadResponse, fmt.Errorf("openaicompat: answer cut off at the output token limit"))
 	}
-	const ceiling = 32768
-	if tokens > ceiling {
-		return ceiling
+	out, err := llmprompt.ParseBatch(stripThinking(content), len(lines))
+	if err != nil {
+		return nil, llmerr.WrapRetryable(llmerr.BadResponse, fmt.Errorf("openaicompat: %w (finishReason=%s)", err, finishReason))
 	}
-	return tokens
+	return out, nil
 }
 
 func (c *Client) doTranslate(ctx context.Context, body []byte) (result string, retryable bool, err error) {
@@ -184,27 +153,9 @@ func (c *Client) doTranslate(ctx context.Context, body []byte) (result string, r
 		// any answer was written (see maxTokens' doc comment) — retrying
 		// gives the model (temperature > 0, so not fully deterministic)
 		// another shot at a shorter chain-of-thought.
-		return "", true, fmt.Errorf("localllm: empty answer (finishReason=%s), likely truncated by max_tokens before the model finished reasoning", finishReason)
+		return "", true, fmt.Errorf("openaicompat: empty answer (finishReason=%s), likely truncated by max_tokens before the model finished reasoning", finishReason)
 	}
 	return translated, false, nil
-}
-
-func (c *Client) doTranslateBatch(ctx context.Context, body []byte, want int) (result []string, retryable bool, err error) {
-	content, finishReason, retryable, err := c.doRequest(ctx, c.httpBatch, body)
-	if err != nil {
-		return nil, retryable, err
-	}
-
-	out, parseErr := llmprompt.ParseBatch(stripThinking(content), want)
-	if parseErr != nil {
-		// Same reasoning as doTranslate's empty-answer case: most likely
-		// batchMaxTokens was exhausted (finishReason "length") or the model
-		// just didn't follow the "JSON array only" instruction on this
-		// sample — either way, another attempt (temperature > 0) has a real
-		// shot at a well-formed response.
-		return nil, true, llmerr.Wrap(llmerr.BadResponse, fmt.Errorf("localllm: %w (finishReason=%s)", parseErr, finishReason))
-	}
-	return out, false, nil
 }
 
 // doRequest posts body to the chat completions endpoint using the given
@@ -212,7 +163,7 @@ func (c *Client) doTranslateBatch(ctx context.Context, body []byte, want int) (r
 // — see httpBatch's doc comment) and returns the first choice's raw message
 // content and finish reason.
 func (c *Client) doRequest(ctx context.Context, httpClient *http.Client, body []byte) (content, finishReason string, retryable bool, err error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/v1/chat/completions", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/chat/completions", bytes.NewReader(body))
 	if err != nil {
 		return "", "", false, err
 	}
@@ -223,7 +174,7 @@ func (c *Client) doRequest(ctx context.Context, httpClient *http.Client, body []
 
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		err, retryable = llmerr.FromTransport(fmt.Errorf("localllm: request failed: %w", err))
+		err, retryable = llmerr.FromTransport(fmt.Errorf("openaicompat: request failed: %w", err))
 		return "", "", retryable, err
 	}
 	defer resp.Body.Close()
@@ -231,7 +182,7 @@ func (c *Client) doRequest(ctx context.Context, httpClient *http.Client, body []
 	respBody, _ := io.ReadAll(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
-		err, retryable = llmerr.FromStatus(resp.StatusCode, fmt.Errorf("localllm: status %d %s", resp.StatusCode, llmerr.ErrorLabel(respBody)))
+		err, retryable = llmerr.FromStatus(resp.StatusCode, fmt.Errorf("openaicompat: status %d %s", resp.StatusCode, llmerr.ErrorLabel(respBody)))
 		return "", "", retryable, err
 	}
 
@@ -244,10 +195,10 @@ func (c *Client) doRequest(ctx context.Context, httpClient *http.Client, body []
 		} `json:"choices"`
 	}
 	if err := json.Unmarshal(respBody, &parsed); err != nil {
-		return "", "", false, llmerr.Wrap(llmerr.BadResponse, fmt.Errorf("localllm: decode response: %w", err))
+		return "", "", false, llmerr.Wrap(llmerr.BadResponse, fmt.Errorf("openaicompat: decode response: %w", err))
 	}
 	if len(parsed.Choices) == 0 {
-		return "", "", false, llmerr.Wrap(llmerr.BadResponse, fmt.Errorf("localllm: no choices returned"))
+		return "", "", false, llmerr.Wrap(llmerr.BadResponse, fmt.Errorf("openaicompat: no choices returned"))
 	}
 	return parsed.Choices[0].Message.Content, parsed.Choices[0].FinishReason, false, nil
 }

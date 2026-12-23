@@ -15,14 +15,18 @@ func TestFromStatus(t *testing.T) {
 		status    int
 		want      Code
 		retryable bool
+		server    bool
 	}{
-		{429, RateLimited, true}, {401, Auth, false}, {403, Auth, false},
-		{404, Unavailable, false}, {503, Unavailable, true}, {400, Rejected, false},
+		{429, RateLimited, true, false}, {401, Auth, false, true}, {403, Auth, false, false},
+		{404, Unavailable, false, false}, {503, Unavailable, true, false}, {400, Rejected, false, false},
 	}
 	for _, tt := range tests {
 		err, retryable := FromStatus(tt.status, errors.New("x"))
 		if CodeOf(fmt.Errorf("outer: %w", err)) != tt.want || retryable != tt.retryable {
 			t.Errorf("status %d: got %s retryable=%v", tt.status, CodeOf(err), retryable)
+		}
+		if Retryable(err) != tt.retryable || ServerFailed(err) != tt.server {
+			t.Errorf("status %d: Retryable=%v ServerFailed=%v", tt.status, Retryable(err), ServerFailed(err))
 		}
 	}
 }
@@ -35,12 +39,12 @@ func TestFromTransport(t *testing.T) {
 
 	client := http.Client{Timeout: 50 * time.Millisecond}
 	_, err := client.Get(srv.URL)
-	if coded, retryable := FromTransport(err); CodeOf(coded) != Timeout || retryable {
+	if coded, retryable := FromTransport(err); CodeOf(coded) != Timeout || retryable || ServerFailed(coded) {
 		t.Errorf("timeout: got %s retryable=%v", CodeOf(coded), retryable)
 	}
 
 	_, err = http.Get("http://127.0.0.1:1")
-	if coded, retryable := FromTransport(err); CodeOf(coded) != Unavailable || !retryable {
+	if coded, retryable := FromTransport(err); CodeOf(coded) != Unavailable || !retryable || !ServerFailed(coded) {
 		t.Errorf("refused: got %s retryable=%v", CodeOf(coded), retryable)
 	}
 

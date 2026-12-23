@@ -10,7 +10,7 @@ flowchart LR
     G --> D[(SQLite: songs)]
     G --> H[(SQLite: translation history)]
     G --> L[LRCLIB]
-    G --> T[Local LLM, then Gemini]
+    G --> T[AI providers, in order]
     G --> W[Lyric pages]
     P[Prometheus] -->|separate port| G
 ```
@@ -30,7 +30,8 @@ Entry point: [`cmd/server/main.go`](../backend/cmd/server/main.go). It loads set
 | `httpapi` | Routes, handlers, request and response shapes |
 | `lrclib` | LRCLIB search and fetch |
 | `lrc` | Parsing and formatting LRC text |
-| `localllm`, `gemini` | AI providers behind the `Translator` interface |
+| `openaicompat` | Client for any OpenAI-compatible AI server |
+| `gemini` | Gemini's own API, only for the deprecated `GEMINI_*` settings |
 | `llmprompt` | Prompt and response parsing shared by both providers |
 | `llmerr` | Turns provider failures into short reason codes |
 | `romanize` | Japanese to romaji with Kagome |
@@ -75,7 +76,7 @@ Both files are migrated automatically at startup with GORM `AutoMigrate`. Changi
 | --- | --- |
 | `none` | No translation |
 | `mt` | LibreTranslate, removed; only older data has it |
-| `ai` | Local LLM or Gemini |
+| `ai` | AI translation |
 | `scrape` | Published translation, aligned automatically |
 | `manual` | Edited by the user |
 
@@ -98,16 +99,18 @@ The LRC comes from the chosen LRCLIB entry, or from text the user pasted or uplo
 
 ### Translate
 
+Starting a translation returns at once. The work continues in the background, and the editor asks for its state every two seconds.
+
 1. Load the track and pick the source text: the original lyric, or an imported translation where one exists.
 2. Skip lines the user translated by hand, and lines already in the target language.
 3. Group lines by source language, usually one group, and send each group as a single request.
-4. If a provider fails, send the same request to the next one.
+4. If a model fails, send the same request to the next one. An unreachable server or rejected key skips that server's other models.
 5. Save each result as `ai` and flag it for review, but only if the line has not changed since step 1.
-6. Record the run in the history file. A failure here is only logged.
+6. Record the run in the history file, with every model that failed. A failure here is only logged.
 
-A provider failure is not an HTTP error: the response lists the failed lines with a reason code, and the user can retry just those.
+A failing model is not an HTTP error: the result lists the failed lines with a reason code, and the user can retry just those. Results are kept in memory for an hour, one per track ([ADR-021](decisions.md#adr-021-translate-in-the-background)).
 
-Providers must return a JSON array with exactly one entry per line. A different count is rejected and retried, because there is no safe way to guess which line is missing. A user's style instructions are quoted in the prompt and rank below this format.
+Models must return a JSON array with exactly one entry per line. A different count is rejected, because there is no safe way to guess which line is missing. A user's style instructions are quoted in the prompt and rank below this format.
 
 ### Scrape and align
 
@@ -130,10 +133,9 @@ Translations save 800 ms after typing stops; lyrics and timestamps save when the
 | --- | --- | --- |
 | LRCLIB | 10 s | 1 |
 | Lyric pages | 15 s | 1 |
-| Local LLM | 15 min per song, within the request limit | 3 |
-| Gemini | 2 min per song, within the request limit | 4 |
+| AI model | Its share of 10 min per translation | 1, or 3 for the last model |
 
-Providers retry on rate limits, server errors, and network failures, but not on a timeout. One translate request ends after `TRANSLATE_TIMEOUT`, 110 seconds by default, and a provider with a fallback gets an equal share of the time left ([ADR-017](decisions.md#adr-017-cap-a-translate-request-as-a-whole)).
+Each model gets an equal share of the time left ([ADR-018](decisions.md#adr-018-one-ordered-list-of-openai-compatible-providers)). Only the last model is retried, on rate limits, server errors, network failures, and unusable answers.
 
 ## Disabled code
 
@@ -141,6 +143,6 @@ The AI reference endpoint and the `ScrapeReference` component are kept but not r
 
 ## Constraints
 
-- One server process with its two SQLite files. Running several replicas is not supported.
+- One server process with its two SQLite files. Running translations live in its memory, so a restart ends them. Running several replicas is not supported.
 - Each request writes only the columns it changes, and long actions skip lines edited meanwhile. Two edits of the same field are still last-write-wins.
 - Known defects are listed in the [roadmap](roadmap.md).

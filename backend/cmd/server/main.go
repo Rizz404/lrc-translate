@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strings"
 
 	"github.com/joho/godotenv"
 
@@ -12,9 +13,9 @@ import (
 	"lrc-translate/backend/internal/db"
 	"lrc-translate/backend/internal/gemini"
 	"lrc-translate/backend/internal/httpapi"
-	"lrc-translate/backend/internal/localllm"
 	"lrc-translate/backend/internal/lrclib"
 	"lrc-translate/backend/internal/observability"
+	"lrc-translate/backend/internal/openaicompat"
 	"lrc-translate/backend/internal/romanize"
 )
 
@@ -41,15 +42,19 @@ func main() {
 
 	lrclibClient := lrclib.New(cfg.LRCLIBBaseURL)
 
-	providers, err := resolveProviders(cfg)
+	aiProviders, err := config.LoadAIProviders()
+	if err != nil {
+		log.Fatal(err)
+	}
+	providers, err := resolveProviders(cfg, aiProviders)
 	if err != nil {
 		log.Fatal(err)
 	}
 	if len(providers) == 0 {
-		log.Println("WARNING: no AI provider configured, translation is unavailable (set LOCAL_LLM_URL or GEMINI_API_KEY)")
+		log.Println("WARNING: no AI provider configured, translation is unavailable (set AI_1_URL and AI_1_MODELS)")
 	}
 	for i, p := range providers {
-		log.Printf("translate provider %d: %s (%s)", i+1, p.ID, p.Model)
+		log.Printf("translate model %d: %q on %q", i+1, p.Model, p.ID)
 	}
 
 	log.Println("loading Japanese romanization dictionary…")
@@ -74,14 +79,37 @@ func main() {
 	}
 }
 
-// resolveProviders returns the AI providers to try, in order. No provider is
-// valid: search, editing, and export still work without translation.
-func resolveProviders(cfg config.Config) ([]httpapi.Provider, error) {
+// resolveProviders returns every model to try, in order. None is valid: search,
+// editing, and export still work without translation.
+func resolveProviders(cfg config.Config, ai []config.AIProvider) ([]httpapi.Provider, error) {
+	legacy := cfg.LocalLLMURL != "" || cfg.GeminiAPIKey != ""
+	if len(ai) == 0 {
+		if legacy {
+			log.Println("WARNING: LOCAL_LLM_*, GEMINI_*, and TRANSLATE_PROVIDER are deprecated, use AI_1_URL, AI_1_API_KEY, and AI_1_MODELS")
+		}
+		return legacyProviders(cfg)
+	}
+	if legacy {
+		log.Println("WARNING: LOCAL_LLM_*, GEMINI_*, and TRANSLATE_PROVIDER are ignored because AI_n_* settings are present")
+	}
+	var providers []httpapi.Provider
+	for _, p := range ai {
+		for _, model := range p.Models {
+			providers = append(providers, httpapi.Provider{
+				ID: p.Name, Model: model, Client: openaicompat.New(p.URL, p.APIKey, model),
+			})
+		}
+	}
+	return providers, nil
+}
+
+func legacyProviders(cfg config.Config) ([]httpapi.Provider, error) {
 	var configured []httpapi.Provider
 	if cfg.LocalLLMURL != "" {
+		url := strings.TrimRight(cfg.LocalLLMURL, "/") + "/v1"
 		configured = append(configured, httpapi.Provider{
 			ID: "localllm", Model: cfg.LocalLLMModel,
-			Client: localllm.New(cfg.LocalLLMURL, cfg.LocalLLMAPIKey, cfg.LocalLLMModel),
+			Client: openaicompat.New(url, cfg.LocalLLMAPIKey, cfg.LocalLLMModel),
 		})
 	}
 	if cfg.GeminiAPIKey != "" {

@@ -28,15 +28,35 @@ const (
 )
 
 type codedError struct {
-	code Code
-	err  error
+	code         Code
+	err          error
+	retryable    bool
+	serverFailed bool
 }
 
 func (e *codedError) Error() string { return e.err.Error() }
 func (e *codedError) Unwrap() error { return e.err }
 
 // Wrap attaches code to err.
-func Wrap(code Code, err error) error { return &codedError{code, err} }
+func Wrap(code Code, err error) error { return &codedError{code: code, err: err} }
+
+// WrapRetryable is Wrap for a failure that another try may fix.
+func WrapRetryable(code Code, err error) error {
+	return &codedError{code: code, err: err, retryable: true}
+}
+
+// Retryable reports whether asking the same model again can help.
+func Retryable(err error) bool {
+	var coded *codedError
+	return errors.As(err, &coded) && coded.retryable
+}
+
+// ServerFailed reports whether the server is unreachable or rejects the key,
+// so its other models would fail the same way.
+func ServerFailed(err error) bool {
+	var coded *codedError
+	return errors.As(err, &coded) && coded.serverFailed
+}
 
 // CodeOf returns the code attached to err, or a best guess.
 func CodeOf(err error) Code {
@@ -85,21 +105,24 @@ func FromTransport(err error) (coded error, retryable bool) {
 	if errors.As(err, &netErr) && netErr.Timeout() {
 		return Wrap(Timeout, err), false
 	}
-	return Wrap(Unavailable, err), true
+	return &codedError{code: Unavailable, err: err, retryable: true, serverFailed: true}, true
 }
 
 // FromStatus classifies a non-200 response.
 func FromStatus(status int, err error) (coded error, retryable bool) {
 	switch {
 	case status == http.StatusTooManyRequests:
-		return Wrap(RateLimited, err), true
-	case status == http.StatusUnauthorized || status == http.StatusForbidden:
+		return WrapRetryable(RateLimited, err), true
+	case status == http.StatusUnauthorized:
+		return &codedError{code: Auth, err: err, serverFailed: true}, false
+	case status == http.StatusForbidden:
+		// Can be about one model only, so the others are still worth a try.
 		return Wrap(Auth, err), false
 	case status == http.StatusNotFound:
 		// Unknown model, or a tunnel (e.g. ngrok) whose server is offline.
 		return Wrap(Unavailable, err), false
 	case status >= 500:
-		return Wrap(Unavailable, err), true
+		return WrapRetryable(Unavailable, err), true
 	default:
 		return Wrap(Rejected, err), false
 	}

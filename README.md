@@ -33,7 +33,7 @@ Browser (React SPA)
    ▼
 Go backend (Gin) ── SQLite (tracks, lines, scraped text)
    ├─ LRCLIB API                      lyrics search and import
-   ├─ Local LLM, then Gemini          AI translation
+   ├─ AI providers, in order          translation
    ├─ Kagome + kana                   romanization
    └─ External lyric pages            scrape and align
 ```
@@ -42,23 +42,32 @@ In production a single container image runs the Go server, which also serves
 the built frontend (`STATIC_DIR`) with an SPA fallback. Prometheus metrics are
 served on a separate, unpublished listener when `METRICS_ADDR` is set.
 
-### Translation providers
+### AI providers
 
-Translation uses AI only. The configured providers are tried in this order:
+Translation uses AI only, through any server with an OpenAI-compatible API:
+a gateway such as OmniRoute, a local server such as LM Studio or Ollama, or a
+cloud provider such as Gemini. Up to five providers can be set, each with its
+own list of models:
 
-1. `localllm` when `LOCAL_LLM_URL` is set (any OpenAI-compatible chat
-   completions server, such as LM Studio or Ollama).
-2. `gemini` when `GEMINI_API_KEY` is set.
+```sh
+AI_1_NAME=omniroute
+AI_1_URL=https://omniroute.example.com/v1
+AI_1_API_KEY=...
+AI_1_MODELS=main-model,backup-model
 
-When the first one fails, the next one takes over for that request. A whole
-translate request, retries and fallback included, ends after
-`TRANSLATE_TIMEOUT` (110 seconds by default, under Cloudflare's 125). A provider
-with a fallback gets an equal share of the time left. Set `TRANSLATE_PROVIDER`
-to `localllm` or `gemini` to use one provider alone. With none configured,
-search, editing, and export still work.
+AI_2_NAME=gemini
+AI_2_URL=https://generativelanguage.googleapis.com/v1beta/openai
+AI_2_API_KEY=...
+AI_2_MODELS=gemini-3.5-flash-lite
+```
 
-Both providers use the same prompt, which asks for natural, lyric-style
-translations. `GET /api/health` reports the first provider and its model.
+A failing model moves on to the next model of the same provider, and an
+unreachable server or rejected key to the next provider. Lyrics may be sent to
+every provider listed. With none configured, search, editing, and export still
+work.
+
+Translations run on the server in the background, so they continue when the
+page is closed. One translation ends after `TRANSLATE_TIMEOUT`.
 
 See [Architecture](docs/architecture.md) for the data model and the translate,
 scrape, and align flows.
@@ -81,7 +90,7 @@ backend/
     httpapi/           HTTP handlers and router
     db/                Database setup and models
     lrc/ lrclib/       LRC parsing and LRCLIB client
-    localllm/ gemini/ llmprompt/ llmerr/   AI translation providers
+    openaicompat/ gemini/ llmprompt/ llmerr/   AI translation
     romanize/          Japanese romanization
     scrape/ align/     Lyric page scraping and alignment
     observability/     Prometheus metrics
@@ -114,7 +123,7 @@ The Vite dev server proxies `/api` to `http://localhost:8500`. Set `PORT=8500`
 in `backend/.env`, or set `VITE_API_BASE_URL` in `frontend/.env` to point at a
 different backend address.
 
-To translate, set `LOCAL_LLM_URL` or `GEMINI_API_KEY` in `backend/.env`.
+To translate, set `AI_1_URL` and `AI_1_MODELS` in `backend/.env`.
 
 ### Run
 
@@ -153,16 +162,17 @@ The backend reads environment variables and, in local development,
 | `DB_DRIVER` | `sqlite` | Database driver (only `sqlite` is supported) |
 | `DB_DSN` | `data/db.sqlite` | SQLite database path |
 | `LRCLIB_BASE_URL` | `https://lrclib.net/api` | LRCLIB API base URL |
-| `TRANSLATE_PROVIDER` | empty (all configured) | `localllm` or `gemini` to use one alone |
-| `TRANSLATE_TIMEOUT` | `110s` | Time limit for one translate request, for example `15m` |
-| `LOCAL_LLM_URL` | empty | OpenAI-compatible server URL without `/v1` |
-| `LOCAL_LLM_API_KEY` | empty | Bearer token, if the server requires one |
-| `LOCAL_LLM_MODEL` | see `.env.example` | Model ID as reported by `GET /v1/models` |
-| `GEMINI_API_KEY` | empty | Google AI Studio API key |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model |
+| `AI_n_URL` | empty | Base URL of provider `n` (1 to 5), including `/v1` where used |
+| `AI_n_MODELS` | empty | Comma-separated model IDs, tried in order |
+| `AI_n_API_KEY` | empty | Bearer token, if the server requires one |
+| `AI_n_NAME` | `ai-n` | Label for the server log |
+| `TRANSLATE_TIMEOUT` | `10m` | Time limit for one translation, shared by all models |
 | `ALLOWED_ORIGIN` | `http://localhost:5173` | CORS origin for cross-origin API use |
 | `STATIC_DIR` | empty | Directory of the built frontend to serve |
 | `METRICS_ADDR` | empty (disabled) | Metrics listener address, for example `:9091` |
+
+`LOCAL_LLM_*`, `GEMINI_*`, and `TRANSLATE_PROVIDER` are deprecated. They are
+read only when no `AI_n_*` setting is present.
 
 The standalone Compose stack also reads `APP_PORT` from the root `.env`. See
 [`.env.example`](.env.example).
@@ -176,7 +186,7 @@ All endpoints are under `/api`.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/health` | Health status and first translation provider |
+| `GET` | `/health` | Health status and first AI model |
 | `GET` | `/search` | Search LRCLIB |
 | `GET` | `/tracks` | List saved tracks |
 | `POST` | `/tracks/import` | Import a track from LRCLIB |
@@ -185,7 +195,8 @@ All endpoints are under `/api`.
 | `PUT` | `/tracks/:id/lines/:lineId` | Update a line |
 | `POST` | `/tracks/:id/lines/:lineId/revert` | Revert a line |
 | `POST` | `/tracks/:id/reset` | Clear translation and romanization progress |
-| `POST` | `/tracks/:id/translate` | Translate all or selected lines |
+| `POST` | `/tracks/:id/translate` | Start translating all or selected lines |
+| `GET` | `/tracks/:id/translate` | Running or most recent translation |
 | `POST` | `/tracks/:id/translate/clear` | Remove translations |
 | `GET` | `/tracks/:id/translation-logs` | Recent AI translation runs |
 | `POST` | `/tracks/:id/romanize` | Romanize lines |

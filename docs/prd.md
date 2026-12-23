@@ -61,12 +61,14 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | T2 | Translate the song as a whole so wording stays consistent. | Done |
 | T3 | Translate from the original lyric or from an imported translation. | Done |
 | T4 | Refuse a translation into the language the text is already in, and offer to clear it instead. | Done |
-| T5 | Show progress and elapsed time, and name the active model. | Done |
+| T5 | Show progress and elapsed time, and name the model being used. | Done |
 | T6 | Never discard a manual translation without the user asking for it. | Done |
 | T7 | Retry only the lines that failed. | Done |
 | T8 | Translate with AI only, and try the next configured AI provider when one fails. | Done |
 | T9 | Show whether each AI translation run worked, which model was used, and why it failed. | Done |
 | T10 | Accept optional style instructions for the AI. | Done |
+| T11 | Support several AI providers, each with its own URL and fallback models, tried in a configured order. | Done |
+| T12 | Keep translating when the page is closed or reloaded, and show the result on return. | Done |
 
 ### Import a published translation
 
@@ -100,12 +102,13 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | Area | Requirement |
 | --- | --- |
 | Data integrity | A long-running action never overwrites an edit made while it ran. |
+| Visual design | Lyrics and the next useful action stand out first. The look follows one documented direction. Planned ([RM-30](roadmap.md#redesign)). |
 | Mobile | The editor is usable at 375px. Fields are at least 16px and touch targets at least 44px on touch devices. |
 | Accessibility | Every control has an accessible name, focus is visible, status changes are announced, and reduced motion is respected. |
 | Language | Every interface string exists in English and Indonesian. |
 | Errors | Messages say what happened and what to do next, in the user's language. |
 | Security | Untrusted input is validated on the server. Secrets never reach the browser, logs, or Git. |
-| Portability | Runs as one container with its data in SQLite files, without requiring a paid service. Translation needs a local LLM or a Gemini key. |
+| Portability | Runs as one container with its data in SQLite files, without requiring a paid service. Translation needs at least one OpenAI-compatible AI server. |
 
 Some of these are not fully met yet. The gaps are tracked in the [roadmap](roadmap.md).
 

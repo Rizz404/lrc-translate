@@ -62,11 +62,15 @@ export function TranslationHistory({ trackId }: { trackId: string }) {
                 {time.format(new Date(log.created_at))}
               </time>
             </div>
-            {log.model && <span className="break-words">{t("history.model", { model: log.model })}</span>}
-            {log.fallback_from && (
-              <span className="break-words">{t("history.fallback", { model: log.fallback_from })}</span>
+            {log.model && log.lines_translated > 0 && (
+              <span className="break-words">{t("history.model", { model: log.model })}</span>
             )}
-            {log.reason && <span>{t(`reason.${log.reason}`)}</span>}
+            {log.attempts?.map((a, i) => (
+              <span key={i} className="break-words">
+                {a.model && <span className="text-neutral-300">{t("history.attempt", { model: a.model })} </span>}
+                {t(`reason.${a.reason}`)}
+              </span>
+            ))}
           </li>
         ))}
       </ul>

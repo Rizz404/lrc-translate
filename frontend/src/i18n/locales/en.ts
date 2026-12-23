@@ -113,9 +113,9 @@ export const en = {
     skippedChanged_one: "{{count}} line changed meanwhile was left alone.",
     skippedChanged_other: "{{count}} lines changed meanwhile were left alone.",
     inProgress: "Translating… {{elapsed}}",
-    captionLocalLlm:
-      "Translating with a local LLM{{model}} - the longer the song, the longer it takes (a full song can take a minute or more).",
-    captionGemini: "Translating with Gemini{{model}}…",
+    captionModel: "Translating with {{model}}. You can leave this page, it keeps running.",
+    busy: "The server is busy with other translations. Try again in a moment.",
+    interrupted: "The translation was interrupted by a server restart. Try again.",
     captionDefault: "Translating…",
     result_one: "{{count}} line translated · done in {{elapsed}}.",
     result_other: "{{count}} lines translated · done in {{elapsed}}.",
@@ -123,7 +123,6 @@ export const en = {
       "{{count}} line translated, {{failed}} failed · done in {{elapsed}}.",
     resultWithFailed_other:
       "{{count}} lines translated, {{failed}} failed · done in {{elapsed}}.",
-    errorAfter: "{{message}} (after {{elapsed}})",
     cleared_one: "Translation cleared on {{count}} line",
     cleared_other: "Translation cleared on {{count}} lines",
   },
@@ -187,7 +186,7 @@ export const en = {
     failed: "Failed",
     lines: "{{done}} of {{total}} lines",
     model: "Model: {{model}}",
-    fallback: "Used as a fallback because {{model}} failed.",
+    attempt: "{{model}} failed:",
   },
 
   reason: {

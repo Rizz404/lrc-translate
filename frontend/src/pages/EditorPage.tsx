@@ -80,7 +80,7 @@ export function EditorPage() {
   // lineIds lets a retry target only the ones that failed last time (see the
   // "coba lagi" button below) instead of re-requesting the whole track —
   // failures are usually Gemini's free-tier rate limit under a big batch
-  // (see internal/gemini's exponentialBackoff and
+  // (see
   // ai_reference_handler.go's aiReferenceConcurrency), which a narrower,
   // later retry clears more reliably than hammering everything again at
   // once would.

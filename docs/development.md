@@ -57,13 +57,14 @@ CI also checks Go formatting, dependencies, secrets, and the container image. Se
 
 Edit `db/models.go`. `AutoMigrate` adds new tables and columns at startup, but it does not remove or rename columns or convert existing data. Those changes need an explicit migration, tested on a copy of real data. Keep changes compatible with the previous release so a rollback still works.
 
-### Add a translation provider
+### Add an AI provider
 
-1. Implement `Translator` from `httpapi/router.go`: `Translate` and `TranslateBatch`. A batch must return one result per input line, in order.
-2. Reuse `internal/llmprompt`, and report failures with `internal/llmerr` codes. Never put a response body in an error, because it can echo lyrics.
-3. Add its settings to `config.go` and its place in the fallback order to `resolveProviders` in `main.go`.
-4. Add it to both `.env.example` files, the Compose files, and the README.
-5. Record any change to the provider order in [decisions](decisions.md).
+A server with an OpenAI-compatible API needs configuration only, see the [README](../README.md#ai-providers). For another API:
+
+1. Implement `Translator` from `httpapi/router.go`. `TranslateBatch` must return one result per input line, in order, and ask only once.
+2. Reuse `internal/llmprompt`, and classify failures with `internal/llmerr` so the fallback knows what to do.
+3. Add its settings to `config` and `resolveProviders` in `main.go`.
+4. Update both `.env.example` files, the Compose files, and the README.
 
 ### Change the translation prompt
 

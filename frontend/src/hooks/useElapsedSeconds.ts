@@ -12,12 +12,15 @@ import { useEffect, useRef, useState } from "react";
  * resets back to 0 when a *new* run actually starts (active flips false ->
  * true again).
  *
+ * `alreadyMs` is how long the run had been going when it became active, for a
+ * translation that was started before this page was opened.
+ *
  * Recomputed each tick from wall-clock time (Date.now() - start) rather than
  * just counting ticks, so a backgrounded tab throttling setInterval doesn't
  * make the counter drift behind reality — it jumps to the correct value as
  * soon as the next tick does fire, instead of silently under-reporting.
  */
-export function useElapsedSeconds(active: boolean): number {
+export function useElapsedSeconds(active: boolean, alreadyMs = 0): number {
   const [elapsed, setElapsed] = useState(0);
   const startRef = useRef<number | null>(null);
 
@@ -30,14 +33,15 @@ export function useElapsedSeconds(active: boolean): number {
       return;
     }
 
-    startRef.current = Date.now();
-    setElapsed(0); // reset only here, at the start of a new run
+    startRef.current = Date.now() - alreadyMs;
+    setElapsed(Math.floor(alreadyMs / 1000)); // reset only here, at the start of a new run
     const id = setInterval(() => {
       if (startRef.current != null) {
         setElapsed(Math.floor((Date.now() - startRef.current) / 1000));
       }
     }, 1000);
     return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
 
   return elapsed;

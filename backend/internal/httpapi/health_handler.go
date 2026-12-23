@@ -6,17 +6,12 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// handleHealth also reports the first AI provider and its model so the
-// frontend can set expectations while translating: a self-hosted LLM can run
-// for minutes. Both are empty when no provider is configured.
+// handleHealth also reports the first model that will be tried, so the frontend
+// knows whether translation is set up. It is empty when it is not.
 func (s *Server) handleHealth(c *gin.Context) {
-	var primary Provider
+	model := ""
 	if len(s.providers) > 0 {
-		primary = s.providers[0]
+		model = s.providers[0].Model
 	}
-	c.JSON(http.StatusOK, gin.H{
-		"status":             "ok",
-		"translate_provider": primary.ID,
-		"translate_model":    primary.Model,
-	})
+	c.JSON(http.StatusOK, gin.H{"status": "ok", "translate_model": model})
 }

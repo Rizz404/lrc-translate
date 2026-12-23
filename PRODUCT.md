@@ -43,8 +43,8 @@ translation, or a manual edit, and unconfirmed lines are marked for review.
 - Flow: search page, then the editor page for one track; export at the end.
 - Data sources: LRCLIB for synced lyrics; external lyric pages (with a
   dedicated `utatime.com` parser) for published translations and romaji.
-- Translation runs on server-configured AI: a local OpenAI-compatible LLM, with
-  Gemini as the fallback. The user does not choose the provider.
+- Translation runs on AI models configured on the server, tried in order. The
+  user does not choose the model.
 - Output is consumed outside the product, in music players or karaoke apps that
   load `.lrc`; export options control whether translation is added as a second
   line at the same timestamp and whether it is wrapped in parentheses.

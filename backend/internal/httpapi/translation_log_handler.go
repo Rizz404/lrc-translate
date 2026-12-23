@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"log"
 	"net/http"
 
@@ -34,8 +35,7 @@ func (s *Server) handleListTranslationLogs(c *gin.Context) {
 			TargetLang:      l.TargetLang,
 			Status:          l.Status,
 			Model:           l.Model,
-			FallbackFrom:    l.FallbackFrom,
-			Reason:          l.Reason,
+			Attempts:        failedAttempts(l),
 			LinesTotal:      l.LinesTotal,
 			LinesTranslated: l.LinesTranslated,
 			LinesFailed:     l.LinesFailed,
@@ -43,6 +43,21 @@ func (s *Server) handleListTranslationLogs(c *gin.Context) {
 		}
 	}
 	c.JSON(http.StatusOK, out)
+}
+
+// failedAttempts also covers runs recorded before every attempt was stored.
+func failedAttempts(l appdb.TranslationLog) []TranslationAttempt {
+	var attempts []TranslationAttempt
+	if json.Unmarshal([]byte(l.Attempts), &attempts) == nil {
+		return attempts
+	}
+	switch {
+	case l.FallbackFrom != "":
+		return []TranslationAttempt{{Model: l.FallbackFrom, Reason: l.Reason}}
+	case l.Reason != "":
+		return []TranslationAttempt{{Model: l.Model, Reason: l.Reason}}
+	}
+	return nil
 }
 
 // recordTranslation stores a run and trims old ones. Best effort: the
