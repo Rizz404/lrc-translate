@@ -114,7 +114,7 @@ export const en = {
     skippedChanged_other: "{{count}} lines changed meanwhile were left alone.",
     inProgress: "Translating… {{elapsed}}",
     captionLocalLlm:
-      "Translating with a local LLM{{model}} - the longer the song, the longer it takes (can be several minutes for a full song).",
+      "Translating with a local LLM{{model}} - the longer the song, the longer it takes (a full song can take a minute or more).",
     captionGemini: "Translating with Gemini{{model}}…",
     captionDefault: "Translating…",
     result_one: "{{count}} line translated · done in {{elapsed}}.",

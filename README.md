@@ -50,11 +50,12 @@ Translation uses AI only. The configured providers are tried in this order:
    completions server, such as LM Studio or Ollama).
 2. `gemini` when `GEMINI_API_KEY` is set.
 
-When the first one fails, the next one takes over for that request. A provider
-with a fallback gets four minutes per request, so a reverse proxy in front of
-the app needs a longer read timeout than that, about six minutes. Set
-`TRANSLATE_PROVIDER` to `localllm` or `gemini` to use one provider alone. With
-none configured, search, editing, and export still work.
+When the first one fails, the next one takes over for that request. A whole
+translate request, retries and fallback included, ends after
+`TRANSLATE_TIMEOUT` (110 seconds by default, under Cloudflare's 125). A provider
+with a fallback gets an equal share of the time left. Set `TRANSLATE_PROVIDER`
+to `localllm` or `gemini` to use one provider alone. With none configured,
+search, editing, and export still work.
 
 Both providers use the same prompt, which asks for natural, lyric-style
 translations. `GET /api/health` reports the first provider and its model.
@@ -153,6 +154,7 @@ The backend reads environment variables and, in local development,
 | `DB_DSN` | `data/db.sqlite` | SQLite database path |
 | `LRCLIB_BASE_URL` | `https://lrclib.net/api` | LRCLIB API base URL |
 | `TRANSLATE_PROVIDER` | empty (all configured) | `localllm` or `gemini` to use one alone |
+| `TRANSLATE_TIMEOUT` | `110s` | Time limit for one translate request, for example `15m` |
 | `LOCAL_LLM_URL` | empty | OpenAI-compatible server URL without `/v1` |
 | `LOCAL_LLM_API_KEY` | empty | Bearer token, if the server requires one |
 | `LOCAL_LLM_MODEL` | see `.env.example` | Model ID as reported by `GET /v1/models` |
@@ -208,7 +210,8 @@ docker compose up -d --build
 ```
 
 The application is published on `APP_PORT` (default `8080`). Data is stored in
-the `app-data` volume. The image runs as a non-root user and includes a health
+the `app-data` volume: `db.sqlite`, and `translation-logs.sqlite` with the
+translation history. The image runs as a non-root user and includes a health
 check on `/api/health`.
 When exposing the stack publicly, place it behind a reverse proxy with HTTPS.
 

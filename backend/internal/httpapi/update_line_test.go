@@ -27,7 +27,7 @@ func TestUpdateLineConfirmsReviewWithoutChangingMethod(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	router := NewRouter(NewServer(gdb, nil, nil, nil), "", "")
+	router := NewRouter(NewServer(gdb, nil, nil, nil, nil), "", "")
 	req := httptest.NewRequest(http.MethodPut, "/api/tracks/t1/lines/1", strings.NewReader(`{"needs_review":false}`))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()

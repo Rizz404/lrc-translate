@@ -38,7 +38,9 @@ Pull requests skip the container job when they only touch `README.md`, `docs/*.m
 
 **Merging to `main` therefore releases to production**, including documentation-only changes.
 
-The deployment runtime backs up the SQLite database, applies the image, checks health, and restores the previous image if the check fails.
+The deployment runtime backs up the main SQLite database, applies the image, checks health, and restores the previous image if the check fails.
+
+The runtime also refuses to promote or roll back when the schema of the main database differs from what it recorded. A release that changes that schema needs operator work on the host first; a test fails when it changes. The translation history (`translation-logs.sqlite`) is not part of the check **and not part of the deployment backup**.
 
 ## Manual workflows
 
@@ -63,9 +65,11 @@ Run these from the GitHub Actions page on `main`.
 | Symptom | Likely cause | Action |
 | --- | --- | --- |
 | Translation history shows the usage limit reason | Provider quota used up | Wait for the quota to reset, or configure the other provider |
-| Translations always fall back to Gemini | The local LLM server or tunnel is down, or slower than four minutes | Restore it, or use a smaller model |
+| Translations always fall back to Gemini | The local LLM server or tunnel is down, or slower than its share of the time limit | Restore it, or use a smaller model |
 | Local LLM returns an empty or cut-off answer | Token budget spent on reasoning | Retry, or reduce reasoning in the model server |
-| Translation stops with "page was closed or the connection dropped" | The reverse proxy timed out first | Raise its read timeout to about six minutes |
+| Translation fails with the "took too long" reason | The request used up `TRANSLATE_TIMEOUT` | Retry the failed lines. Raise the limit only if every proxy in front of the app allows more |
+| Translation stops with "page was closed or the connection dropped", or a 524 error | A proxy timed out before the app did | Set `TRANSLATE_TIMEOUT` below that proxy's limit |
+| Translation history stays empty | The history file cannot be opened or written | Check the server log and the permissions of the data directory |
 | Server exits at startup naming `TRANSLATE_PROVIDER` | A provider is forced without its URL or key | Set the missing value, or leave the provider empty |
 | Container job fails in **Enforce vulnerability policy** | A base image or dependency has a fixed vulnerability | Update the image digest or dependency |
 
@@ -80,6 +84,7 @@ Managed environments are backed up by the deployment runtime. For the standalone
 ```sh
 docker compose stop app
 docker compose cp app:/app/data/db.sqlite ./db-backup.sqlite
+docker compose cp app:/app/data/translation-logs.sqlite ./translation-logs-backup.sqlite
 docker compose start app
 ```
 

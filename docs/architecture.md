@@ -7,7 +7,8 @@ How the app is put together today. The reasons are in [decisions](decisions.md);
 ```mermaid
 flowchart LR
     B[Browser: React SPA] -->|/api| G[Go server: Gin]
-    G --> D[(SQLite)]
+    G --> D[(SQLite: songs)]
+    G --> H[(SQLite: translation history)]
     G --> L[LRCLIB]
     G --> T[Local LLM, then Gemini]
     G --> W[Lyric pages]
@@ -62,9 +63,9 @@ TanStack Query loads data and runs mutations. Once loaded, the track lives in th
 | `lines` | One row per timestamp: original, romanized, translation, and review state |
 | `scrape_sources` | Raw text fetched from a lyric page |
 | `translation_caches` | Single-line translation results; only used by the disabled AI-reference feature |
-| `translation_logs` | The last 20 AI translation runs of each track, with a reason code, never the raw error |
+| `translation_logs` | The last 20 AI translation runs of each track, with a reason code, never the raw error. Lives in its own file, `translation-logs.sqlite` ([ADR-020](decisions.md#adr-020-keep-the-translation-history-in-its-own-sqlite-file)) |
 
-The schema is migrated automatically at startup with GORM `AutoMigrate`.
+Both files are migrated automatically at startup with GORM `AutoMigrate`. Changing the schema of the main file needs operator work in production, see [Operations](operations.md#release).
 
 ### Line provenance
 
@@ -102,7 +103,7 @@ The LRC comes from the chosen LRCLIB entry, or from text the user pasted or uplo
 3. Group lines by source language, usually one group, and send each group as a single request.
 4. If a provider fails, send the same request to the next one.
 5. Save each result as `ai` and flag it for review, but only if the line has not changed since step 1.
-6. Record the run in `translation_logs`.
+6. Record the run in the history file. A failure here is only logged.
 
 A provider failure is not an HTTP error: the response lists the failed lines with a reason code, and the user can retry just those.
 
@@ -129,10 +130,10 @@ Translations save 800 ms after typing stops; lyrics and timestamps save when the
 | --- | --- | --- |
 | LRCLIB | 10 s | 1 |
 | Lyric pages | 15 s | 1 |
-| Local LLM | 15 min per song | 3 |
-| Gemini | 2 min per song | 4 |
+| Local LLM | 15 min per song, within the request limit | 3 |
+| Gemini | 2 min per song, within the request limit | 4 |
 
-Providers retry on rate limits, server errors, and network failures, but not on a timeout. A provider that has a fallback gets four minutes in total ([ADR-017](decisions.md#adr-017-give-a-provider-with-a-fallback-four-minutes)).
+Providers retry on rate limits, server errors, and network failures, but not on a timeout. One translate request ends after `TRANSLATE_TIMEOUT`, 110 seconds by default, and a provider with a fallback gets an equal share of the time left ([ADR-017](decisions.md#adr-017-cap-a-translate-request-as-a-whole)).
 
 ## Disabled code
 
@@ -140,6 +141,6 @@ The AI reference endpoint and the `ScrapeReference` component are kept but not r
 
 ## Constraints
 
-- One server process with one SQLite file. Running several replicas is not supported.
+- One server process with its two SQLite files. Running several replicas is not supported.
 - Each request writes only the columns it changes, and long actions skip lines edited meanwhile. Two edits of the same field are still last-write-wins.
 - Known defects are listed in the [roadmap](roadmap.md).

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -53,17 +54,36 @@ func (f *fakeAI) TranslateBatch(ctx context.Context, lines []string, _, _, instr
 
 func newTestServer(t *testing.T, providers []Provider, lines ...appdb.Line) (*gorm.DB, http.Handler) {
 	t.Helper()
+	s := openTestServer(t, t.TempDir(), providers)
+	if err := s.db.Create(&appdb.Track{ID: "t1", Title: "Song", Lines: lines}).Error; err != nil {
+		t.Fatal(err)
+	}
+	return s.db, NewRouter(s, "", "")
+}
+
+// openTestServer opens both databases in dir, the way the app does at startup.
+func openTestServer(t *testing.T, dir string, providers []Provider) *Server {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
-	gdb, err := appdb.Open("sqlite", filepath.Join(t.TempDir(), "test.sqlite"))
+	dsn := filepath.Join(dir, "test.sqlite")
+	gdb, err := appdb.Open("sqlite", dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
-	sqlDB, _ := gdb.DB()
-	t.Cleanup(func() { sqlDB.Close() })
-	if err := gdb.Create(&appdb.Track{ID: "t1", Title: "Song", Lines: lines}).Error; err != nil {
-		t.Fatal(err)
+	t.Cleanup(func() { closeDB(gdb) }) // Windows cannot remove an open file
+	logs, err := appdb.OpenTranslationLogs(dsn)
+	if err != nil {
+		t.Log(err)
+	} else {
+		t.Cleanup(func() { closeDB(logs) })
 	}
-	return gdb, NewRouter(NewServer(gdb, nil, providers, nil), "", "")
+	return NewServer(gdb, logs, nil, providers, nil)
+}
+
+func closeDB(gdb *gorm.DB) {
+	if sqlDB, err := gdb.DB(); err == nil {
+		sqlDB.Close()
+	}
 }
 
 func call[T any](t *testing.T, h http.Handler, method, path, body string, wantStatus int) T {
@@ -94,8 +114,8 @@ func TestTranslateFallsBackAndLogsTheRun(t *testing.T) {
 	if cloud.instructions != "more poetic" {
 		t.Errorf("instructions = %q", cloud.instructions)
 	}
-	if local.timeLeft <= 0 || local.timeLeft > fallbackBudget || cloud.timeLeft != 0 {
-		t.Errorf("only a provider with a fallback is time-limited: %v, %v", local.timeLeft, cloud.timeLeft)
+	if local.timeLeft > DefaultTranslateTimeout/2 || cloud.timeLeft <= DefaultTranslateTimeout/2 {
+		t.Errorf("the first provider gets half the time, the last all that is left: %v, %v", local.timeLeft, cloud.timeLeft)
 	}
 
 	logs := call[[]TranslationLogDTO](t, h, "GET", "/api/tracks/t1/translation-logs", "", 200)
@@ -238,7 +258,7 @@ func TestHandlersKeepEditsMadeAfterReading(t *testing.T) {
 				gdb.Exec("UPDATE lines SET timestamp = '[00:09.00]' WHERE id = 1")
 			})
 
-			h := NewRouter(NewServer(gdb, nil, nil, romanizer), "", "")
+			h := NewRouter(NewServer(gdb, nil, nil, nil, romanizer), "", "")
 			call[json.RawMessage](t, h, tc.method, tc.path, tc.body, 200)
 
 			var line appdb.Line
@@ -255,14 +275,125 @@ func TestHandlersKeepEditsMadeAfterReading(t *testing.T) {
 }
 
 func TestTranslationLogsAreTrimmed(t *testing.T) {
-	gdb, h := newTestServer(t, []Provider{{"gemini", "flash", &fakeAI{}}}, appdb.Line{Original: "a"})
+	s := openTestServer(t, t.TempDir(), []Provider{{"gemini", "flash", &fakeAI{}}})
+	s.db.Create(&appdb.Track{ID: "t1", Lines: []appdb.Line{{Original: "a"}}})
+	h := NewRouter(s, "", "")
 	for range maxTranslationLogs + 3 {
 		call[TranslateResponse](t, h, "POST", "/api/tracks/t1/translate", `{"target_lang":"id"}`, 200)
 	}
 	var count int64
-	gdb.Model(&appdb.TranslationLog{}).Count(&count)
+	s.logs.Model(&appdb.TranslationLog{}).Count(&count)
 	if count != maxTranslationLogs {
 		t.Errorf("kept %d logs, want %d", count, maxTranslationLogs)
+	}
+}
+
+func TestTranslationLogsSurviveARestartAndGoWithTheTrack(t *testing.T) {
+	dir := t.TempDir()
+	providers := []Provider{{"gemini", "flash", &fakeAI{}}}
+	first := openTestServer(t, dir, providers)
+	first.db.Create(&appdb.Track{ID: "t1", Lines: []appdb.Line{{Original: "a"}}})
+	call[TranslateResponse](t, NewRouter(first, "", ""), "POST", "/api/tracks/t1/translate", `{"target_lang":"id"}`, 200)
+	closeDB(first.db)
+	closeDB(first.logs)
+
+	h := NewRouter(openTestServer(t, dir, providers), "", "")
+	if logs := call[[]TranslationLogDTO](t, h, "GET", "/api/tracks/t1/translation-logs", "", 200); len(logs) != 1 {
+		t.Fatalf("got %d logs after reopening", len(logs))
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest("DELETE", "/api/tracks/t1", nil))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("delete: %d %s", rec.Code, rec.Body)
+	}
+	if logs := call[[]TranslationLogDTO](t, h, "GET", "/api/tracks/t1/translation-logs", "", 200); len(logs) != 0 {
+		t.Errorf("history outlived its track: %+v", logs)
+	}
+}
+
+func TestTranslateWorksWithoutHistory(t *testing.T) {
+	broken := map[string]func(t *testing.T) *Server{
+		"cannot be opened": func(t *testing.T) *Server {
+			dir := t.TempDir()
+			if err := os.Mkdir(filepath.Join(dir, "translation-logs.sqlite"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			s := openTestServer(t, dir, []Provider{{"gemini", "flash", &fakeAI{}}})
+			if s.logs != nil {
+				t.Fatal("expected the history to be unavailable")
+			}
+			return s
+		},
+		"cannot be written": func(t *testing.T) *Server {
+			s := openTestServer(t, t.TempDir(), []Provider{{"gemini", "flash", &fakeAI{}}})
+			closeDB(s.logs)
+			return s
+		},
+	}
+	for name, open := range broken {
+		t.Run(name, func(t *testing.T) {
+			s := open(t)
+			s.db.Create(&appdb.Track{ID: "t1", Lines: []appdb.Line{{Original: "a"}}})
+			h := NewRouter(s, "", "")
+			if resp := call[TranslateResponse](t, h, "POST", "/api/tracks/t1/translate", `{"target_lang":"id"}`, 200); len(resp.Lines) != 1 {
+				t.Fatalf("unexpected response: %+v", resp)
+			}
+			if logs := call[[]TranslationLogDTO](t, h, "GET", "/api/tracks/t1/translation-logs", "", 200); len(logs) != 0 {
+				t.Errorf("unexpected logs: %+v", logs)
+			}
+		})
+	}
+}
+
+// hangingAI answers only when its time is up, with an unrelated reason code,
+// as a client cut off while reading a response would.
+type hangingAI struct{ fakeAI }
+
+func (f *hangingAI) TranslateBatch(ctx context.Context, _ []string, _, _, _ string) ([]string, error) {
+	<-ctx.Done()
+	return nil, llmerr.Wrap(llmerr.BadResponse, ctx.Err())
+}
+
+func TestTranslateStopsAtTheRequestTimeLimit(t *testing.T) {
+	cases := []struct {
+		name       string
+		providers  []Provider
+		status     string
+		translated int
+	}{
+		{"every provider hangs", []Provider{{"localllm", "qwen", &hangingAI{}}, {"gemini", "flash", &hangingAI{}}}, "failed", 0},
+		{"the fallback answers", []Provider{{"localllm", "qwen", &hangingAI{}}, {"gemini", "flash", &fakeAI{}}}, "success", 2},
+		{"one provider", []Provider{{"gemini", "flash", &hangingAI{}}}, "failed", 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			s := openTestServer(t, t.TempDir(), tc.providers)
+			s.TranslateTimeout = 300 * time.Millisecond
+			// Two source languages, so two requests to the provider.
+			s.db.Create(&appdb.Track{ID: "t1", Lines: []appdb.Line{
+				{LineIndex: 0, Original: "a", Translation: "scraped", TranslationLang: "en", Method: appdb.MethodScrape},
+				{LineIndex: 1, Original: "b"},
+			}})
+			h := NewRouter(s, "", "")
+
+			start := time.Now()
+			resp := call[TranslateResponse](t, h, "POST", "/api/tracks/t1/translate", `{"target_lang":"id","source":"scrape"}`, 200)
+			if took := time.Since(start); took > 2*time.Second {
+				t.Errorf("took %v", took)
+			}
+			if len(resp.Lines) != tc.translated || len(resp.Failed) != 2-tc.translated {
+				t.Fatalf("unexpected response: %+v", resp)
+			}
+			for _, f := range resp.Failed {
+				if f.Error != "timeout" {
+					t.Errorf("reason = %q", f.Error)
+				}
+			}
+			logs := call[[]TranslationLogDTO](t, h, "GET", "/api/tracks/t1/translation-logs", "", 200)
+			if len(logs) != 1 || logs[0].Status != tc.status || logs[0].Reason != "timeout" {
+				t.Errorf("unexpected log: %+v", logs)
+			}
+		})
 	}
 }
 

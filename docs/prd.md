@@ -105,7 +105,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | Language | Every interface string exists in English and Indonesian. |
 | Errors | Messages say what happened and what to do next, in the user's language. |
 | Security | Untrusted input is validated on the server. Secrets never reach the browser, logs, or Git. |
-| Portability | Runs as one container with one SQLite file, without requiring a paid service. Translation needs a local LLM or a Gemini key. |
+| Portability | Runs as one container with its data in SQLite files, without requiring a paid service. Translation needs a local LLM or a Gemini key. |
 
 Some of these are not fully met yet. The gaps are tracked in the [roadmap](roadmap.md).
 

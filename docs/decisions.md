@@ -180,12 +180,22 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 **Consequences:** Users get a clear reason in their own language without exposing the server. Diagnosing an unusual failure still needs access to the server log.
 
-## ADR-017: Give a provider with a fallback four minutes
+## ADR-017: Cap a translate request as a whole
 
-**Status:** Accepted, 2026-12. Extends ADR-012.
+**Status:** Accepted, 2026-12. Extends ADR-012 and limits its 15 minutes.
 
-**Context:** A local LLM may take 15 minutes per song and retries bad answers. Browsers give up on a request after about five minutes, so a stuck local model would keep Gemini from ever being tried.
+**Context:** A local LLM may take 15 minutes per song and retries bad answers, and a song in two languages is sent twice. Production sits behind Cloudflare, which drops a request after 125 seconds, and nginx allows 300. A request cut off that way shows no reason and never reaches the fallback.
 
-**Decision:** Cap all attempts of a provider that has a fallback at four minutes. A provider that is last, or alone, keeps its own limits.
+**Decision:** Give one translate request 110 seconds in total, covering every retry, provider, and language group. A provider with a fallback gets an equal share of the time left; the last one gets all of it. When time runs out, report `timeout` and record the run. `TRANSLATE_TIMEOUT` raises the limit where nothing in front of the app cuts requests off sooner. The default must suit production, whose Compose file does not pass the variable on.
 
-**Consequences:** Gemini can still answer within the same request. A slow local model that needs more than four minutes loses long songs to Gemini; `TRANSLATE_PROVIDER=localllm` restores the longer limit. A reverse proxy in front of the app must allow more than four minutes.
+**Consequences:** Users get an answer and a reason instead of a gateway error. With two providers the first has about 55 seconds, so a slow local model mostly ends up on Gemini. A very long song can time out; retrying sends only the failed lines. Lifting the limit needs translation to run in the background.
+
+## ADR-020: Keep the translation history in its own SQLite file
+
+**Status:** Accepted, 2026-12
+
+**Context:** The production deployment fingerprints the schema of the main database and refuses a release that changes it, to keep rollback safe. The history added by ADR-016 is convenience data.
+
+**Decision:** Store it in `translation-logs.sqlite`, in the same directory as the main database. A file that cannot be opened or written is logged and otherwise ignored.
+
+**Consequences:** The main schema stays as it was, so deployment and rollback work unchanged. The deployment backup does not include the history, so it can be lost in a restore. Deleting a track removes its history only on a best-effort basis. A test fails when the main schema changes.

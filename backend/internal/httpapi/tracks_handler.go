@@ -209,16 +209,11 @@ func (s *Server) handleDeleteTrack(c *gin.Context) {
 		respondTrackLookupError(c, err)
 		return
 	}
-	err = s.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("track_id = ?", track.ID).Delete(&appdb.TranslationLog{}).Error; err != nil {
-			return err
-		}
-		return tx.Select("Lines").Delete(track).Error
-	})
-	if err != nil {
+	if err := s.db.Select("Lines").Delete(track).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	s.deleteTranslationLogs(track.ID)
 	c.Status(http.StatusNoContent)
 }
 

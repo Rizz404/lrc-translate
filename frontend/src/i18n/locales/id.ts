@@ -109,7 +109,7 @@ export const id = {
     skippedChanged_other: "{{count}} baris yang berubah selama proses tidak ditimpa.",
     inProgress: "Menerjemahkan… {{elapsed}}",
     captionLocalLlm:
-      "Menerjemahkan pakai LLM lokal{{model}} - makin panjang lagunya, makin lama (bisa beberapa menit untuk lagu penuh).",
+      "Menerjemahkan pakai LLM lokal{{model}} - makin panjang lagunya, makin lama (lagu penuh bisa semenit atau lebih).",
     captionGemini: "Menerjemahkan pakai Gemini{{model}}…",
     captionDefault: "Menerjemahkan…",
     result_other: "{{count}} baris diterjemahkan · selesai dalam {{elapsed}}.",

@@ -2,7 +2,9 @@
 package config
 
 import (
+	"log"
 	"os"
+	"time"
 )
 
 // Config holds all runtime configuration for the backend.
@@ -19,8 +21,11 @@ type Config struct {
 	// Gemini as the fallback — see resolveProviders in cmd/server and
 	// docs/decisions.md (ADR-015).
 	TranslateProvider string
-	GeminiAPIKey      string
-	GeminiModel       string
+	// TranslateTimeout caps one translate request. Zero keeps the server's
+	// default, which is what a proxied deployment needs.
+	TranslateTimeout time.Duration
+	GeminiAPIKey     string
+	GeminiModel      string
 
 	// LocalLLMURL, if set, points at a self-hosted OpenAI-compatible chat
 	// completions server (LM Studio, Ollama's OpenAI shim, etc.) — usually
@@ -42,12 +47,27 @@ func Load() Config {
 		AllowedOrigin:     getEnv("ALLOWED_ORIGIN", "http://localhost:5173"),
 		StaticDir:         getEnv("STATIC_DIR", ""),
 		TranslateProvider: getEnv("TRANSLATE_PROVIDER", ""),
+		TranslateTimeout:  getDuration("TRANSLATE_TIMEOUT"),
 		GeminiAPIKey:      getEnv("GEMINI_API_KEY", ""),
 		GeminiModel:       getEnv("GEMINI_MODEL", "gemini-2.5-flash"),
 		LocalLLMURL:       getEnv("LOCAL_LLM_URL", ""),
 		LocalLLMAPIKey:    getEnv("LOCAL_LLM_API_KEY", ""),
 		LocalLLMModel:     getEnv("LOCAL_LLM_MODEL", "Qwen3.6 35B A3B Uncensored HauhauCS Aggressive Q5 K P (modified)"),
 	}
+}
+
+// getDuration reads a value such as "90s" or "10m". Unset or unusable is zero.
+func getDuration(key string) time.Duration {
+	v := os.Getenv(key)
+	if v == "" {
+		return 0
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil || d <= 0 {
+		log.Printf("WARNING: %s=%q is not a duration such as \"90s\" or \"10m\", using the default", key, v)
+		return 0
+	}
+	return d
 }
 
 func getEnv(key, fallback string) string {

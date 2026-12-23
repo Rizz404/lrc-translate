@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -38,16 +39,28 @@ type Provider struct {
 
 // Server holds the dependencies shared by all HTTP handlers.
 type Server struct {
-	db     *gorm.DB
+	db *gorm.DB
+	// logs holds the translation history in its own database. Nil when it
+	// could not be opened; translating works without it.
+	logs   *gorm.DB
 	lrclib *lrclib.Client
 	// providers are tried in order until one succeeds. May be empty.
 	providers []Provider
 	romanizer *romanize.Romanizer
+	// TranslateTimeout caps one translate request as a whole.
+	TranslateTimeout time.Duration
 }
 
+// DefaultTranslateTimeout stays under the 125 seconds after which Cloudflare
+// drops a request, see docs/decisions.md (ADR-017).
+const DefaultTranslateTimeout = 110 * time.Second
+
 // NewServer builds a Server with its dependencies.
-func NewServer(db *gorm.DB, lrclibClient *lrclib.Client, providers []Provider, romanizer *romanize.Romanizer) *Server {
-	return &Server{db: db, lrclib: lrclibClient, providers: providers, romanizer: romanizer}
+func NewServer(db, logs *gorm.DB, lrclibClient *lrclib.Client, providers []Provider, romanizer *romanize.Romanizer) *Server {
+	return &Server{
+		db: db, logs: logs, lrclib: lrclibClient, providers: providers, romanizer: romanizer,
+		TranslateTimeout: DefaultTranslateTimeout,
+	}
 }
 
 // NewRouter builds the Gin engine with CORS (restricted to allowedOrigin) and

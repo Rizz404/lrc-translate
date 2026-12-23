@@ -33,6 +33,12 @@ func main() {
 		log.Fatalf("failed to open database: %v", err)
 	}
 
+	// Only the history of translation runs, so the app starts without it.
+	logDB, err := db.OpenTranslationLogs(cfg.DBDSN)
+	if err != nil {
+		log.Printf("WARNING: translation history is unavailable: %v", err)
+	}
+
 	lrclibClient := lrclib.New(cfg.LRCLIBBaseURL)
 
 	providers, err := resolveProviders(cfg)
@@ -52,7 +58,10 @@ func main() {
 		log.Fatalf("failed to init romanizer: %v", err)
 	}
 
-	server := httpapi.NewServer(gdb, lrclibClient, providers, romanizer)
+	server := httpapi.NewServer(gdb, logDB, lrclibClient, providers, romanizer)
+	if cfg.TranslateTimeout > 0 {
+		server.TranslateTimeout = cfg.TranslateTimeout
+	}
 	router := httpapi.NewRouter(server, cfg.AllowedOrigin, cfg.StaticDir)
 
 	if err := observability.Start(os.Getenv("METRICS_ADDR")); err != nil {
