@@ -106,11 +106,11 @@ func (c *Client) Translate(ctx context.Context, text, sourceLang, targetLang str
 // the model use the whole song as context instead of guessing at each line in
 // isolation — see llmprompt.BuildBatch. It asks once; the caller decides about
 // retries and other models.
-func (c *Client) TranslateBatch(ctx context.Context, lines []string, sourceLang, targetLang, instructions string) ([]string, error) {
+func (c *Client) TranslateBatch(ctx context.Context, lines []string, sourceLang, targetLang string, hints llmprompt.Hints) ([]string, error) {
 	if len(lines) == 0 {
 		return nil, nil
 	}
-	prompt := llmprompt.BuildBatch(lines, sourceLang, targetLang, instructions)
+	prompt := llmprompt.BuildBatch(lines, sourceLang, targetLang, hints)
 
 	// No max_tokens: servers reject a value above the model's own limit, and a
 	// smaller one cuts long songs off (reasoning counts against it).

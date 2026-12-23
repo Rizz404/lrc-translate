@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"lrc-translate/backend/internal/llmerr"
+	"lrc-translate/backend/internal/llmprompt"
 )
 
 // geminiResponse builds a generateContent-shaped response body.
@@ -52,7 +53,7 @@ func TestTranslateBatch_SucceedsFirstTry(t *testing.T) {
 	c.http = srv.Client()
 	c.baseURL = srv.URL
 
-	got, err := c.TranslateBatch(context.Background(), []string{"hello", "world"}, "en", "id", "")
+	got, err := c.TranslateBatch(context.Background(), []string{"hello", "world"}, "en", "id", llmprompt.Hints{})
 	if err != nil {
 		t.Fatalf("TranslateBatch returned error: %v", err)
 	}
@@ -72,7 +73,7 @@ func TestTranslateBatch_CountMismatchIsRetryable(t *testing.T) {
 	c.http = srv.Client()
 	c.baseURL = srv.URL
 
-	_, err := c.TranslateBatch(context.Background(), []string{"one", "two"}, "en", "id", "")
+	_, err := c.TranslateBatch(context.Background(), []string{"one", "two"}, "en", "id", llmprompt.Hints{})
 	if llmerr.CodeOf(err) != llmerr.BadResponse || !llmerr.Retryable(err) {
 		t.Errorf("unexpected error: %v", err)
 	}
@@ -94,7 +95,7 @@ func TestTranslateBatch_DoesNotCapOrRepeatACutOffAnswer(t *testing.T) {
 	c.http = srv.Client()
 	c.baseURL = srv.URL
 
-	_, err := c.TranslateBatch(context.Background(), make([]string, 500), "en", "id", "")
+	_, err := c.TranslateBatch(context.Background(), make([]string, 500), "en", "id", llmprompt.Hints{})
 	if llmerr.CodeOf(err) != llmerr.BadResponse || attempts != 1 {
 		t.Errorf("err = %v after %d attempts", err, attempts)
 	}
@@ -115,7 +116,7 @@ func TestTranslateBatch_EmptyInputReturnsNilWithoutRequest(t *testing.T) {
 	c.http = srv.Client()
 	c.baseURL = srv.URL
 
-	got, err := c.TranslateBatch(context.Background(), nil, "en", "id", "")
+	got, err := c.TranslateBatch(context.Background(), nil, "en", "id", llmprompt.Hints{})
 	if err != nil {
 		t.Fatalf("TranslateBatch returned error: %v", err)
 	}

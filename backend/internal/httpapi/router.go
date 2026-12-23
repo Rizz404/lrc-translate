@@ -13,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"lrc-translate/backend/internal/llmprompt"
 	"lrc-translate/backend/internal/lrclib"
 	"lrc-translate/backend/internal/observability"
 	"lrc-translate/backend/internal/romanize"
@@ -26,8 +27,7 @@ type Translator interface {
 	// TranslateBatch translates every line together in one call, in order, so
 	// the model can use the whole song as context (see llmprompt.BuildBatch).
 	// It must return exactly one result per line, and asks the model only once.
-	// instructions is an optional style note from the user.
-	TranslateBatch(ctx context.Context, lines []string, sourceLang, targetLang, instructions string) ([]string, error)
+	TranslateBatch(ctx context.Context, lines []string, sourceLang, targetLang string, hints llmprompt.Hints) ([]string, error)
 }
 
 // Provider is one model to try. Several models can share a server.

@@ -18,25 +18,26 @@ import (
 
 	appdb "lrc-translate/backend/internal/db"
 	"lrc-translate/backend/internal/llmerr"
+	"lrc-translate/backend/internal/llmprompt"
 	"lrc-translate/backend/internal/romanize"
 )
 
 type fakeAI struct {
-	err          error
-	hook         func()
-	calls        int
-	gotLines     []string
-	instructions string
-	timeLeft     time.Duration // 0 when the call had no deadline
+	err      error
+	hook     func()
+	calls    int
+	gotLines []string
+	hints    llmprompt.Hints
+	timeLeft time.Duration // 0 when the call had no deadline
 }
 
 func (f *fakeAI) Translate(context.Context, string, string, string) (string, error) {
 	return "AI", f.err
 }
 
-func (f *fakeAI) TranslateBatch(ctx context.Context, lines []string, _, _, instructions string) ([]string, error) {
+func (f *fakeAI) TranslateBatch(ctx context.Context, lines []string, _, _ string, hints llmprompt.Hints) ([]string, error) {
 	f.calls++
-	f.gotLines, f.instructions = lines, instructions
+	f.gotLines, f.hints = lines, hints
 	if deadline, ok := ctx.Deadline(); ok {
 		f.timeLeft = time.Until(deadline)
 	}
@@ -135,8 +136,8 @@ func TestTranslateFallsBackAndLogsTheRun(t *testing.T) {
 	if len(resp.Lines) != 1 || resp.Lines[0].Translation != "AI hello" || resp.Lines[0].Method != "ai" || !resp.Lines[0].NeedsReview {
 		t.Fatalf("unexpected response: %+v", resp)
 	}
-	if cloud.instructions != "more poetic" {
-		t.Errorf("instructions = %q", cloud.instructions)
+	if want := (llmprompt.Hints{Title: "Song", Instructions: "more poetic"}); cloud.hints != want {
+		t.Errorf("hints = %+v, want %+v", cloud.hints, want)
 	}
 	if local.timeLeft > DefaultTranslateTimeout/2 || cloud.timeLeft <= DefaultTranslateTimeout/2 {
 		t.Errorf("the first provider gets half the time, the last all that is left: %v, %v", local.timeLeft, cloud.timeLeft)
@@ -158,11 +159,11 @@ type onlyFails struct {
 	text string
 }
 
-func (f *onlyFails) TranslateBatch(ctx context.Context, lines []string, from, to, instructions string) ([]string, error) {
+func (f *onlyFails) TranslateBatch(ctx context.Context, lines []string, from, to string, hints llmprompt.Hints) ([]string, error) {
 	if lines[0] == f.text {
 		return nil, llmerr.Wrap(llmerr.BadResponse, errors.New("no"))
 	}
-	return f.fakeAI.TranslateBatch(ctx, lines, from, to, instructions)
+	return f.fakeAI.TranslateBatch(ctx, lines, from, to, hints)
 }
 
 // Lines in two languages are two requests; the fallback used by one of them
@@ -374,7 +375,7 @@ func TestTranslateWorksWithoutHistory(t *testing.T) {
 // as a client cut off while reading a response would.
 type hangingAI struct{ fakeAI }
 
-func (f *hangingAI) TranslateBatch(ctx context.Context, _ []string, _, _, _ string) ([]string, error) {
+func (f *hangingAI) TranslateBatch(ctx context.Context, _ []string, _, _ string, _ llmprompt.Hints) ([]string, error) {
 	<-ctx.Done()
 	return nil, llmerr.Wrap(llmerr.BadResponse, ctx.Err())
 }
