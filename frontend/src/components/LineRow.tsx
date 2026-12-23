@@ -57,6 +57,7 @@ function useAutosizeTextarea(value: string, open: boolean) {
 const LYRIC = "block text-[1.375rem] leading-[1.45] font-medium text-neutral-100";
 const TRANSLATION = "block text-base leading-normal text-secondary-300";
 const COLUMNS = "lg:grid lg:grid-cols-2 lg:gap-x-12";
+const TIME = "font-mono text-sm leading-5 text-neutral-400";
 const EDITABLE =
   "w-full resize-none overflow-hidden rounded-md bg-transparent p-0 outline-none [field-sizing:content] focus:ring-2 focus:ring-primary-400 focus:ring-offset-4 focus:ring-offset-neutral-800";
 
@@ -176,16 +177,20 @@ export function LineRow({ trackId, line, language, open, showMissing, onOpen, on
         id={id}
         onClick={onOpen}
         className={`-mx-3.5 w-[calc(100%+1.75rem)] rounded-2xl px-3.5 text-left transition-colors hover:bg-neutral-800/50 ${
-          isGap ? "flex min-h-11 items-center gap-2 text-neutral-400" : `block py-2 ${COLUMNS}`
+          isGap ? "flex min-h-11 items-start gap-2 py-2 text-neutral-400" : `block py-2 ${COLUMNS}`
         }`}
       >
         {isGap ? (
           <>
-            <Music className="size-4" aria-hidden />
+            <span className={TIME} aria-hidden>
+              {timestamp}
+            </span>
+            <Music className="mt-0.5 size-4" aria-hidden />
             <span className="sr-only">{t("line.gap", { time: timestamp })}</span>
           </>
         ) : (
           <>
+            <span className={`block lg:col-span-2 ${TIME}`}>{timestamp}</span>
             <span lang={lyricLang} className={`${LYRIC} break-words`}>
               {lyric}
             </span>
@@ -222,6 +227,10 @@ export function LineRow({ trackId, line, language, open, showMissing, onOpen, on
       }}
       className="-mx-3.5 rounded-2xl bg-neutral-800 px-3.5 py-2 outline-none"
     >
+      {/* Where the closed line has it, so the lyric stays put. */}
+      <span className={`block ${TIME}`} aria-hidden>
+        {timestamp}
+      </span>
       <div className={COLUMNS}>
         <textarea
           ref={lyricRef}

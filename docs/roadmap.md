@@ -27,7 +27,6 @@ Better results, lower risk, and clearer feedback.
 | RM-11 | Write multi-line changes in one transaction. | A failure midway leaves the track unchanged. |
 | RM-12 | Correct small feedback errors: a failed automatic search says the data was deleted, and reverting to an empty line still flags it for review. | Both cases show the right state. |
 | RM-13 | Stop detecting Chinese lyrics as Japanese. A single Han character is currently enough. | Chinese lyrics do not offer Romanize. |
-| RM-36 | Show each line's timestamp in the closed line too, above the lyric on every screen size, small and muted so the lyric stays dominant. Update `DESIGN.md`, which shows it only in the open line. | Timestamps are readable on phone and desktop, and opening a line does not move its text. |
 | RM-38 | Send the song title and artist with the lyrics, quoted as context and not as instructions. Leave out empty values. | Both reach the prompt, neither is translated as an extra line, and a few real songs are compared with and without them. |
 | RM-39 | Offer AI romanization next to the automatic one. Send the whole song in one request to the configured providers, require one line back per lyric line, and follow the spelling in ADR-022. Never replace scraped or manual romaji. Extend ADR-003. | The user chooses it explicitly, a failed run leaves the existing romaji unchanged, and real songs show better readings than the automatic romaji. |
 | RM-15 | Confirm before clearing all translations, as track reset already does. | Clearing asks first. |

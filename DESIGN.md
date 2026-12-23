@@ -254,9 +254,10 @@ A thin neutral-700 border over a Deep Plum fill. The border lightens on hover. L
 Used for search results and recent songs. The whole song area is the target, with the title above the artist. Rows are split by dividers and fill lightly on hover. A song that cannot be used stays visible, is muted, and says why.
 
 ### Lyric line (signature)
+- **Timestamp:** above the lyric in both states, in small muted mono (0.875rem, Muted Text), so the lyric stays dominant. An empty line has it beside its music note.
 - **Closed:** the whole line is one plain button. The translation sits below the lyric, or beside it from 1024px. An empty line shows a small music note.
 - **Open:** the same text becomes editable on a Raised Plum surface. Font, size, line height, and padding stay the same, and the page scroll is corrected so the tapped line does not move. Fields grow with their text and have no border.
-- **Actions:** the source of the translation, save status, timestamp, and line actions appear only while open. One line is open at a time.
+- **Actions:** the source of the translation, save status, timestamp field, and line actions appear only while open. One line is open at a time.
 - **Saving:** edits save while typing or on leaving the field. Escape closes the line and saves.
 
 ### Top bar
