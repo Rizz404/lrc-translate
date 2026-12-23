@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronDown } from "lucide-react";
 import { api } from "../api/client";
 import type { StatsPeriod, Usage } from "../api/types";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
@@ -107,9 +107,10 @@ export function StatsPage() {
             <ul className="mt-2 divide-y divide-neutral-800">
               {days.map((day) => (
                 <li key={day}>
-                  <details>
-                    <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-neutral-100">
+                  <details className="group">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-neutral-100 [&::-webkit-details-marker]:hidden">
                       {date.format(new Date(day))}
+                      <ChevronDown className="size-4 text-neutral-400 transition-transform group-open:rotate-180" aria-hidden />
                     </summary>
                     {data.days
                       .filter((d) => d.day === day)
