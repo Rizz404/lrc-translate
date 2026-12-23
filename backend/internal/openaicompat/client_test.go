@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -228,6 +229,50 @@ func TestTranslateBatch_AsksOnceAndLeavesTheLimitToTheModel(t *testing.T) {
 			}
 			if _, capped := sent["max_tokens"]; capped {
 				t.Error("max_tokens should be left to the model")
+			}
+		})
+	}
+}
+
+func TestTranslateBatch_DropsATemperatureTheModelRejects(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		alwaysRejects bool
+		wantCalls     int
+	}{
+		{"accepted without it", false, 2},
+		{"rejected either way", true, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var sent []map[string]any
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var payload map[string]any
+				json.NewDecoder(r.Body).Decode(&payload)
+				sent = append(sent, payload)
+				if _, has := payload["temperature"]; has || tc.alwaysRejects {
+					w.WriteHeader(http.StatusBadRequest)
+					w.Write([]byte(`{"error":{"message":"temperature is not supported by this model"}}`))
+					return
+				}
+				json.NewEncoder(w).Encode(chatResponse(`["satu"]`, "stop"))
+			}))
+			defer srv.Close()
+
+			got, err := New(srv.URL, "", "test-model").TranslateBatch(context.Background(), []string{"one"}, "en", "id", "")
+			if len(sent) != tc.wantCalls {
+				t.Fatalf("asked %d times, want %d", len(sent), tc.wantCalls)
+			}
+			if tc.alwaysRejects {
+				if llmerr.CodeOf(err) != llmerr.Rejected {
+					t.Errorf("unexpected error: %v", err)
+				}
+				return
+			}
+			if err != nil || len(got) != 1 || got[0] != "satu" {
+				t.Fatalf("got %v, %v", got, err)
+			}
+			if sent[1]["model"] != "test-model" || !reflect.DeepEqual(sent[0]["messages"], sent[1]["messages"]) {
+				t.Errorf("the second request differs in more than the temperature: %v", sent[1])
 			}
 		})
 	}
