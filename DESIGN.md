@@ -126,7 +126,7 @@ components:
     padding: "12px 24px"
   bottom-bar:
     backgroundColor: "{colors.neutral-900}"
-    padding: "12px 24px 16px"
+    padding: "8px 24px"
 ---
 
 # Design System: LRC Translate
@@ -265,7 +265,11 @@ Pinned on every screen size. Back is on the left, and shows only its icon below 
 After copying, the button shows a check and "Copied" for a moment. If copying fails, a short Coral message appears below it on Raised Plum.
 
 ### Bottom bar
-Pinned, flat, and full width, with its content aligned to the page. It holds translation settings for a new song, then the unchecked count with previous and next, and Translate. Once every line is checked, it says so. Messages about the translation appear above the buttons. The count uses the same dotted underline as the lines.
+Pinned, flat, and full width, with its content aligned to the page. Closed, it is one row: the unchecked count with previous and next, and Translate, which fills the row on phones when there is nothing to count. Once every line is checked, it says so. The count uses the same dotted underline as the lines.
+
+Translation settings stay closed until Translate is tapped, for a new song too. On phones each label sits beside its field.
+
+Progress and a successful result take the place of the count, so they need no row of their own; a result leaves after 8 seconds. Only what needs attention gets an extra row above: a failure, an interruption, or why translating is blocked.
 
 ### Export options
 A sheet from the bottom edge on phones, and a centered dialog up to 28rem wide from 640px. Changes apply at once and are remembered in the browser, so there is no save button. It closes with its button, Escape, or a tap outside.

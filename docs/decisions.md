@@ -142,7 +142,7 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 ## ADR-013: On phones, only the review navigator stays pinned
 
-**Status:** Accepted, 2026-12
+**Status:** Superseded by ADR-025.
 
 **Context:** The editor toolbar wraps into several rows on a narrow screen and would cover much of it, especially with the keyboard open.
 
@@ -259,3 +259,13 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 **Decision:** Publish one read-only page with totals per model and period. It never contains song titles, track IDs or links, lyrics, user instructions, server addresses, keys, or raw error messages.
 
 **Consequences:** Anyone can see usage and cost. Problems with a single song still need that song's history or the server log.
+
+## ADR-025: The pinned bottom bar is one row on phones
+
+**Status:** Accepted, 2026-12. Supersedes ADR-013.
+
+**Context:** ADR-013 described a toolbar that the redesign (ADR-019) removed. On phones the bottom bar still covered much of the screen: translation settings were open for every new song, and a result message kept a row of its own.
+
+**Decision:** Pin the export actions at the top and one bar at the bottom on every screen size. The bottom bar is one row: the unchecked count with its arrows, and Translate. Translation settings stay closed until Translate is tapped. Progress and a successful result take the place of the count for a moment. A blocked or failed translation gets an extra row that says why.
+
+**Consequences:** Lyrics stay visible. Translating a new song takes one more tap, and a success message can be missed, though the history keeps the run.

@@ -110,6 +110,7 @@ export const id = {
     skippedManual_other: "{{count}} baris yang kamu edit dipertahankan.",
     skippedChanged_other: "{{count}} baris yang berubah selama proses tidak ditimpa.",
     captionModel: "Menerjemahkan pakai {{model}}. Halaman ini boleh ditutup, prosesnya tetap jalan.",
+    captionShort: "Menerjemahkan pakai {{model}}…",
     busy: "Server sedang sibuk dengan terjemahan lain. Coba lagi sebentar lagi.",
     interrupted: "Terjemahan terhenti karena server dimulai ulang. Coba lagi.",
     captionDefault: "Menerjemahkan…",
