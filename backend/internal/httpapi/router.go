@@ -28,6 +28,8 @@ type Translator interface {
 	// the model can use the whole song as context (see llmprompt.BuildBatch).
 	// It must return exactly one result per line, and asks the model only once.
 	TranslateBatch(ctx context.Context, lines []string, sourceLang, targetLang string, hints llmprompt.Hints) ([]string, error)
+	// Complete sends one prompt and returns the answer's text, asking once.
+	Complete(ctx context.Context, prompt string) (string, error)
 }
 
 // Provider is one model to try. Several models can share a server.
@@ -51,7 +53,7 @@ type Server struct {
 	TranslateTimeout time.Duration
 
 	runsMu sync.Mutex
-	runs   map[string]*translateRun // latest run by track ID
+	runs   map[string]*translateRun // latest run of each kind by track, see translateRun.key
 }
 
 // DefaultTranslateTimeout leaves a slow model room without letting a stuck one
@@ -110,6 +112,8 @@ func NewRouter(s *Server, allowedOrigin, staticDir string) *gin.Engine {
 		api.POST("/tracks/:id/translate/clear", s.handleClearTranslation)
 		api.GET("/tracks/:id/translation-logs", s.handleListTranslationLogs)
 		api.POST("/tracks/:id/romanize", s.handleRomanizeTrack)
+		api.POST("/tracks/:id/romanize/ai", s.handleStartAIRomanize)
+		api.GET("/tracks/:id/romanize/ai", s.handleGetAIRomanizeRun)
 
 		api.POST("/tracks/:id/scrape", s.handleScrapeTrack)
 		api.POST("/tracks/:id/align", s.handleAlignTrack)

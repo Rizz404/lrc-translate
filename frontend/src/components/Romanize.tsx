@@ -1,7 +1,8 @@
-import { useMutation } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Loader2 } from "lucide-react";
-import { api } from "../api/client";
+import { api, ApiError } from "../api/client";
 import { useEditorStore } from "../store/editorStore";
 import { errorMessage } from "../utils/errorMessage";
 import { BTN_QUIET, toggleOption } from "../utils/ui";
@@ -77,6 +78,105 @@ export function RomanizeAgain({ trackId }: { trackId: string }) {
         ) : (
           protectedCount > 0 && t("romanize.protectedNote", { count: protectedCount })
         )}
+      </p>
+    </div>
+  );
+}
+
+const POLL_MS = 2000;
+
+/**
+ * Romanizes the whole song with AI, which can choose readings from context.
+ * It runs on the server like a translation, so this also picks up a run that
+ * was started before the page was opened.
+ */
+export function AiRomanize({ trackId }: { trackId: string }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const patchLine = useEditorStore((s) => s.patchLine);
+  const setShowRomanized = useEditorStore((s) => s.setShowRomanized);
+  const healthQuery = useQuery({ queryKey: ["health"], queryFn: api.health, staleTime: Infinity, retry: false });
+  const notConfigured = healthQuery.data?.translate_model === "";
+
+  const runKey = ["romanize-run", trackId];
+  const runQuery = useQuery({
+    queryKey: runKey,
+    queryFn: () => api.aiRomanizeRun(trackId),
+    gcTime: 0,
+    refetchInterval: (query) => (query.state.data?.status === "running" ? POLL_MS : false),
+  });
+  const run = runQuery.data;
+
+  const startMutation = useMutation({
+    mutationFn: () => api.startAiRomanization(trackId),
+    onMutate: () => queryClient.cancelQueries({ queryKey: runKey }),
+    onSuccess: (started) => queryClient.setQueryData(runKey, started),
+    onError: (err) => {
+      if (err instanceof ApiError && err.status === 409) queryClient.invalidateQueries({ queryKey: runKey });
+    },
+  });
+  const isRunning = startMutation.isPending || run?.status === "running";
+  const startError = startMutation.error;
+  const startFailed = !!startError && !(startError instanceof ApiError && startError.status === 409);
+
+  // A run that disappears was lost to a server restart.
+  const [interrupted, setInterrupted] = useState(false);
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    if (run?.status === "running") {
+      wasRunning.current = true;
+      setInterrupted(false);
+      return;
+    }
+    if (run?.status === "finished") {
+      for (const line of run.lines) patchLine(line.id, line);
+      // Switch over only for someone who was waiting for it.
+      if (wasRunning.current && run.lines.length > 0) setShowRomanized(true);
+    } else if (run === null && wasRunning.current) {
+      setInterrupted(true);
+    }
+    wasRunning.current = false;
+    // Only when the run changes state, not on every poll.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [run?.id, run?.status, run === null]);
+
+  const failure = run?.status === "finished" ? run.failed?.[0] : undefined;
+  let status = t("romanize.aiHint");
+  let tone = "text-neutral-300";
+  if (notConfigured) {
+    status = t("reason.not_configured");
+    tone = "text-warning-300";
+  } else if (isRunning) {
+    status =
+      run?.status === "running" && run.model
+        ? t("romanize.aiRunningModel", { model: run.model })
+        : t("romanize.aiRunning");
+  } else if (startFailed) {
+    status =
+      startError instanceof ApiError && startError.status === 429 ? t("translate.busy") : errorMessage(startError, t);
+    tone = "text-danger-300";
+  } else if (interrupted) {
+    status = t("romanize.aiInterrupted");
+    tone = "text-warning-300";
+  } else if (failure) {
+    status = `${t("romanize.aiFailed")} ${t(`reason.${failure.error}`)}`;
+    tone = "text-warning-300";
+  } else if (run?.status === "finished") {
+    status = t("romanize.aiDone", { count: run.lines.length });
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
+      <button
+        onClick={() => startMutation.mutate()}
+        disabled={isRunning || notConfigured}
+        className={BTN_QUIET}
+      >
+        {isRunning && <Loader2 className="size-4 animate-spin" aria-hidden />}
+        {t("romanize.aiButton")}
+      </button>
+      <p role="status" className={`min-w-0 flex-1 basis-60 text-sm break-words ${tone}`}>
+        {status}
       </p>
     </div>
   );

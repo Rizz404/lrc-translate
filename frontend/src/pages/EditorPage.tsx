@@ -10,7 +10,7 @@ import { useEditorStore } from "../store/editorStore";
 import { ExportActions } from "../components/ExportActions";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { LineRow } from "../components/LineRow";
-import { RomajiToggle, RomanizeAgain } from "../components/Romanize";
+import { AiRomanize, RomajiToggle, RomanizeAgain } from "../components/Romanize";
 import { ScrapePanel } from "../components/ScrapePanel";
 import { TranslatePanel } from "../components/TranslatePanel";
 import { TranslationHistory } from "../components/TranslationHistory";
@@ -229,6 +229,7 @@ export function EditorPage() {
           <div className="mt-2 divide-y divide-neutral-800">
             <TranslationHistory trackId={track.id} />
             {track.language === "ja" && <RomanizeAgain trackId={track.id} />}
+            {track.language === "ja" && <AiRomanize trackId={track.id} />}
             {/* Disabled, see aiReferenceMutation above.
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
               <button

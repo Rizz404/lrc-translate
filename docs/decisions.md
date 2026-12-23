@@ -40,13 +40,15 @@ Template:
 
 ## ADR-003: Romanize on the server, trust better sources first
 
-**Status:** Accepted, 2026-08. ADR-022 replaces `gojp/kana`.
+**Status:** Accepted, 2026-08; extended 2026-12. ADR-022 replaces `gojp/kana`.
 
 **Context:** Romanization needs a large Japanese dictionary. utatime.com's own romaji is generally more accurate than automatic output.
 
 **Decision:** Kagome supplies readings and `gojp/kana` converts them to romaji, with the dictionary embedded in the server. Scraped and manual romanization is never replaced by automatic output.
 
 **Consequences:** The browser stays light and nothing is downloaded at runtime. The server binary is larger and loads the dictionary at startup.
+
+**Extension, AI romanization:** A dictionary cannot know how a word is sung, so the user can also ask the AI, which reads the whole song in one request and follows the spelling of ADR-022. Automatic romaji stays the default. The answer is used only when it has one line of romaji for every lyric line, and it never replaces scraped or manual romaji. It runs in the background like a translation (ADR-021). It costs an AI request, lyrics go to the AI provider, and running the automatic romaji again replaces the AI's.
 
 ## ADR-004: Build the LRC file in the browser
 

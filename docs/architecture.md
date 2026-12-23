@@ -80,7 +80,9 @@ Both files are migrated automatically at startup with GORM `AutoMigrate`. Changi
 | `scrape` | Published translation, aligned automatically |
 | `manual` | Edited by the user |
 
-`romanized_source` does the same for romanization: `internal` (Kagome), `scrape`, or `manual`. Automatic romanization skips the last two.
+`romanized_source` does the same for romanization: `internal` (Kagome), `ai`, `scrape`, or `manual`. Automatic and AI romanization skip the last two.
+
+AI romanization sends every lyric line in one request, in the background like a translation, with the same model fallback. It writes nothing unless the answer has one line of romaji for every line sent, and it skips a line edited meanwhile.
 
 `needs_review` marks text nobody has confirmed:
 

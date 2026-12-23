@@ -58,7 +58,7 @@ export interface Line {
   timestamp: string;
   original: string;
   romanized: string;
-  /** "internal" (kagome/gojp-kana) | "scrape" (e.g. utatime.com) | "manual" | "" (never romanized). */
+  /** "internal" (Kagome) | "ai" | "scrape" (e.g. utatime.com) | "manual" | "" (never romanized). */
   romanized_source: string;
   translation: string;
   /** Translation's language code (e.g. "en"), only set when translation came from a scrape source. */

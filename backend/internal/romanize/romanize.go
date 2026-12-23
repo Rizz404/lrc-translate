@@ -54,7 +54,7 @@ func (r *Romanizer) ToRomaji(text string) string {
 		}
 
 		reading := pronouncedReading(t)
-		isPlain := !isJapanese(reading)
+		isPlain := !HasJapanese(reading)
 		pos := append(t.POS(), "", "")
 
 		ending := verbal && isEnding(t.Surface, pos[0], pos[1])

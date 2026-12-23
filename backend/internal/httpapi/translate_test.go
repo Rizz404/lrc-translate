@@ -28,6 +28,8 @@ type fakeAI struct {
 	calls    int
 	gotLines []string
 	hints    llmprompt.Hints
+	answer   string        // what Complete returns
+	prompt   string        // what Complete was asked
 	timeLeft time.Duration // 0 when the call had no deadline
 }
 
@@ -52,6 +54,24 @@ func (f *fakeAI) TranslateBatch(ctx context.Context, lines []string, _, _ string
 		out[i] = "AI " + l
 	}
 	return out, nil
+}
+
+func (f *fakeAI) Complete(_ context.Context, prompt string) (string, error) {
+	f.calls++
+	f.prompt = prompt
+	if f.hook != nil {
+		f.hook()
+	}
+	return f.answer, f.err
+}
+
+func sleep() { time.Sleep(5 * time.Millisecond) }
+
+// fastRetries shortens the wait between attempts and returns the undo.
+func fastRetries() func() {
+	d := retryDelay
+	retryDelay = time.Millisecond
+	return func() { retryDelay = d }
 }
 
 func newTestServer(t *testing.T, providers []Provider, lines ...appdb.Line) (*gorm.DB, http.Handler) {

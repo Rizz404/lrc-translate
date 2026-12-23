@@ -87,6 +87,13 @@ export const id = {
     modeLabel: "Tampilan lirik",
     protectedNote_other:
       "{{count}} baris memakai romaji resmi atau editanmu, dan tidak akan ditimpa.",
+    aiButton: "Buat romaji dengan AI",
+    aiHint: "AI membaca seluruh lagu untuk memilih cara baca. Romaji resmi dan editanmu tetap dipakai.",
+    aiRunning: "Membuat romaji…",
+    aiRunningModel: "Membuat romaji pakai {{model}}…",
+    aiDone_other: "Romaji AI dibuat untuk {{count}} baris.",
+    aiFailed: "Tidak ada romaji yang diubah.",
+    aiInterrupted: "Terhenti karena server dimulai ulang. Coba lagi.",
     done_other: "Romaji dibuat untuk {{count}} baris.",
   },
 

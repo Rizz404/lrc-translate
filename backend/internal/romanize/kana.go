@@ -53,7 +53,8 @@ func toKatakana(s string) string {
 	}, s)
 }
 
-func isJapanese(s string) bool {
+// HasJapanese reports whether s still holds kana or kanji.
+func HasJapanese(s string) bool {
 	return strings.ContainsFunc(s, func(r rune) bool {
 		return r == 'ー' || unicode.In(r, unicode.Hiragana, unicode.Katakana, unicode.Han)
 	})
