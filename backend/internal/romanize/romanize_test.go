@@ -80,8 +80,8 @@ func TestToRomaji_Spelling(t *testing.T) {
 		"きっと": "kitto", "泣かないで": "nakanaide",
 		// Latin text stays as written
 		"oh, don't stop": "oh, don't stop",
-		"愛してる baby":     "aishiteru baby",
-		"あっ 君":          "a kimi",
+		"愛してる baby":      "aishiteru baby",
+		"あっ 君":           "a kimi",
 	}
 	for input, want := range cases {
 		if got := r.ToRomaji(input); got != want {
