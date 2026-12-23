@@ -69,7 +69,7 @@ function dominantScrapeLang(lines: Line[]): string {
 }
 
 /**
- * Cabang A: kirim baris ke LibreTranslate sekaligus (plan.md #5).
+ * Kirim baris ke provider translate yang aktif sekaligus (docs/decisions.md, ADR-009).
  *
  * Sumber teks yang diterjemahkan tergantung `source`:
  *  - "original": selalu dari lirik asli (Line.Original) — perilaku lama.

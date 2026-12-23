@@ -161,8 +161,8 @@ const (
 	TranslateSourceOriginal TranslateSource = "original"
 	// TranslateSourceScrape translates from Line.Translation on lines whose
 	// Method is "scrape" (chaining off an already-scraped translation, e.g.
-	// EN from utatime.com, instead of the original lyric — see
-	// plan-extended.md). Lines without scrape data fall back to
+	// EN from utatime.com, instead of the original lyric).
+	// Lines without scrape data fall back to
 	// TranslateSourceOriginal so the batch still completes for them.
 	TranslateSourceScrape TranslateSource = "scrape"
 )
@@ -181,7 +181,7 @@ type TranslateRequest struct {
 // calls Translator.TranslateBatch directly, one call per source-language
 // group, instead of translateOneCached per line; re-wiring the cache for a
 // whole-group call is left for later (see
-// docs/backend/fixes-2026-08-31-batch-translate-context.md).
+// docs/decisions.md, ADR-009).
 type TranslateResponse struct {
 	Lines  []LineDTO `json:"lines"`
 	Failed []struct {
@@ -220,7 +220,7 @@ type ScrapeTrackRequest struct {
 	SourceURL string `json:"source_url"`
 }
 
-// ScrapeTrackResponse is stage 1 of Cabang C: raw extracted text, not yet
+// ScrapeTrackResponse is stage 1 of scrape + align: raw extracted text, not yet
 // aligned to any line. ResolvedURL is always populated — it's either the
 // SourceURL the caller passed, or the URL auto-discovery guessed and
 // successfully fetched.
@@ -247,7 +247,7 @@ type AlignTrackRequest struct {
 	Language       string `json:"language,omitempty"`
 }
 
-// AlignTrackResponse is stage 2 of Cabang C: lines updated with the
+// AlignTrackResponse is stage 2 of scrape + align: lines updated with the
 // heuristically-aligned translation, all flagged needs_review.
 type AlignTrackResponse struct {
 	Lines []LineDTO `json:"lines"`

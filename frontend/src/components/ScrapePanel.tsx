@@ -12,11 +12,9 @@ interface Props {
 }
 
 /**
- * Cabang C. Two ways in:
- *  1. "Cari otomatis" tries guessing a utatime.com URL from the track's
- *     title/artist (best-effort — utatime.com's own search sits behind a
- *     bot challenge we can't/won't get around, see
- *     backend/internal/scrape/utatime.go).
+ * Scrape + align. Two ways in:
+ *  1. "Cari otomatis" searches utatime.com for the track's title/artist
+ *     (best-effort, see backend/internal/scrape/utatime.go).
  *  2. When that fails (or for any other site), paste a page URL directly.
  * Either way, stage 2 ("Terapkan Alignment") runs the positional/block
  * heuristic and writes results onto lines, always flagged "perlu dicek".
@@ -80,7 +78,7 @@ export function ScrapePanel({ trackId }: Props) {
                     kalau perlu terjemahan siap-pakai dari sumber luar. */}
                 <Trans
                   i18nKey="scrape.disclaimer"
-                  components={{ code: <code className="text-neutral-400" />, em: <em /> }}
+                  components={{ em: <em /> }}
                 />
               </p>
 

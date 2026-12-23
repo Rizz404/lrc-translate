@@ -64,8 +64,7 @@ export function EditorPage() {
   });
 
   // KISS 2026-08-26: disabled, not deleted — see
-  // docs/backend/fixes-2026-08-25-scrape-alignment.md point 6 and
-  // docs/frontend/fixes-2026-08-25-scrape-alignment.md for what this did and
+  // docs/decisions.md (ADR-008) for
   // why. Its backend route is also commented out (router.go). Uncomment
   // this block + the button/status JSX further down (and the route) to
   // re-enable.
@@ -220,7 +219,7 @@ export function EditorPage() {
           KISS 2026-08-26: copy strengthened from a soft "perlu dicek" into
           an explicit warning, since scrape+align has genuinely produced
           silently-misaligned lines before (see
-          docs/backend/fixes-2026-08-25-scrape-alignment.md point 3 — ~30/61
+          docs/decisions.md, ADR-006 — ~30/61
           lines wrong in one real song, most not obviously wrong per-line).
           The "Bandingkan dengan AI" button that used to sit here is disabled
           (see aiReferenceMutation above) now that translate prioritizes

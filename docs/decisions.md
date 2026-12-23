@@ -1,0 +1,161 @@
+# Decisions
+
+Why the app is built the way it is, one record per decision (ADR: architecture decision record).
+
+Add a record when a choice is costly to reverse or would surprise a new reader. Numbers are permanent because code comments refer to them. When a decision changes, add a new record and mark the old one **Superseded by ADR-NNN**. Fixing wording or links is fine.
+
+Template:
+
+```markdown
+## ADR-NNN: Short statement of the decision
+
+**Status:** Accepted, YYYY-MM
+
+**Context:** the problem and the options that mattered.
+
+**Decision:** what we chose.
+
+**Consequences:** what it gives us and what it costs.
+```
+
+## ADR-001: Separate Go backend and React frontend
+
+**Status:** Accepted, 2026-08
+
+**Context:** The app needs a rich line editor plus server-side access to a database, dictionaries, and external services.
+
+**Decision:** Go with Gin for the backend and React with TypeScript for the frontend, as two projects in one repository. API types are written by hand on both sides.
+
+**Consequences:** Each side uses its own tooling, and production still ships as one container. Changing a response means editing both `httpapi/dto.go` and `api/types.ts`; nothing checks that they match. If they drift often, generate the types from an OpenAPI file.
+
+## ADR-002: SQLite, kept portable
+
+**Status:** Accepted, 2026-08
+
+**Context:** One small instance does not need a database server, but moving later should not mean a rewrite. The development machine has no C compiler.
+
+**Decision:** SQLite through GORM with the pure-Go `glebarez/sqlite` driver. Track IDs are UUIDs created by the app. Models use plain Go types, and queries avoid SQLite-only features.
+
+**Consequences:** Builds need no cgo, and a backup is one file. Moving to PostgreSQL or MySQL needs a new driver case in `db.go` and a data migration, but should leave most query code alone.
+
+## ADR-003: Romanize on the server, trust better sources first
+
+**Status:** Accepted, 2026-08
+
+**Context:** Romanization needs a large Japanese dictionary. utatime.com's own romaji is generally more accurate than automatic output.
+
+**Decision:** Kagome supplies readings and `gojp/kana` converts them to romaji, with the dictionary embedded in the server. Scraped and manual romanization is never replaced by automatic output.
+
+**Consequences:** The browser stays light and nothing is downloaded at runtime. The server binary is larger and loads the dictionary at startup.
+
+## ADR-004: Build the LRC file in the browser
+
+**Status:** Accepted, 2026-08
+
+**Context:** Some users only want the original synced lyrics, immediately.
+
+**Decision:** Copy and Download format the current editor state on the client. There is no export endpoint.
+
+**Consequences:** Export is instant and matches the screen. The format is implemented in both `lrcFormat.ts` and the Go `lrc` package, so they must agree.
+
+## ADR-005: Scrape only pages a user asks for
+
+**Status:** Accepted, 2026-08
+
+**Context:** The first plan was to crawl a fixed lyrics site. The candidates either disallow bots in `robots.txt` or block automated access.
+
+**Decision:** Fetch only a page the user supplies, or the single best utatime.com match for the open track. Identify the bot honestly and check `robots.txt` first. A missing or unreachable `robots.txt` counts as allowed; an explicit disallow is final.
+
+**Consequences:** Any readable page can work, and site policies are respected. Generic extraction is less precise than a site-specific parser.
+
+## ADR-006: Alignment is a guess and always needs review
+
+**Status:** Accepted, 2026-08
+
+**Context:** Published translations merge and split lines. In one real 61-line song, about 30 lines were paired wrongly, and most still read as sensible sentences. Counting lines cannot detect this without looking at meaning.
+
+**Decision:** Keep the simple positional strategies and flag every aligned line for review. Alignment based on machine-translation similarity was considered and postponed.
+
+**Consequences:** The code stays small and testable, but users must check aligned songs line by line.
+
+## ADR-007: Choose one translation provider at startup
+
+**Status:** Accepted, 2026-08
+
+**Context:** LLMs produce more natural lyrics than LibreTranslate. A local LLM has no quota, Gemini does, and LibreTranslate can always be self-hosted.
+
+**Decision:** Pick the first configured provider in the order local LLM, Gemini, LibreTranslate. `TRANSLATE_PROVIDER` overrides the order. A failing provider is not replaced automatically.
+
+**Consequences:** Results within a song come from one engine, and behavior is predictable. Recovering from an outage or used-up quota means changing the setting and restarting.
+
+## ADR-008: Scraping is the last resort
+
+**Status:** Accepted, 2026-08
+
+**Context:** Review tools were built to compensate for alignment errors: chips showing neighboring scraped lines, and an AI reference translation per line. They added complexity to a path that is better avoided.
+
+**Decision:** Direct users to Translate first and label scraping as the last resort. Disable the review tools and the AI-reference route, but keep the code.
+
+**Consequences:** The editor is simpler. The disabled code still has to compile and is easy to mistake for live code, so each place says it is disabled and points here.
+
+To re-enable the tools, restore the route in `router.go`, the mutation and button in `EditorPage.tsx`, and the import, handlers, and usages in `LineRow.tsx`.
+
+## ADR-009: Translate the whole song in one request
+
+**Status:** Accepted, 2026-08
+
+**Context:** Sending one request per line was slow on local reasoning models, which pay their thinking cost every time. It also made pronouns and repeated phrases inconsistent, because the model never saw the other lines.
+
+**Decision:** Send all lines of the same source language together and require a JSON array with one entry per line. Reject any other count. The per-line cache no longer applies, and was disconnected rather than redesigned.
+
+**Consequences:** Translations are more consistent, and long songs take one long request. A failed request affects its whole group. Repeating a translation calls the provider again.
+
+## ADR-010: Lyrics should be informal but properly written
+
+**Status:** Accepted, 2026-08
+
+**Context:** Asking an LLM for informal lyrics produced chat-style Indonesian such as "udah" and "gak".
+
+**Decision:** Treat form of address and spelling as separate prompt rules: address the listener informally ("aku", "kamu"), but use standard spelling and vocabulary. Both LLM providers share the prompt.
+
+**Consequences:** Output reads like a published lyric. Prompt changes affect both LLM providers and should be tried on real songs.
+
+## ADR-011: Machine output is unconfirmed until a person says otherwise
+
+**Status:** Accepted, 2026-08; extended 2026-12
+
+**Context:** Machine translations looked finished. The flag could only be cleared by editing, which also erased where the text came from.
+
+**Decision:** Flag every translated, aligned, or reverted line. A user can confirm a line as it is, which clears the flag and keeps its source.
+
+**Consequences:** Reviewers can focus on flagged lines, and provenance stays honest. A freshly translated song starts fully flagged.
+
+## ADR-012: Retry briefly, and give local models time
+
+**Status:** Accepted, 2026-08
+
+**Context:** Waiting a full minute did not help when Gemini kept returning rate-limit errors; the likely cause was a daily quota. Local reasoning models have the opposite problem: they are slow but still working.
+
+**Decision:** Keep retries short, about seven seconds in total for Gemini. Give a local LLM up to 15 minutes per song and a large token budget, and show elapsed time and the model name meanwhile.
+
+**Consequences:** Quota problems surface quickly. A stuck local model can hold a request for a long time.
+
+## ADR-013: On phones, only the review navigator stays pinned
+
+**Status:** Accepted, 2026-12
+
+**Context:** The editor toolbar wraps into several rows on a narrow screen and would cover much of it, especially with the keyboard open.
+
+**Decision:** Pin the full toolbar from the `sm` breakpoint up. Below it, pin only the one-line review navigator.
+
+**Consequences:** Lyrics stay visible on phones without an extra menu. Reaching other actions means scrolling up.
+
+## ADR-014: Keep documentation living and small
+
+**Status:** Accepted, 2026-12
+
+**Context:** Dated notes per session repeated each other, went stale, and hid the current state.
+
+**Decision:** Maintain a fixed set of undated documents, each answering one question, as described in the [documentation index](README.md).
+
+**Consequences:** There is one place to look and update. Session-level detail is only available in Git history and pull requests.

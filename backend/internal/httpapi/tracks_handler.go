@@ -155,9 +155,8 @@ func (s *Server) handleDeleteTrack(c *gin.Context) {
 }
 
 // PUT /api/tracks/:id/lines/:lineId
-// Milestone 1 scope: manual edits to the original lyric text and/or its
-// timestamp. Translation editing (with suggested_* snapshot + method
-// transition to "manual") is added in Milestone 2.
+// Manual edits to a line. Editing the translation also takes the suggested_*
+// snapshot and sets method to "manual", see UpdateLineRequest.
 func (s *Server) handleUpdateLine(c *gin.Context) {
 	trackID := c.Param("id")
 
@@ -287,7 +286,7 @@ func toLineDTO(l appdb.Line) LineDTO {
 
 // detectLanguage makes a best-effort guess ("ja" or "") by checking whether
 // any line contains Hiragana/Katakana/Kanji characters. Good enough to decide
-// whether to surface the "Romanize" action in the UI (Milestone 2) — not a
+// whether to surface the "Romanize" action in the UI — not a
 // general-purpose language detector.
 func detectLanguage(lines []lrc.Line) string {
 	for _, l := range lines {

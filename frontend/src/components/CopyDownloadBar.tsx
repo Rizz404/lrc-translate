@@ -16,7 +16,7 @@ interface Props {
 }
 
 /**
- * "Skip terjemahan -> langsung copy/download LRC apa adanya" (plan.md #4).
+ * Copy or download the LRC, with or without a translation (docs/decisions.md, ADR-004).
  * Generated entirely client-side from the current editor state — no backend
  * round-trip, so this works even before any translation step runs.
  *

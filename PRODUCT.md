@@ -48,7 +48,7 @@ translation, or a manual edit, and unconfirmed lines are marked for review.
 
 - Search and import from LRCLIB; edit original, translation, romaji, and
   timestamps per line; per-line revert and full track reset.
-- Translate all or selected lines; results cached per provider.
+- Translate all or selected lines.
 - Romanize Japanese with Kagome; official/manual romaji is never overwritten.
 - Import a published translation from a lyric page and align it to the track
   (positional, block-based, or proportional). Imported lines are always marked

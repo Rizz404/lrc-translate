@@ -48,8 +48,8 @@ func main() {
 	// entirely outside this switch (see scrape_handler.go). This is a
 	// startup-time default only, not a runtime fallback — if the active
 	// provider starts failing mid-session (e.g. Gemini's daily quota
-	// exhausted, see docs/backend/fixes-2026-08-25-scrape-alignment.md point
-	// 8, or the local LLM's tunnel going down), recovery is
+	// exhausted, see docs/decisions.md (ADR-007, ADR-012),
+	// or the local LLM's tunnel going down), recovery is
 	// TRANSLATE_PROVIDER=<other provider> + restart, not an automatic retry
 	// with a different provider.
 	var translator httpapi.Translator

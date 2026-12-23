@@ -9,8 +9,8 @@ import { useEditorStore } from "../store/editorStore";
 import { MethodBadge } from "./MethodBadge";
 import { errorMessage } from "../utils/errorMessage";
 // KISS 2026-08-26: ScrapeReference (prev/matched/next + AI chips) disabled,
-// not deleted — see docs/frontend/fixes-2026-08-25-scrape-alignment.md for
-// what it did. Translate now prioritizes Gemini/LibreTranslate over scrape
+// not deleted — see docs/decisions.md (ADR-008) for
+// why. Translate now prioritizes Gemini/LibreTranslate over scrape
 // (backend/cmd/server/main.go), so the amber needs_review border + the
 // disclaimer banner in EditorPage.tsx are the review aid going forward.
 // Uncomment this import + the two usages below to re-enable.
@@ -164,7 +164,7 @@ export function LineRow({ trackId, line }: Props) {
   }
 
   // Debounced autosave for translation edits, so typing doesn't fire a
-  // request per keystroke (plan-extended.md M2).
+  // request per keystroke.
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   function handleTranslationChange(value: string) {
     setTranslation(value);

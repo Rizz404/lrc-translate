@@ -10,13 +10,18 @@ the result as an LRC file.
 - Search LRCLIB and import a synced track.
 - Edit original lyrics, translations, romanization, and timestamps per line,
   with per-line revert and full track reset.
-- Translate all or selected lines with a local OpenAI-compatible LLM, Google
-  Gemini, or LibreTranslate. Results are cached per provider.
+- Translate a whole song with a local OpenAI-compatible LLM, Google Gemini, or
+  LibreTranslate.
 - Romanize Japanese lyrics with the Kagome tokenizer.
 - Import published translations from external lyric pages and align them to
   the track. Imported lines are always marked for review.
 - Copy or download the result as `.lrc`.
 - English and Indonesian user interface.
+
+## Documentation
+
+Product requirements, roadmap, architecture, decisions, and guides for
+development and operations are in [`docs/`](docs/README.md).
 
 ## Architecture
 
@@ -24,7 +29,7 @@ the result as an LRC file.
 Browser (React SPA)
    │  /api/*
    ▼
-Go backend (Gin) ── SQLite (tracks, lines, translation cache)
+Go backend (Gin) ── SQLite (tracks, lines, scraped text)
    ├─ LRCLIB API                      lyrics search and import
    ├─ Local LLM / Gemini / LibreTranslate   translation
    ├─ Kagome + kana                   romanization
@@ -50,17 +55,8 @@ runtime fallback. Both LLM providers use the same prompt, which asks for
 natural, lyric-style translations. `GET /api/health` reports the active
 provider and model.
 
-### Scraping and alignment
-
-Before fetching a page, the backend checks the site's `robots.txt` and
-rejects disallowed URLs. Generic pages use readability-style text
-extraction. Pages from `utatime.com` use a dedicated parser that reads the
-original, translation, and romaji blocks; the frontend can also guess a
-utatime URL from the title and artist, with manual URL input as a fallback.
-
-Alignment uses positional matching when line counts are equal, block-based
-matching when blank-line blocks match, and proportional mapping otherwise.
-Romaji from utatime replaces automatic romanization on aligned lines.
+See [Architecture](docs/architecture.md) for the data model and the translate,
+scrape, and align flows.
 
 ## Technology Stack
 
@@ -90,11 +86,12 @@ docker-compose.yml     Standalone stack (app + LibreTranslate)
 compose.staging.yaml   Managed staging deployment
 compose.production.yaml Managed production deployment
 deploy/smoke.env       Environment for container smoke tests
+docs/                  Product, architecture, development, and operations docs
 ```
 
 ## Prerequisites
 
-- Go 1.26.5 or later (CI uses 1.27.3)
+- Go 1.26.5 or later (CI uses 1.27.5)
 - Node.js with npm (CI uses 26.13.1)
 - [Air](https://github.com/air-verse/air) for `npm run dev` at the repository root
 - Docker or Podman for the standalone stack or a local LibreTranslate
@@ -173,7 +170,7 @@ The backend reads environment variables and, in local development,
 | `METRICS_ADDR` | empty (disabled) | Metrics listener address, for example `:9091` |
 
 The standalone Compose stack also reads `APP_PORT`, `LT_LOAD_ONLY` (default
-`ja,en,id`; do not set it to an empty value), and `LT_THREADS` (default `3`)
+`ja,en,id`), and `LT_THREADS` (default `3`)
 from the root `.env`. See [`.env.example`](.env.example).
 
 Never commit API keys. `.env` files are ignored by Git and excluded from the
@@ -192,7 +189,7 @@ All endpoints are under `/api`.
 | `GET`, `PUT`, `DELETE` | `/tracks/:id` | Read, update, or delete a track |
 | `PUT` | `/tracks/:id/lines/:lineId` | Update a line |
 | `POST` | `/tracks/:id/lines/:lineId/revert` | Revert a line |
-| `POST` | `/tracks/:id/reset` | Reset a track to its imported state |
+| `POST` | `/tracks/:id/reset` | Clear translation and romanization progress |
 | `POST` | `/tracks/:id/translate` | Translate all or selected lines |
 | `POST` | `/tracks/:id/translate/clear` | Remove translations |
 | `POST` | `/tracks/:id/romanize` | Romanize lines |
@@ -202,20 +199,10 @@ All endpoints are under `/api`.
 When enabled, `GET /metrics` on `METRICS_ADDR` exposes
 `http_server_requests_total` and `http_server_request_duration_seconds`.
 
-## Testing
+## Development
 
-```sh
-cd backend
-go test ./...
-```
-
-```sh
-cd frontend
-npm run lint
-npm run build
-```
-
-The frontend has no automated test suite; CI runs lint and build only.
+See [Development](docs/development.md) for checks, tests, conventions, and
+common changes.
 
 ## Container
 
@@ -232,68 +219,11 @@ the `app-data` volume and LibreTranslate models in `libretranslate-data`. The
 image runs as a non-root user and includes a health check on `/api/health`.
 When exposing the stack publicly, place it behind a reverse proxy with HTTPS.
 
-## CI/CD
+## CI/CD and Operations
 
-CI uses the shared workflows from
-[platform-workflows](https://github.com/Rizz404/platform-workflows), pinned to
-`v0.7.1` by commit SHA in [`.github/workflows/ci.yaml`](.github/workflows/ci.yaml).
-
-| Job | Description |
-| --- | --- |
-| Backend | Go formatting, `go vet`, tests, build, and module verification |
-| Frontend | `npm ci`, Oxlint, build, and `npm audit` |
-| Source Security | Trivy secret and dependency scan |
-| PR validation plan | Skips container validation only for reviewed low-risk edits |
-| Container | Image build, Trivy scan, SBOM, smoke test, publish to `docker.io/rizz404/lrc-translate`, signed provenance, release metadata |
-| Build and Test | Required aggregate status check |
-| Delivery | Automatic staging and production deployment with deployment records |
-
-Container validation can be skipped on pull requests that only modify
-`README.md`, `docs/*.md`, frontend `ts`/`tsx`/`css` sources, or Go files in
-`backend/internal/align`, `gemini`, or `httpapi`. Pushes to `main` always run
-the full pipeline.
-
-### Workflow
-
-1. Create a feature branch from `main` and open a pull request.
-2. Wait for the **Build and Test** check to pass.
-3. Squash merge into `main`.
-4. The pipeline publishes the image, deploys it to staging, verifies it, and
-   promotes the same image digest to production.
-
-### Operational workflows
-
-| Workflow | Purpose |
-| --- | --- |
-| Deploy production | Promote the release currently active in staging |
-| Rollback production | Restore the previous verified production release |
-| Synchronize deployment record | Reconcile the record in platform-infra without redeploying |
-
-## Deployment
-
-Staging and production run on a host managed by
-[platform-infra](https://github.com/Rizz404/platform-infra). The deployment
-runtime backs up the SQLite database, applies the release image, verifies
-health, and recovers the previous image on failure. Do not rebuild or restart
-managed containers manually.
-
-| File | Purpose |
-| --- | --- |
-| `compose.staging.yaml` | Application only, bound to `127.0.0.1:${APP_PORT:-18081}`, resource limits, joins the external `lrc-staging-metrics` network |
-| `compose.production.yaml` | Application and LibreTranslate, bound to `127.0.0.1:${APP_PORT:-8081}`, external data volumes and network |
-
-Both files require `APP_IMAGE`. Staging also requires `APP_ENV_FILE`;
-production requires `APP_DATA_VOLUME`, `LIBRETRANSLATE_DATA_VOLUME`, and
-`APP_NETWORK`. These values and the release override are managed on the
-host.
-
-## Monitoring
-
-Staging metrics are scraped by
-[centralized-monitoring-deployment](https://github.com/Rizz404/centralized-monitoring-deployment)
-through the `lrc-staging-metrics` network (alias
-`lrc-translate-staging-metrics`, port `9091`). Production availability is
-checked with an HTTPS probe of `/api/health`.
+Merging to `main` publishes an image, deploys it to staging, and promotes it to
+production automatically. See [Operations](docs/operations.md) for the pipeline,
+rollback, monitoring, and troubleshooting.
 
 ## Related Repositories
 

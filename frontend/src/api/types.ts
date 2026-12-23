@@ -1,7 +1,7 @@
 // Mirrors the JSON shapes returned by the Go backend (see
 // backend/internal/httpapi/dto.go). Maintained by hand since frontend and
-// backend are separate projects (npm vs Go module) — see plan-extended.md
-// "Catatan penting soal shared types".
+// backend are separate projects (npm vs Go module) — see
+// docs/decisions.md (ADR-001).
 
 export type Method = "none" | "mt" | "ai" | "scrape" | "manual";
 export type TrackSource = "lrclib" | "manual";

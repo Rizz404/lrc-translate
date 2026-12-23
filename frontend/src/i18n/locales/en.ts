@@ -120,7 +120,7 @@ export const en = {
   scrape: {
     title: "Find translations on the web (scraping)",
     disclaimer:
-      'Last resort, not the first thing to try - use Translate (Gemini/LibreTranslate) above first. Alignment here is only a position guess, and has paired lines wrongly before without it being obvious per line (each line still looks sensible, it\'s just swapped with the wrong original line - see the bug history in <code>docs/backend/fixes-2026-08-25-scrape-alignment.md</code>). The result is always marked <em>"needs review"</em>, never verified.',
+      'Last resort, not the first thing to try - use Translate (Gemini/LibreTranslate) above first. Alignment here is only a position guess, and has paired lines wrongly before without it being obvious per line (each line still looks sensible, it\'s just swapped with the wrong original line). The result is always marked <em>"needs review"</em>, never verified.',
     auto: "Auto search (utatime.com)",
     align: "Apply Alignment",
     languagePrompt:

@@ -100,7 +100,7 @@ func (s *Server) handleTranslateTrack(c *gin.Context) {
 	// One TranslateBatch call per source-language group, so an LLM backend
 	// sees the whole song (or at least the whole group) together as context
 	// instead of the old one-request-per-line design — see
-	// llmprompt.BuildBatch and docs/backend/fixes-2026-08-31-batch-translate-context.md
+	// llmprompt.BuildBatch and docs/decisions.md (ADR-009)
 	// for why translating each line blind to its neighbors was a problem.
 	for lang, items := range groups {
 		texts := make([]string, len(items))

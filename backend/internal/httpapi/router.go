@@ -118,7 +118,7 @@ func NewRouter(s *Server, allowedOrigin, staticDir string) *gin.Engine {
 		api.POST("/tracks/:id/scrape", s.handleScrapeTrack)
 		api.POST("/tracks/:id/align", s.handleAlignTrack)
 		// KISS 2026-08-26: route disabled, not deleted — see
-		// docs/backend/fixes-2026-08-25-scrape-alignment.md point 6 for what
+		// docs/decisions.md (ADR-008) and ai_reference_handler.go for what
 		// this endpoint does. With translate now prioritizing Gemini/
 		// LibreTranslate over scrape (main.go), and the frontend's
 		// "Bandingkan dengan AI" trigger commented out (EditorPage.tsx),

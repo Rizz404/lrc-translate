@@ -1,6 +1,6 @@
 // Package db defines the GORM models and database connection setup.
 //
-// Portability rules (see plan-extended.md): only plain Go types (string,
+// Portability rules (see docs/decisions.md, ADR-002): only plain Go types (string,
 // int64, bool, time.Time) are used so GORM maps them to native column types
 // per dialect (sqlite/postgres/mysql) without custom `gorm:"type:..."` tags.
 // Track.ID is an app-generated UUID string rather than relying on any
@@ -20,7 +20,7 @@ const (
 	// MethodAI is set by handleTranslateTrack when the active Translator is
 	// an LLM (gemini/localllm) — steered by internal/llmprompt to translate
 	// like a song lyric rather than word-for-word. Originally reserved for a
-	// separate, never-built "Cabang B" endpoint (see plan-extended.md); the
+	// separate, never-built AI endpoint; the
 	// LLM-vs-NMT distinction ended up folded into the one /translate
 	// endpoint instead (see resolvedIsLLM in cmd/server/main.go), so this is
 	// now what actually marks that distinction on a line.
@@ -78,7 +78,7 @@ type Line struct {
 	// target the language the caller asked for, or have no known language.
 	// Lets handleTranslateTrack in "translate from scrape data" mode chain
 	// MT off of this text/language instead of the original lyric, and refuse
-	// a same-language no-op translate (see plan-extended.md).
+	// a same-language no-op translate.
 	TranslationLang string
 	Method          Method `gorm:"default:none"`
 

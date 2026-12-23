@@ -114,7 +114,7 @@ export const id = {
   scrape: {
     title: "Cari terjemahan dari web (scraping)",
     disclaimer:
-      'Opsi terakhir, bukan yang pertama dicoba - pakai Translate (Gemini/LibreTranslate) di atas dulu. Alignment di sini cuma perkiraan posisi, dan pernah salah pasang baris tanpa kelihatan jelas per-baris (baris individual tetap masuk akal, cuma ketuker sama baris asli yang salah - lihat riwayat bug di <code>docs/backend/fixes-2026-08-25-scrape-alignment.md</code>). Hasilnya selalu ditandai <em>"perlu dicek"</em>, bukan hasil verifikasi.',
+      'Opsi terakhir, bukan yang pertama dicoba - pakai Translate (Gemini/LibreTranslate) di atas dulu. Alignment di sini cuma perkiraan posisi, dan pernah salah pasang baris tanpa kelihatan jelas per-baris (baris individual tetap masuk akal, cuma ketuker sama baris asli yang salah). Hasilnya selalu ditandai <em>"perlu dicek"</em>, bukan hasil verifikasi.',
     auto: "Cari otomatis (utatime.com)",
     align: "Terapkan Alignment",
     languagePrompt:

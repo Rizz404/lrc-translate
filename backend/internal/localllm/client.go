@@ -34,7 +34,7 @@ type Client struct {
 	// doc comment), but that one request still has to finish generating
 	// every line's worth of content — and hidden reasoning — before
 	// returning, which routinely runs past 120s on constrained local
-	// hardware. See docs/backend/fixes-2026-08-31-batch-translate-context.md.
+	// hardware. See docs/decisions.md (ADR-009, ADR-012).
 	httpBatch *http.Client
 }
 

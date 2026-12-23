@@ -1,7 +1,7 @@
 // Package lrc parses and formats LRC (synced lyrics) text.
 //
-// This is a pure, side-effect-free package by design (see plan-extended.md
-// milestone M1) so it can be unit tested without any network or DB access.
+// This is a pure, side-effect-free package by design so it can be
+// unit tested without any network or DB access.
 package lrc
 
 import (
