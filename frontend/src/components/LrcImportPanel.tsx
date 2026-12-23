@@ -9,16 +9,18 @@ import { useEditorStore } from "../store/editorStore";
 import { errorMessage } from "../utils/errorMessage";
 import { MAX_INSTRUCTIONS, TARGET_LANGUAGES } from "../utils/languages";
 
-/** Roughly maxLRCBytes in backend/internal/httpapi/tracks_handler.go. */
-const MAX_FILE_BYTES = 200 * 1024;
-const TIMESTAMP_RE = /\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]/;
+// maxLRCBytes and maxLRCLines in backend/internal/httpapi/tracks_handler.go.
+// Checked here too so the message is in the user's language.
+const MAX_BYTES = 200 * 1024;
+const MAX_LINES = 500;
+const TIMESTAMP_RE = /\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]/g;
 
 function readTag(lrc: string, tag: "ti" | "ar"): string {
   return lrc.match(new RegExp(`^\\s*\\[${tag}:([^\\]\\r\\n]*)\\]`, "im"))?.[1].trim() ?? "";
 }
 
 const FIELD =
-  "w-full rounded-lg border border-neutral-800 bg-neutral-900/70 px-3 py-2 text-sm text-neutral-100 outline-none transition-colors placeholder:text-neutral-500 focus:border-primary-500/60 focus:ring-2 focus:ring-primary-500/40";
+  "tap w-full rounded-lg border border-neutral-800 bg-neutral-900/70 px-3 py-2 text-sm text-neutral-100 outline-none transition-colors placeholder:text-neutral-500 focus:border-primary-500/60 focus:ring-2 focus:ring-primary-500/40";
 
 /** Turns LRC text the user already has into a track, optionally translating it right away. */
 export function LrcImportPanel() {
@@ -46,7 +48,7 @@ export function LrcImportPanel() {
     const file = e.target.files?.[0];
     e.target.value = ""; // so picking the same file again fires change
     if (!file) return;
-    if (file.size > MAX_FILE_BYTES) {
+    if (file.size > MAX_BYTES) {
       setInputError(t("lrcImport.tooLarge"));
       return;
     }
@@ -59,12 +61,17 @@ export function LrcImportPanel() {
   }
 
   function submit(translate: boolean) {
-    if (!TIMESTAMP_RE.test(lrc)) {
-      setInputError(t("lrcImport.noTimestamps"));
-      return;
-    }
-    setInputError(null);
-    importMutation.mutate(translate);
+    // Each timestamp becomes one line.
+    const lineCount = lrc.match(TIMESTAMP_RE)?.length ?? 0;
+    const problem = !lineCount
+      ? t("lrcImport.noTimestamps")
+      : new Blob([lrc]).size > MAX_BYTES
+        ? t("lrcImport.tooLarge")
+        : lineCount > MAX_LINES
+          ? t("lrcImport.tooManyLines")
+          : null;
+    setInputError(problem);
+    if (!problem) importMutation.mutate(translate);
   }
 
   const error = inputError ?? (importMutation.isError ? errorMessage(importMutation.error, t) : null);
@@ -157,7 +164,7 @@ export function LrcImportPanel() {
         <button
           type="submit"
           disabled={importMutation.isPending || !lrc.trim()}
-          className="inline-flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white shadow-md shadow-primary-600/20 transition-colors hover:bg-primary-500 disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:shadow-none"
+          className="tap inline-flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white shadow-md shadow-primary-600/20 transition-colors hover:bg-primary-500 disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:shadow-none"
         >
           {importMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Languages className="size-4" />}
           {t("lrcImport.createAndTranslate")}
@@ -166,7 +173,7 @@ export function LrcImportPanel() {
           type="button"
           onClick={() => submit(false)}
           disabled={importMutation.isPending || !lrc.trim()}
-          className="rounded-lg border border-neutral-800 bg-neutral-900/60 px-4 py-2 text-sm font-medium text-neutral-300 transition-colors hover:border-neutral-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+          className="tap rounded-lg border border-neutral-800 bg-neutral-900/60 px-4 py-2 text-sm font-medium text-neutral-300 transition-colors hover:border-neutral-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
         >
           {t("lrcImport.createOnly")}
         </button>

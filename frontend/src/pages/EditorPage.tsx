@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
 import { motion, useReducedMotion } from "motion/react";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, ArrowLeft, Eraser, Loader2, RotateCcw } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Loader2, RotateCcw } from "lucide-react";
 // Sparkles dropped from the import above — it was only used by the
 // "Bandingkan dengan AI" button, commented out below (KISS 2026-08-26).
 import { api, ApiError } from "../api/client";
@@ -55,11 +55,6 @@ export function EditorPage() {
     window.scrollTo(0, 0);
   }, []);
 
-  // Remounting ScrapePanel via a key wipes its internal useState/useMutation
-  // state (search results, resolved URL, raw text, alignment status) without
-  // touching any already-applied line data — same effect a browser refresh
-  // has on that panel today, just without losing the rest of the editor.
-  const [scrapeResetKey, setScrapeResetKey] = useState(0);
   const [reviewPos, setReviewPos] = useState(-1);
   const reduceMotion = useReducedMotion();
 
@@ -145,7 +140,7 @@ export function EditorPage() {
     <div className="mx-auto min-h-svh max-w-3xl px-4 pt-8 pb-20">
       <button
         onClick={() => navigate("/")}
-        className="mb-4 inline-flex items-center gap-1.5 text-sm text-neutral-500 transition-colors hover:text-neutral-300"
+        className="tap mb-4 inline-flex items-center gap-1.5 text-sm text-neutral-500 transition-colors hover:text-neutral-300"
       >
         <ArrowLeft className="size-4" />
         {t("editor.back")}
@@ -235,7 +230,7 @@ export function EditorPage() {
                 {t("editor.reviewHint")}
               </p>
               <details className="text-warning-300/80">
-                <summary className="w-fit cursor-pointer underline decoration-dotted underline-offset-2">
+                <summary className="tap w-fit cursor-pointer content-center underline decoration-dotted underline-offset-2">
                   {t("editor.reviewWhy")}
                 </summary>
                 <p className="mt-1 max-w-prose">{t("editor.reviewExplain")}</p>
@@ -298,15 +293,7 @@ export function EditorPage() {
       {/* Below the lines on purpose: importing a published translation is the
           last resort, see docs/decisions.md (ADR-008). */}
       <div className="mt-8">
-        <ScrapePanel key={scrapeResetKey} trackId={track.id} />
-        <button
-          onClick={() => setScrapeResetKey((k) => k + 1)}
-          title={t("editor.resetScrapeTitle")}
-          className="tap mt-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-neutral-500 transition-colors hover:bg-neutral-900/60 hover:text-neutral-300"
-        >
-          <Eraser className="size-3.5" />
-          {t("editor.resetScrape")}
-        </button>
+        <ScrapePanel trackId={track.id} />
       </div>
     </div>
   );

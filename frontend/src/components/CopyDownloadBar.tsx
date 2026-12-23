@@ -91,7 +91,7 @@ export function CopyDownloadBar({ track }: Props) {
       <motion.button
         whileTap={{ scale: 0.95 }}
         onClick={handleCopy}
-        className="inline-flex items-center gap-2 rounded-lg border border-neutral-800 bg-neutral-900/60 px-3.5 py-2 text-sm font-medium text-neutral-300 transition-colors hover:border-neutral-700 hover:text-white"
+        className="tap inline-flex items-center gap-2 rounded-lg border border-neutral-800 bg-neutral-900/60 px-3.5 py-2 text-sm font-medium text-neutral-300 transition-colors hover:border-neutral-700 hover:text-white"
       >
         {copied ? <Check className="size-4 text-success-400" /> : <Copy className="size-4" />}
         {copied ? t("copyBar.copied") : t("copyBar.copy")}
@@ -103,7 +103,7 @@ export function CopyDownloadBar({ track }: Props) {
       <motion.button
         whileTap={{ scale: 0.95 }}
         onClick={handleDownload}
-        className="inline-flex items-center gap-2 rounded-lg border border-neutral-800 bg-neutral-900/60 px-3.5 py-2 text-sm font-medium text-neutral-300 transition-colors hover:border-neutral-700 hover:text-white"
+        className="tap inline-flex items-center gap-2 rounded-lg border border-neutral-800 bg-neutral-900/60 px-3.5 py-2 text-sm font-medium text-neutral-300 transition-colors hover:border-neutral-700 hover:text-white"
       >
         <Download className="size-4" />
         {t("copyBar.download")}
@@ -113,7 +113,7 @@ export function CopyDownloadBar({ track }: Props) {
         onClick={() => setOptionsOpen((v) => !v)}
         title={t("copyBar.options")}
         aria-label={t("copyBar.options")}
-        className={`inline-flex items-center justify-center rounded-lg border px-2.5 py-2 text-sm font-medium transition-colors ${
+        className={`tap inline-flex items-center justify-center rounded-lg border px-2.5 py-2 text-sm font-medium transition-colors ${
           optionsOpen
             ? "border-primary-500/50 bg-primary-500/10 text-primary-300"
             : "border-neutral-800 bg-neutral-900/60 text-neutral-300 hover:border-neutral-700 hover:text-white"

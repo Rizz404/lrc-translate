@@ -21,7 +21,7 @@ export function RecentTracks() {
             key={track.id}
             className="flex items-center rounded-xl border border-neutral-800/80 bg-neutral-900/50 transition-colors hover:border-primary-500/40"
           >
-            <Link to={`/track/${track.id}`} className="min-w-0 flex-1 px-3.5 py-2.5">
+            <Link to={`/track/${track.id}`} className="tap min-w-0 flex-1 content-center px-3.5 py-2.5">
               <span className="block truncate text-sm font-medium text-neutral-100">{track.title}</span>
               {track.artist && <span className="block truncate text-xs text-neutral-500">{track.artist}</span>}
             </Link>

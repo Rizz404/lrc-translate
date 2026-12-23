@@ -117,12 +117,12 @@ export const en = {
       "Translating with a local LLM{{model}} - the longer the song, the longer it takes (can be several minutes for a full song).",
     captionGemini: "Translating with Gemini{{model}}…",
     captionDefault: "Translating…",
-    result_one: "{{count}} line translated · done in {{elapsed}}",
-    result_other: "{{count}} lines translated · done in {{elapsed}}",
+    result_one: "{{count}} line translated · done in {{elapsed}}.",
+    result_other: "{{count}} lines translated · done in {{elapsed}}.",
     resultWithFailed_one:
-      "{{count}} line translated, {{failed}} failed · done in {{elapsed}}",
+      "{{count}} line translated, {{failed}} failed · done in {{elapsed}}.",
     resultWithFailed_other:
-      "{{count}} lines translated, {{failed}} failed · done in {{elapsed}}",
+      "{{count}} lines translated, {{failed}} failed · done in {{elapsed}}.",
     errorAfter: "{{message}} (after {{elapsed}})",
     cleared_one: "Translation cleared on {{count}} line",
     cleared_other: "Translation cleared on {{count}} lines",
@@ -169,7 +169,8 @@ export const en = {
     createAndTranslate: "Create & translate",
     createOnly: "Create without translating",
     noTimestamps: "No timestamps found. Each line should look like [00:12.34]lyrics.",
-    tooLarge: "This file is too large. The limit is 200 KB.",
+    tooLarge: "This LRC is too large. The limit is 200 KB.",
+    tooManyLines: "This LRC has too many lines. The limit is 500.",
     notUtf8: "Can't read this file. Save it as UTF-8 text, or paste the lyrics instead.",
   },
 

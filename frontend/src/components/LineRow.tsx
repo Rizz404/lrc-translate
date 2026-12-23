@@ -106,7 +106,12 @@ export function LineRow({ trackId, line }: Props) {
     setLyric(usingRomanized ? line.romanized : line.original);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [usingRomanized, line.romanized, line.original]);
-  useEffect(() => setTranslation(line.translation), [line.translation]);
+  // Pending autosave of the translation; null when nothing is being typed.
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Text still waiting to be saved wins over a translation arriving meanwhile.
+  useEffect(() => {
+    if (debounceRef.current === null) setTranslation(line.translation);
+  }, [line.translation]);
 
   const updateMutation = useMutation({
     mutationFn: (body: {
@@ -164,11 +169,11 @@ export function LineRow({ trackId, line }: Props) {
 
   // Debounced autosave for translation edits, so typing doesn't fire a
   // request per keystroke.
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   function handleTranslationChange(value: string) {
     setTranslation(value);
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
+      debounceRef.current = null;
       if (value !== line.translation) updateMutation.mutate({ translation: value });
     }, AUTOSAVE_DEBOUNCE_MS);
   }
@@ -198,7 +203,7 @@ export function LineRow({ trackId, line }: Props) {
         onChange={(e) => setTimestamp(e.target.value)}
         onBlur={saveLyricIfChanged}
         aria-label={t("line.timestampLabel")}
-        className="h-fit w-[92px] shrink-0 pointer-coarse:w-30 self-start rounded-lg border border-transparent bg-neutral-800/60 px-2 py-2.5 text-center font-mono text-xs text-neutral-400 outline-none transition-colors hover:border-neutral-700 focus:border-primary-500/50 focus:text-neutral-200 focus:ring-2 focus:ring-primary-500/40"
+        className="tap h-fit w-[92px] shrink-0 pointer-coarse:w-30 self-start rounded-lg border border-transparent bg-neutral-800/60 px-2 py-2.5 text-center font-mono text-xs text-neutral-400 outline-none transition-colors hover:border-neutral-700 focus:border-primary-500/50 focus:text-neutral-200 focus:ring-2 focus:ring-primary-500/40"
       />
 
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -209,7 +214,7 @@ export function LineRow({ trackId, line }: Props) {
           onBlur={saveLyricIfChanged}
           aria-label={t("line.lyricLabel")}
           rows={1}
-          className={`w-full resize-none overflow-hidden rounded-lg bg-neutral-800/30 px-3 py-2.5 leading-snug text-neutral-100 outline-none transition-colors placeholder:text-neutral-500 hover:bg-neutral-800/50 focus:bg-neutral-800/70 focus:ring-2 focus:ring-primary-500/40 ${AUTOSIZE_CLASS}`}
+          className={`tap w-full resize-none overflow-hidden rounded-lg bg-neutral-800/30 px-3 py-2.5 leading-snug text-neutral-100 outline-none transition-colors placeholder:text-neutral-500 hover:bg-neutral-800/50 focus:bg-neutral-800/70 focus:ring-2 focus:ring-primary-500/40 ${AUTOSIZE_CLASS}`}
         />
 
         {/* KISS 2026-08-26: disabled, see import comment above.
@@ -226,7 +231,7 @@ export function LineRow({ trackId, line }: Props) {
             value={translation}
             onChange={(e) => handleTranslationChange(e.target.value)}
             rows={1}
-            className={`min-w-0 flex-1 resize-none overflow-hidden rounded-lg bg-neutral-800/40 px-3 py-2 leading-snug text-sm text-neutral-300 outline-none transition-colors placeholder:text-neutral-500 hover:bg-neutral-800/60 focus:bg-neutral-800/80 focus:ring-2 focus:ring-primary-500/40 ${AUTOSIZE_CLASS}`}
+            className={`tap min-w-0 flex-1 resize-none overflow-hidden rounded-lg bg-neutral-800/40 px-3 py-2 leading-snug text-sm text-neutral-300 outline-none transition-colors placeholder:text-neutral-500 hover:bg-neutral-800/60 focus:bg-neutral-800/80 focus:ring-2 focus:ring-primary-500/40 ${AUTOSIZE_CLASS}`}
           />
           <div className="flex shrink-0 items-center gap-2 self-start sm:self-auto">
             {/* "scrape" badge dropped entirely — redundant with the amber

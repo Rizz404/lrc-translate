@@ -112,9 +112,9 @@ export const id = {
       "Menerjemahkan pakai LLM lokal{{model}} - makin panjang lagunya, makin lama (bisa beberapa menit untuk lagu penuh).",
     captionGemini: "Menerjemahkan pakai Gemini{{model}}…",
     captionDefault: "Menerjemahkan…",
-    result_other: "{{count}} baris diterjemahkan · selesai dalam {{elapsed}}",
+    result_other: "{{count}} baris diterjemahkan · selesai dalam {{elapsed}}.",
     resultWithFailed_other:
-      "{{count}} baris diterjemahkan, {{failed}} gagal · selesai dalam {{elapsed}}",
+      "{{count}} baris diterjemahkan, {{failed}} gagal · selesai dalam {{elapsed}}.",
     errorAfter: "{{message}} (setelah {{elapsed}})",
     cleared_other: "{{count}} baris dihapus translation-nya",
   },
@@ -154,7 +154,8 @@ export const id = {
     createAndTranslate: "Buat & terjemahkan",
     createOnly: "Buat tanpa terjemahan",
     noTimestamps: "Timestamp tidak ditemukan. Tiap baris harus seperti [00:12.34]lirik.",
-    tooLarge: "File terlalu besar. Maksimal 200 KB.",
+    tooLarge: "LRC terlalu besar. Maksimal 200 KB.",
+    tooManyLines: "Baris LRC terlalu banyak. Maksimal 500.",
     notUtf8: "File tidak bisa dibaca. Simpan sebagai teks UTF-8, atau paste liriknya.",
   },
 

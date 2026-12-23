@@ -3,13 +3,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Languages, Loader2, RefreshCw, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Languages, Loader2, MessageSquareText, RefreshCw, Trash2 } from "lucide-react";
 import { api } from "../api/client";
 import { useEditorStore } from "../store/editorStore";
 import { errorMessage } from "../utils/errorMessage";
 import { MAX_INSTRUCTIONS, TARGET_LANGUAGES } from "../utils/languages";
 import { formatElapsed, useElapsedSeconds } from "../hooks/useElapsedSeconds";
-import type { HealthResponse, Line, TranslateSource } from "../api/types";
+import type { HealthResponse, Line, TranslateRequest, TranslateSource } from "../api/types";
 
 interface Props {
   trackId: string;
@@ -101,19 +101,21 @@ export function TranslatePanel({ trackId }: Props) {
   const notConfigured = healthQuery.data?.translate_provider === "";
 
   const translateMutation = useMutation({
-    mutationFn: (lineIds?: number[]) =>
-      api.translateTrack(trackId, {
-        target_lang: targetLang,
-        source: effectiveSource,
-        instructions: instructions.trim() || undefined,
-        line_ids: lineIds,
-      }),
+    mutationFn: (request: TranslateRequest) => api.translateTrack(trackId, request),
     onSuccess: (resp) => {
       for (const line of resp.lines) patchLine(line.id, line);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["translation-logs", trackId] }),
   });
   const translateElapsed = useElapsedSeconds(translateMutation.isPending);
+
+  function translate() {
+    translateMutation.mutate({
+      target_lang: targetLang,
+      source: effectiveSource,
+      instructions: instructions.trim() || undefined,
+    });
+  }
 
   const clearMutation = useMutation({
     mutationFn: () => api.clearTranslation(trackId),
@@ -128,7 +130,7 @@ export function TranslatePanel({ trackId }: Props) {
     if (!requested) return;
     const id = setTimeout(() => {
       requestTranslate(null);
-      if (!blockedReason) translateMutation.mutate(undefined);
+      if (!blockedReason) translate();
     }, 0);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -165,7 +167,7 @@ export function TranslatePanel({ trackId }: Props) {
         value={targetLang}
         onChange={(e) => setTargetLang(e.target.value)}
         aria-label={t("translate.targetLabel")}
-        className="rounded-lg border border-neutral-800 bg-neutral-900/60 px-3 py-2 text-sm text-neutral-300 transition-colors hover:border-neutral-700 focus:border-primary-500/50"
+        className="tap rounded-lg border border-neutral-800 bg-neutral-900/60 px-3 py-2 text-sm text-neutral-300 transition-colors hover:border-neutral-700 focus:border-primary-500/50"
       >
         {TARGET_LANGUAGES.map((l) => {
           const disabled =
@@ -191,7 +193,7 @@ export function TranslatePanel({ trackId }: Props) {
             : "border-neutral-800 bg-neutral-900/60 text-neutral-300 hover:border-neutral-700 hover:text-white"
         }`}
       >
-        <SlidersHorizontal className="size-4" />
+        <MessageSquareText className="size-4" />
       </button>
 
       {blockedReason ? (
@@ -223,9 +225,9 @@ export function TranslatePanel({ trackId }: Props) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           whileTap={{ scale: 0.95 }}
-          onClick={() => translateMutation.mutate(undefined)}
+          onClick={translate}
           disabled={translateMutation.isPending || notConfigured}
-          className="inline-flex items-center gap-2 rounded-lg bg-primary-600 px-3.5 py-2 text-sm font-medium text-white shadow-md shadow-primary-600/20 transition-colors hover:bg-primary-500 disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:shadow-none"
+          className="tap inline-flex items-center gap-2 rounded-lg bg-primary-600 px-3.5 py-2 text-sm font-medium text-white shadow-md shadow-primary-600/20 transition-colors hover:bg-primary-500 disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:shadow-none"
         >
           {translateMutation.isPending ? (
             <>
@@ -243,8 +245,14 @@ export function TranslatePanel({ trackId }: Props) {
 
       {failed.length > 0 && !translateMutation.isPending && !blockedReason && (
         <button
-          onClick={() => translateMutation.mutate(failed.map((f) => f.line_id))}
-          className="inline-flex items-center gap-2 rounded-lg border border-warning-500/40 bg-warning-500/10 px-3 py-2 text-sm font-medium text-warning-300 transition-colors hover:bg-warning-500/20"
+          // Same settings as the failed run, even if the controls changed since.
+          onClick={() =>
+            translateMutation.mutate({
+              ...translateMutation.variables!,
+              line_ids: failed.map((f) => f.line_id),
+            })
+          }
+          className="tap inline-flex items-center gap-2 rounded-lg border border-warning-500/40 bg-warning-500/10 px-3 py-2 text-sm font-medium text-warning-300 transition-colors hover:bg-warning-500/20"
         >
           <RefreshCw className="size-4" />
           {t("translate.retryFailed", { count: failed.length })}
@@ -258,7 +266,7 @@ export function TranslatePanel({ trackId }: Props) {
           maxLength={MAX_INSTRUCTIONS}
           aria-label={t("translate.instructionsLabel")}
           placeholder={t("translate.instructionsPlaceholder")}
-          className="w-full basis-full rounded-lg border border-neutral-800 bg-neutral-900/70 px-3 py-2 text-sm text-neutral-200 outline-none transition-colors placeholder:text-neutral-500 focus:border-primary-500/50 focus:ring-2 focus:ring-primary-500/40"
+          className="tap w-full basis-full rounded-lg border border-neutral-800 bg-neutral-900/70 px-3 py-2 text-sm text-neutral-200 outline-none transition-colors placeholder:text-neutral-500 focus:border-primary-500/50 focus:ring-2 focus:ring-primary-500/40"
         />
       )}
 
