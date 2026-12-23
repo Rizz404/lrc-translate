@@ -54,6 +54,8 @@ type Server struct {
 
 	runsMu sync.Mutex
 	runs   map[string]*translateRun // latest run of each kind by track, see translateRun.key
+	// reviews is how many AI reviews are running, guarded by runsMu.
+	reviews int
 }
 
 // DefaultTranslateTimeout leaves a slow model room without letting a stuck one

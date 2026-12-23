@@ -255,6 +255,7 @@ Used for search results and recent songs. The whole song area is the target, wit
 
 ### Lyric line (signature)
 - **Timestamp:** above the lyric in both states, in small muted mono (0.875rem, Muted Text), so the lyric stays dominant. An empty line has it beside its music note.
+- **Doubtful:** a line the AI reviewer doubts has a warning icon and the word "Doubtful" in Brass beside its timestamp. The reason appears only in the open line, under the text. The dotted underline stays, because the line is still unchecked.
 - **Closed:** the whole line is one plain button. The translation sits below the lyric, or beside it from 1024px. An empty line shows a small music note.
 - **Open:** the same text becomes editable on a Raised Plum surface. Font, size, line height, and padding stay the same, and the page scroll is corrected so the tapped line does not move. Fields grow with their text and have no border.
 - **Actions:** the source of the translation, save status, timestamp field, and line actions appear only while open. One line is open at a time.
@@ -266,7 +267,7 @@ Pinned on every screen size. Back is on the left, and shows only its icon below 
 After copying, the button shows a check and "Copied" for a moment. If copying fails, a short Coral message appears below it on Raised Plum.
 
 ### Bottom bar
-Pinned, flat, and full width, with its content aligned to the page. Closed, it is one row: the unchecked count with previous and next, and Translate, which fills the row on phones when there is nothing to count. Once every line is checked, it says so. The count uses the same dotted underline as the lines.
+Pinned, flat, and full width, with its content aligned to the page. Closed, it is one row: the unchecked count with previous and next, and Translate, which fills the row on phones when there is nothing to count. Once every line is checked, it says so. The count uses the same dotted underline as the lines. It names how many are doubtful, and the arrows visit those first.
 
 Translation settings stay closed until Translate is tapped, for a new song too. On phones each label sits beside its field.
 

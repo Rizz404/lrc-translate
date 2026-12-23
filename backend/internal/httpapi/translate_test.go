@@ -23,14 +23,19 @@ import (
 )
 
 type fakeAI struct {
-	err      error
-	hook     func()
-	calls    int
-	gotLines []string
-	hints    llmprompt.Hints
-	answer   string        // what Complete returns
-	prompt   string        // what Complete was asked
-	timeLeft time.Duration // 0 when the call had no deadline
+	err          error
+	hook         func()
+	calls        int
+	gotLines     []string
+	hints        llmprompt.Hints
+	answer       string // what Complete returns
+	prompt       string // what Complete was asked
+	reviews      int
+	reviewAnswer string
+	reviewPrompt string
+	reviewErr    error
+	reviewHook   func()
+	timeLeft     time.Duration // 0 when the call had no deadline
 }
 
 func (f *fakeAI) Translate(context.Context, string, string, string) (string, error) {
@@ -57,6 +62,17 @@ func (f *fakeAI) TranslateBatch(ctx context.Context, lines []string, _, _ string
 }
 
 func (f *fakeAI) Complete(_ context.Context, prompt string) (string, error) {
+	if strings.Contains(prompt, "You REVIEW") {
+		f.reviews++
+		f.reviewPrompt = prompt
+		if f.reviewHook != nil {
+			f.reviewHook()
+		}
+		if f.reviewAnswer == "" {
+			return "[]", f.reviewErr
+		}
+		return f.reviewAnswer, f.reviewErr
+	}
 	f.calls++
 	f.prompt = prompt
 	if f.hook != nil {
@@ -136,7 +152,7 @@ func waitForRun(t *testing.T, h http.Handler, trackID, runID string) TranslateRu
 		if run.ID != runID {
 			t.Fatalf("got run %q, want %q", run.ID, runID)
 		}
-		if run.Status == "finished" {
+		if run.Status == "finished" && run.Review != reviewRunning {
 			return run
 		}
 		time.Sleep(5 * time.Millisecond)

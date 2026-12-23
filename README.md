@@ -14,6 +14,8 @@ exports the result as an LRC file.
 - Translate a whole song with a local OpenAI-compatible LLM, with Google Gemini
   as the fallback. Add optional style instructions, retry failed lines, and see
   the history of each run. Lines you edited are never overwritten.
+- A second AI pass marks doubtful lines, so you can check those first. It never
+  changes text.
 - Romanize Japanese lyrics with the Kagome tokenizer.
 - Advanced: import published translations from external lyric pages and align
   them to the track. Imported lines are always marked for review.

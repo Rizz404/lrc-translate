@@ -48,6 +48,16 @@ type LineDTO struct {
 	// and LineScrapeContextsDTO. Nil until this line has gone through a
 	// scrape+align at least once.
 	ScrapeContext *LineScrapeContextsDTO `json:"scrape_context,omitempty"`
+	// Review is the AI reviewer's doubt. Only sent with a whole track and with
+	// a translation run.
+	Review *LineReviewDTO `json:"review,omitempty"`
+}
+
+// LineReviewDTO is why the AI reviewer doubts a line. It applies only while the
+// line still has Translation.
+type LineReviewDTO struct {
+	Reason      string `json:"reason"`
+	Translation string `json:"translation"`
 }
 
 // LineScrapeContextDTO is one field's (Translation's or Romanized's) raw
@@ -213,6 +223,9 @@ type TranslateRunDTO struct {
 	SkippedManual int `json:"skipped_manual,omitempty"`
 	// SkippedChanged counts lines edited while the AI was still working.
 	SkippedChanged int `json:"skipped_changed,omitempty"`
+	// Review is "running", "done", or "failed": the second AI request that
+	// marks doubtful lines, made after Status is "finished".
+	Review string `json:"review,omitempty"`
 }
 
 // TranslationAttempt is one model that failed during a run.

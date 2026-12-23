@@ -271,3 +271,14 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 **Decision:** Pin the export actions at the top and one bar at the bottom on every screen size. The bottom bar is one row: the unchecked count with its arrows, and Translate. Translation settings stay closed until Translate is tapped. Progress and a successful result take the place of the count for a moment. A blocked or failed translation gets an extra row that says why.
 
 **Consequences:** Lyrics stay visible. Translating a new song takes one more tap, and a success message can be missed, though the history keeps the run.
+
+## ADR-026: The AI reviewer only marks lines
+
+**Status:** Accepted, 2026-12
+
+**Context:** A translated song starts fully unchecked (ADR-011), so a real mistake looks like every other line. A second model pass can point at the likely ones, but it is wrong sometimes too.
+
+**Decision:** After a translation, one more request reads the originals and the results, and names doubtful lines with a short reason in the target language. It never changes text and never marks a line as checked. It runs after the translation is reported, with its own limit of four at a time, and its failure affects nothing else. The doubts are kept in the second database file, tied to the text that was reviewed, so they disappear once the line changes.
+
+**Consequences:** Reviewers start with the riskiest lines. Every translation costs one more request and sends the lyrics again. A line without a doubt is not thereby correct. The doubts share the history file, so they are not part of the deployment backup, and the main schema stays unchanged (ADR-020).
+

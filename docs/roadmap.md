@@ -35,12 +35,10 @@ Separate features, in this order. Measure each with [`cmd/eval`](development.md#
 
 | ID | Work | Done when |
 | --- | --- | --- |
-| RM-41 | AI reviewer: after a translation, a second request reads the original and the result, and marks doubtful lines with a short reason. | Doubtful lines can be stepped through first. Other lines stay unchecked, the reviewer never changes text, and its failure does not affect the translation. |
 | RM-42 | Retrieval (RAG): find earlier corrections of similar lines with embeddings, and send the best few as examples. | RM-40 compares results with and without retrieval. Translation still works when retrieval fails or finds nothing. |
 | RM-43 | Revision assistant: the user describes a change, such as "make the chorus more poetic". The AI uses tools to read and search the lines, then proposes changes. | Nothing is saved until the user accepts a line. Rejected and untouched lines stay the same, and an edit made meanwhile wins. |
 | RM-44 | AI monitoring: duration, failures, fallbacks, tokens, and cost per model over time. | Figures come from real runs, unknown token counts or costs are shown as unknown, and no lyrics or keys are stored. |
 
-- **RM-41:** measure how many real mistakes it finds and how many good lines it marks. It adds one request per translation.
 - **RM-42:** see [ADR-023](decisions.md#adr-023-retrieval-uses-only-corrections-the-owner-approved). A correction is a line where the stored AI suggestion and the manual translation differ. The owner lists and approves corrections with a command on the server; nothing is approved by default. Match the language pair, treat examples as data and not as instructions, and never use the evaluation songs as examples. Start with a similarity search in the server over SQLite data; a separate vector database is not needed at this size.
 - **RM-43:** the AI gets only tools that read lines and propose changes, never one that saves. Limit the steps, time, and tokens per request, and treat lyrics as data and not as instructions. Check that each configured model supports tool calling. This is a panel in the editor, not a general chat.
 - **RM-44:** a public page in the app, see [ADR-024](decisions.md#adr-024-ai-monitoring-is-public-and-shows-totals-only). Build on the existing translation history. It keeps a limited number of runs, so longer periods need separate totals. A gateway may report a cost of 0 for subscription models, and may hide which model answered.

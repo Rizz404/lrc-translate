@@ -80,6 +80,8 @@ go run ./cmd/eval -models model-a,model-b -judge model-c   # two models side by 
 go run ./cmd/eval -compare eval-runs/<earlier>.json        # after changing the prompt
 ```
 
+`-review model` measures the AI reviewer instead: it shows the reviewer the reference translations with the deliberate mistakes of each song (`mistake` in its file) put in, and counts the mistakes found and the good lines marked. One request per song.
+
 Other flags: `-songs`, `-instructions`, `-out`, `-timeout`. A model that no provider lists is asked at the first provider.
 
 | Column | Meaning |

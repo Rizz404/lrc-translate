@@ -49,15 +49,16 @@ func Open(cfgDriver, dsn string) (*gorm.DB, error) {
 // translationLogFile sits next to the main database.
 const translationLogFile = "translation-logs.sqlite"
 
-// OpenTranslationLogs opens the run history. It has its own file so the schema
-// of the main database stays as it is, see docs/decisions.md (ADR-020).
+// OpenTranslationLogs opens the second database: the run history and other data
+// about AI results. It has its own file so the schema of the main database
+// stays as it is, see docs/decisions.md (ADR-020).
 func OpenTranslationLogs(dsn string) (*gorm.DB, error) {
 	path, _, _ := strings.Cut(strings.TrimPrefix(dsn, "file:"), "?")
 	gdb, err := open(sqlite.Open(filepath.Join(filepath.Dir(path), translationLogFile)))
 	if err != nil {
 		return nil, fmt.Errorf("open translation logs: %w", err)
 	}
-	if err := gdb.AutoMigrate(&TranslationLog{}); err != nil {
+	if err := gdb.AutoMigrate(&TranslationLog{}, &LineReview{}); err != nil {
 		if sqlDB, dbErr := gdb.DB(); dbErr == nil {
 			sqlDB.Close()
 		}

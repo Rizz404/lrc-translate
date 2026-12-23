@@ -7,15 +7,15 @@
   "reference_status": "draft",
   "lines": [
     { "text": "雨上がりの駅で君を待ってた", "reference": "Di stasiun selepas hujan, aku menunggumu" },
-    { "text": "傘はもう閉じたままで", "reference": "Dengan payung yang sudah lama terlipat" },
+    { "text": "傘はもう閉じたままで", "reference": "Dengan payung yang sudah lama terlipat", "mistake": "Sambil membuka payungku lebar-lebar" },
     { "text": "言いたいことは山ほどあるのに", "reference": "Padahal begitu banyak yang ingin kukatakan" },
-    { "text": "口を開けば天気の話", "reference": "Tapi yang terucap hanya soal cuaca" },
+    { "text": "口を開けば天気の話", "reference": "Tapi yang terucap hanya soal cuaca", "mistake": "Aku malas membicarakan cuaca" },
     { "text": "ねえ、気づいてよ", "reference": "Hei, sadarlah" },
     { "text": "この胸の音に", "reference": "Akan debar di dadaku ini" },
     { "text": "虹が消えるまで", "reference": "Sampai pelangi itu memudar" },
     { "text": "あと少しだけ", "reference": "Sebentar lagi saja" },
-    { "text": "次の電車が来ても", "reference": "Walau kereta berikutnya datang" },
-    { "text": "乗らないで", "reference": "Jangan naik" },
+    { "text": "次の電車が来ても", "reference": "Walau kereta berikutnya datang", "mistake": "Sebelum kereta berikutnya berangkat" },
+    { "text": "乗らないで", "reference": "Jangan naik", "mistake": "Cepatlah naik" },
     { "text": "ねえ、気づいてよ", "reference": "Hei, sadarlah" }
   ]
 }

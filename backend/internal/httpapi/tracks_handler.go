@@ -167,7 +167,9 @@ func (s *Server) handleGetTrack(c *gin.Context) {
 		respondTrackLookupError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, toTrackDTO(*track))
+	dto := toTrackDTO(*track)
+	s.attachReviews(track.ID, dto.Lines)
+	c.JSON(http.StatusOK, dto)
 }
 
 // PUT /api/tracks/:id

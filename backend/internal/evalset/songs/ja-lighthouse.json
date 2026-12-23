@@ -8,13 +8,13 @@
   "lines": [
     { "text": "海鳴りを子守唄にして", "reference": "With the roaring sea for a lullaby" },
     { "text": "父は今夜も灯をともす", "reference": "Father lights the lamp again tonight" },
-    { "text": "帰らぬ船があることを", "reference": "That some ships never come home" },
-    { "text": "誰よりも知っているから", "reference": "He knows that better than anyone" },
+    { "text": "帰らぬ船があることを", "reference": "That some ships never come home", "mistake": "That every ship comes home safely" },
+    { "text": "誰よりも知っているから", "reference": "He knows that better than anyone", "mistake": "Because he does not know it at all" },
     { "text": "消さないで その光を", "reference": "Don't let that light go out" },
     { "text": "霧の向こうで誰かが", "reference": "Somewhere beyond the fog, someone" },
     { "text": "道を探している", "reference": "Is searching for the way" },
     { "text": "朝が来るまで", "reference": "Until the morning comes" },
-    { "text": "ぼくも起きていよう", "reference": "I will stay up too" },
+    { "text": "ぼくも起きていよう", "reference": "I will stay up too", "mistake": "I will go to sleep early" },
     { "text": "父の背中は", "reference": "My father's back" },
     { "text": "岬のように黙っていた", "reference": "Was as silent as the headland" }
   ]

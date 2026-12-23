@@ -7,6 +7,7 @@ import type { Line, UpdateLineRequest } from "../api/types";
 import { api } from "../api/client";
 import { useEditorStore, type LineDraft } from "../store/editorStore";
 import { errorMessage } from "../utils/errorMessage";
+import { isDoubtful } from "../utils/review";
 import { BTN_TEXT, UNCHECKED } from "../utils/ui";
 // Disabled, not deleted: the scraped-neighbor and AI reference chips, see
 // docs/decisions.md (ADR-008). Uncomment this import and the two blocks below.
@@ -170,6 +171,14 @@ export function LineRow({ trackId, line, language, open, showMissing, onOpen, on
   // For buttons that disappear once they worked, which would drop the focus.
   const focusLine = () => document.getElementById(id)?.focus({ preventScroll: true });
 
+  const doubtful = isDoubtful(line);
+  const doubtMark = doubtful && (
+    <span className="ml-2 inline-flex items-center gap-1 font-sans text-warning-300">
+      <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
+      {t("line.doubtful")}
+    </span>
+  );
+
   if (!open) {
     const isGap = !lyric.trim() && !translation.trim();
     return (
@@ -190,7 +199,10 @@ export function LineRow({ trackId, line, language, open, showMissing, onOpen, on
           </>
         ) : (
           <>
-            <span className={`block lg:col-span-2 ${TIME}`}>{timestamp}</span>
+            <span className={`block lg:col-span-2 ${TIME}`}>
+              {timestamp}
+              {doubtMark}
+            </span>
             <span lang={lyricLang} className={`${LYRIC} break-words`}>
               {lyric}
             </span>
@@ -203,6 +215,7 @@ export function LineRow({ trackId, line, language, open, showMissing, onOpen, on
                 showMissing && <span className="block text-sm text-neutral-400">{t("method.none")}</span>
               )}
               {line.needs_review && <span className="sr-only">. {t("line.needsReview")}</span>}
+              {doubtful && <span className="sr-only">. {line.review?.reason}</span>}
             </span>
           </>
         )}
@@ -228,8 +241,9 @@ export function LineRow({ trackId, line, language, open, showMissing, onOpen, on
       className="-mx-3.5 rounded-2xl bg-neutral-800 px-3.5 py-2 outline-none"
     >
       {/* Where the closed line has it, so the lyric stays put. */}
-      <span className={`block ${TIME}`} aria-hidden>
-        {timestamp}
+      <span className={`block ${TIME}`}>
+        <span aria-hidden>{timestamp}</span>
+        {doubtMark}
       </span>
       <div className={COLUMNS}>
         <textarea
@@ -255,6 +269,8 @@ export function LineRow({ trackId, line, language, open, showMissing, onOpen, on
           />
         </div>
       </div>
+
+      {doubtful && <p className="mt-2 text-sm break-words text-warning-300">{line.review?.reason}</p>}
 
       {/* Disabled, see the ScrapeReference import above.
       {usingRomanized && line.scrape_context?.romanized && (

@@ -60,6 +60,8 @@ type translateRun struct {
 	failed         []TranslateFailure
 	skippedManual  int
 	skippedChanged int
+	sourceLang     string // of the translated lines, for the review
+	review         string // see reviewRunning
 }
 
 func (s *Server) startRun(run *translateRun, work func()) error {
@@ -115,6 +117,11 @@ func (s *Server) execute(run *translateRun, groups map[string][]queuedLine) {
 			run.failed = append(run.failed, failed...)
 			run.skippedChanged = changed
 			run.finishedAt = time.Now()
+			// Reviews have their own limit, so they never block a translation.
+			if len(translated) > 0 && s.logs != nil && s.reviews < maxActiveRuns {
+				s.reviews++
+				run.review = reviewRunning
+			}
 		})
 	}()
 	if len(groups) == 0 {
@@ -162,6 +169,7 @@ func (s *Server) execute(run *translateRun, groups map[string][]queuedLine) {
 			continue
 		}
 		translated = append(translated, saved...)
+		run.sourceLang = lang
 		entry.LinesTranslated += len(saved)
 		changed += len(items) - len(saved)
 	}
@@ -290,7 +298,7 @@ func (s *Server) respondRun(c *gin.Context, key string) {
 		return
 	}
 	dto := toRunDTO(run)
-	translated := run.translated
+	translated, trackID := run.translated, run.trackID
 	s.runsMu.Unlock()
 
 	// Read now instead of kept from the run, so edits made since are included.
@@ -304,6 +312,7 @@ func (s *Server) respondRun(c *gin.Context, key string) {
 		for _, line := range lines {
 			dto.Lines = append(dto.Lines, toLineDTO(line))
 		}
+		s.attachReviews(trackID, dto.Lines)
 	}
 	c.JSON(http.StatusOK, dto)
 }
@@ -322,6 +331,7 @@ func toRunDTO(run *translateRun) TranslateRunDTO {
 		Failed:         run.failed,
 		SkippedManual:  run.skippedManual,
 		SkippedChanged: run.skippedChanged,
+		Review:         run.review,
 	}
 	if !run.finishedAt.IsZero() {
 		dto.Status = "finished"

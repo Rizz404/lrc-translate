@@ -71,7 +71,10 @@ func fakeServer(t *testing.T) []config.AIProvider {
 		prompt := req.Messages[0].Content
 		n := strings.Count(prompt, "| reference:")
 		var answer []any
-		if n > 0 {
+		if strings.HasPrefix(prompt, "You REVIEW") {
+			// Marks the second line, one of the mistakes in ja-station, and the first.
+			answer = []any{map[string]any{"line": 1, "reason": "x"}, map[string]any{"line": 2, "reason": "y"}}
+		} else if n > 0 {
 			for range n {
 				answer = append(answer, 4)
 			}
@@ -117,5 +120,18 @@ func TestRunComparesModelsAndEarlierRuns(t *testing.T) {
 func TestRunRejectsAnUnknownSong(t *testing.T) {
 	if err := run(context.Background(), options{songs: "nope"}, fakeServer(t), io.Discard); err == nil {
 		t.Error("no error")
+	}
+}
+
+func TestRunMeasuresTheReviewer(t *testing.T) {
+	var out strings.Builder
+	o := options{review: "good", songs: "ja-station", timeout: time.Minute}
+	if err := run(context.Background(), o, fakeServer(t), &out); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"1 of 4", "1 of 7"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("report is missing %q:\n%s", want, out.String())
+		}
 	}
 }

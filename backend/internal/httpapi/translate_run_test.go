@@ -81,6 +81,9 @@ func (f *blockingAI) TranslateBatch(_ context.Context, lines []string, _, _ stri
 	return make([]string, len(lines)), nil
 }
 
+// Complete answers the review without recording it, which would race here.
+func (f *blockingAI) Complete(context.Context, string) (string, error) { return "[]", nil }
+
 func TestTranslateRunsInTheBackgroundWithinLimits(t *testing.T) {
 	ai := &blockingAI{started: make(chan struct{}, maxActiveRuns), release: make(chan struct{})}
 	gdb, h := newTestServer(t, []Provider{{"a", "slow", ai}}, appdb.Line{Original: "x"})
