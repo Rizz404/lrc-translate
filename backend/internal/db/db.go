@@ -58,7 +58,7 @@ func OpenTranslationLogs(dsn string) (*gorm.DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open translation logs: %w", err)
 	}
-	if err := gdb.AutoMigrate(&TranslationLog{}, &LineReview{}); err != nil {
+	if err := gdb.AutoMigrate(&TranslationLog{}, &LineReview{}, &ApprovedCorrection{}); err != nil {
 		if sqlDB, dbErr := gdb.DB(); dbErr == nil {
 			sqlDB.Close()
 		}

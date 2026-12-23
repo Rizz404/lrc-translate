@@ -77,6 +77,21 @@ The users' translation history holds only a reason code. The server log has the 
 
 AI providers are set with `AI_n_*` and need a restart. In managed environments, change them through the host configuration. The Compose file on the host must pass them on, and a deployment does not update that file.
 
+## Approved corrections
+
+Corrections you approve are sent as examples with new translations of similar lines ([ADR-023](decisions.md#adr-023-retrieval-uses-only-corrections-the-owner-approved)). Retrieval needs `EMBED_URL` and `EMBED_MODEL`, passed on by the Compose file on the host. Approve them with a command inside the app container:
+
+```sh
+docker compose exec app /app/server corrections list
+docker compose exec app /app/server corrections approve 12 15
+docker compose exec app /app/server corrections approved
+docker compose exec app /app/server corrections remove 12
+```
+
+`list` shows lines where a person changed the AI's translation. Anyone can edit a line, so read each one before approving it. `approve` stores a copy, so later edits do not change it. When the history cannot tell the target language, add `-target id` (or another code). A removed or deleted track keeps its approved copies until you remove them.
+
+Approved corrections are kept in `translation-logs.sqlite`, which the deployment backup does **not** include.
+
 ## Backup and restore (standalone)
 
 Managed environments are backed up by the deployment runtime. For the standalone stack, stop the app so the file is not being written, then copy it:

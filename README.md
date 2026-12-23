@@ -168,6 +168,9 @@ The backend reads environment variables and, in local development,
 | `AI_n_MODELS` | empty | Comma-separated model IDs, tried in order |
 | `AI_n_API_KEY` | empty | Bearer token, if the server requires one |
 | `AI_n_NAME` | `ai-n` | Label for the server log |
+| `EMBED_URL` | empty (off) | OpenAI-compatible embeddings server, for [approved corrections](docs/operations.md#approved-corrections) |
+| `EMBED_MODEL` | empty | Embedding model ID |
+| `EMBED_API_KEY` | empty | Bearer token for it, if required |
 | `TRANSLATE_TIMEOUT` | `10m` | Time limit for one translation, shared by all models |
 | `ALLOWED_ORIGIN` | `http://localhost:5173` | CORS origin for cross-origin API use |
 | `STATIC_DIR` | empty | Directory of the built frontend to serve |
@@ -175,6 +178,9 @@ The backend reads environment variables and, in local development,
 
 `LOCAL_LLM_*`, `GEMINI_*`, and `TRANSLATE_PROVIDER` are deprecated. They are
 read only when no `AI_n_*` setting is present.
+
+The Compose files do not pass the `EMBED_*` settings on. To use them in a
+container, add them to the `environment` of the Compose file you run.
 
 The standalone Compose stack also reads `APP_PORT` from the root `.env`. See
 [`.env.example`](.env.example).

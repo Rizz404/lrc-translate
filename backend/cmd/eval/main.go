@@ -4,6 +4,7 @@
 //	go run ./cmd/eval -models model-a,model-b -judge model-c
 //	go run ./cmd/eval -compare eval-runs/earlier.json
 //	go run ./cmd/eval -review model-a
+//	go run ./cmd/eval -retrieval -compare eval-runs/without.json
 package main
 
 import (
@@ -25,10 +26,12 @@ import (
 	"github.com/joho/godotenv"
 
 	"lrc-translate/backend/internal/config"
+	appdb "lrc-translate/backend/internal/db"
 	"lrc-translate/backend/internal/evalset"
 	"lrc-translate/backend/internal/llmerr"
 	"lrc-translate/backend/internal/llmprompt"
 	"lrc-translate/backend/internal/openaicompat"
+	"lrc-translate/backend/internal/retrieval"
 )
 
 // Report is what one call of the command saves.
@@ -41,7 +44,8 @@ type Run struct {
 	Model        string    `json:"model"`
 	Judge        string    `json:"judge,omitempty"`
 	Instructions string    `json:"instructions,omitempty"`
-	Prompt       string    `json:"prompt"` // fingerprint of the translation prompt
+	Prompt       string    `json:"prompt"`              // fingerprint of the translation prompt
+	Retrieval    string    `json:"retrieval,omitempty"` // embedding model, when on
 	StartedAt    time.Time `json:"started_at"`
 	Songs        []Result  `json:"songs"`
 }
@@ -54,6 +58,7 @@ type Result struct {
 	ChrF            *float64 `json:"chrf,omitempty"`  // 0 to 100, against the reference
 	Judge           *float64 `json:"judge,omitempty"` // 1 to 5, average over lines
 	Failure         string   `json:"failure,omitempty"`
+	Examples        int      `json:"examples,omitempty"` // approved corrections sent
 	JudgeFailure    string   `json:"judge_failure,omitempty"`
 	Output          []string `json:"output,omitempty"`
 }
@@ -61,12 +66,20 @@ type Result struct {
 type options struct {
 	models, judge, songs, instructions, compare, out, review string
 	timeout                                                  time.Duration
+	retrieval                                                bool
+	examples                                                 exampleFinder // nil without -retrieval
+	embedModel                                               string
+}
+
+type exampleFinder interface {
+	Examples(ctx context.Context, sourceLang, targetLang string, lines []string) ([]llmprompt.Example, error)
 }
 
 func main() {
 	var o options
 	flag.StringVar(&o.models, "models", "", "comma-separated model IDs to compare (default: the first configured one)")
 	flag.StringVar(&o.review, "review", "", "measure the AI reviewer of this model instead of translating")
+	flag.BoolVar(&o.retrieval, "retrieval", false, "send approved corrections as examples, from DB_DSN, using EMBED_*")
 	flag.StringVar(&o.judge, "judge", "", "model that scores each line from 1 to 5 (default: no judge)")
 	flag.StringVar(&o.songs, "songs", "", "comma-separated song IDs (default: all)")
 	flag.StringVar(&o.instructions, "instructions", "", "style note to add to the prompt")
@@ -79,6 +92,12 @@ func main() {
 	providers, err := config.LoadAIProviders()
 	if err != nil {
 		log.Fatal(err)
+	}
+	if o.retrieval {
+		o.examples, o.embedModel, err = openExamples()
+		if err != nil {
+			log.Fatal(err)
+		}
 	}
 	if err := run(context.Background(), o, providers, os.Stdout); err != nil {
 		log.Fatal(err)
@@ -115,7 +134,7 @@ func run(ctx context.Context, o options, providers []config.AIProvider, stdout i
 	}
 	var report Report
 	for _, model := range models {
-		r := Run{Model: model, Judge: o.judge, Instructions: o.instructions, Prompt: promptFingerprint(), StartedAt: time.Now()}
+		r := Run{Model: model, Judge: o.judge, Instructions: o.instructions, Prompt: promptFingerprint(), Retrieval: o.embedModel, StartedAt: time.Now()}
 		var judge *openaicompat.Client
 		if o.judge != "" {
 			judge = client(providers, o.judge)
@@ -145,6 +164,22 @@ func run(ctx context.Context, o options, providers []config.AIProvider, stdout i
 	printReport(stdout, append(earlier.Runs, report.Runs...))
 	fmt.Fprintf(stdout, "\nSaved to %s\n", out)
 	return nil
+}
+
+// openExamples reads the corrections of the app whose database DB_DSN names.
+func openExamples() (exampleFinder, string, error) {
+	embedding, err := config.LoadEmbedding()
+	if err != nil {
+		return nil, "", err
+	}
+	if !embedding.Enabled() {
+		return nil, "", errors.New("-retrieval needs EMBED_URL and EMBED_MODEL")
+	}
+	logs, err := appdb.OpenTranslationLogs(config.Load().DBDSN)
+	if err != nil {
+		return nil, "", err
+	}
+	return retrieval.New(logs, openaicompat.New(embedding.URL, embedding.APIKey, embedding.Model), embedding.Model), embedding.Model, nil
 }
 
 // client uses the provider that lists the model, or else the first one, so a
@@ -201,9 +236,23 @@ func evaluate(ctx context.Context, o options, ai, judge *openaicompat.Client, so
 
 	ctx1, cancel := context.WithTimeout(ctx, o.timeout)
 	defer cancel()
+	hints := llmprompt.Hints{Title: song.Title, Artist: song.Artist, Instructions: o.instructions}
+	if o.examples != nil {
+		// The app only tells Japanese apart, and matches on what it knows.
+		source := "auto"
+		if song.Source == "ja" {
+			source = "ja"
+		}
+		found, err := o.examples.Examples(ctx1, source, song.Target, lines)
+		if err != nil {
+			// Scoring a run without the examples it was asked for would mislead.
+			result.Failure = "retrieval " + failure(err)
+			return result
+		}
+		hints.Examples, result.Examples = found, len(found)
+	}
 	start := time.Now()
-	output, err := ai.TranslateBatch(ctx1, lines, song.Source, song.Target,
-		llmprompt.Hints{Title: song.Title, Artist: song.Artist, Instructions: o.instructions})
+	output, err := ai.TranslateBatch(ctx1, lines, song.Source, song.Target, hints)
 	result.DurationMs = time.Since(start).Milliseconds()
 	if err != nil {
 		result.Failure = failure(err)
@@ -349,6 +398,13 @@ func printReport(w io.Writer, runs []Run) {
 	drafts := false
 	for i, r := range runs {
 		fmt.Fprintf(w, "%s: model %s, prompt %s, %s", label(i), r.Model, r.Prompt, r.StartedAt.Format("2006-01-02 15:04"))
+		if r.Retrieval != "" {
+			sent := 0
+			for _, s := range r.Songs {
+				sent += s.Examples
+			}
+			fmt.Fprintf(w, ", retrieval %s (%d examples sent)", r.Retrieval, sent)
+		}
 		if r.Instructions != "" {
 			fmt.Fprintf(w, ", instructions %q", r.Instructions)
 		}

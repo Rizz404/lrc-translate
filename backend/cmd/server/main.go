@@ -16,6 +16,7 @@ import (
 	"lrc-translate/backend/internal/lrclib"
 	"lrc-translate/backend/internal/observability"
 	"lrc-translate/backend/internal/openaicompat"
+	"lrc-translate/backend/internal/retrieval"
 	"lrc-translate/backend/internal/romanize"
 )
 
@@ -38,6 +39,17 @@ func main() {
 	logDB, err := db.OpenTranslationLogs(cfg.DBDSN)
 	if err != nil {
 		log.Printf("WARNING: translation history is unavailable: %v", err)
+	}
+
+	// The owner's command, run beside the server: server corrections <command>.
+	if len(os.Args) > 1 && os.Args[1] == "corrections" {
+		if logDB == nil {
+			log.Fatal("the second database is unavailable")
+		}
+		if err := corrections(gdb, logDB, os.Args[2:], os.Stdout); err != nil {
+			log.Fatal(err)
+		}
+		return
 	}
 
 	lrclibClient := lrclib.New(cfg.LRCLIBBaseURL)
@@ -66,6 +78,14 @@ func main() {
 	server := httpapi.NewServer(gdb, logDB, lrclibClient, providers, romanizer)
 	if cfg.TranslateTimeout > 0 {
 		server.TranslateTimeout = cfg.TranslateTimeout
+	}
+	// Retrieval is optional, so a bad setting only turns it off.
+	switch embedding, err := config.LoadEmbedding(); {
+	case err != nil:
+		log.Printf("WARNING: retrieval of corrections is off: %v", err)
+	case embedding.Enabled() && logDB != nil:
+		server.Examples = retrieval.New(logDB, openaicompat.New(embedding.URL, embedding.APIKey, embedding.Model), embedding.Model)
+		log.Printf("retrieval of corrections uses embedding model %q", embedding.Model)
 	}
 	router := httpapi.NewRouter(server, cfg.AllowedOrigin, cfg.StaticDir)
 
