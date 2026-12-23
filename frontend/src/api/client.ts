@@ -4,6 +4,7 @@ import type {
   AlignTrackResponse,
   ClearTranslationResponse,
   HealthResponse,
+  ImportLrcRequest,
   Line,
   ResetTrackResponse,
   RomanizeResponse,
@@ -12,7 +13,8 @@ import type {
   Track,
   TrackSummary,
   TranslateRequest,
-  TranslateResponse,
+  TranslateRun,
+  TranslationLog,
   UpdateLineRequest,
 } from "./types";
 
@@ -47,7 +49,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  /** Also reports translate_provider — see HealthResponse. */
+  /** Also reports translate_model — see HealthResponse. */
   health(): Promise<HealthResponse> {
     return request("/health");
   },
@@ -62,6 +64,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ lrclib_id: lrclibId }),
     });
+  },
+
+  /** Creates a track from LRC text the user already has. */
+  importLrc(body: ImportLrcRequest): Promise<Track> {
+    return request("/tracks/import-lrc", { method: "POST", body: JSON.stringify(body) });
   },
 
   listTracks(): Promise<TrackSummary[]> {
@@ -92,11 +99,22 @@ export const api = {
     return request(`/tracks/${trackId}/reset`, { method: "POST" });
   },
 
-  translateTrack(trackId: string, body: TranslateRequest): Promise<TranslateResponse> {
+  /** Starts a translation; follow it with translateRun. */
+  startTranslation(trackId: string, body: TranslateRequest): Promise<TranslateRun> {
     return request(`/tracks/${trackId}/translate`, {
       method: "POST",
       body: JSON.stringify(body),
     });
+  },
+
+  /** The running or most recent translation, or null. */
+  translateRun(trackId: string): Promise<TranslateRun | null> {
+    return request(`/tracks/${trackId}/translate`);
+  },
+
+  /** Recent AI translation runs, newest first. */
+  translationLogs(trackId: string): Promise<TranslationLog[]> {
+    return request(`/tracks/${trackId}/translation-logs`);
   },
 
   /** Wipes translation (not lyric/timestamp) on the targeted lines — omit lineIds for all lines. */

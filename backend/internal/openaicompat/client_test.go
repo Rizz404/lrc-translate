@@ -1,12 +1,16 @@
-package localllm
+package openaicompat
 
 import (
 	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
+	"strings"
 	"sync/atomic"
 	"testing"
+
+	"lrc-translate/backend/internal/llmerr"
 )
 
 func chatResponse(content, finishReason string) map[string]any {
@@ -174,6 +178,103 @@ func TestTranslate_DoesNotRetryOn400(t *testing.T) {
 	}
 	if attempts != 1 {
 		t.Errorf("expected exactly 1 attempt (no retry on 400), got %d", attempts)
+	}
+}
+
+func TestTranslateBatch_ErrorLeavesOutTheResponseBody(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		w.Write([]byte(`{"error":{"message":"bad input: a private lyric","code":"model_not_found"}}`))
+	}))
+	defer srv.Close()
+
+	_, err := New(srv.URL, "", "test-model").TranslateBatch(context.Background(), []string{"a private lyric"}, "en", "id", "")
+	if err == nil || !strings.Contains(err.Error(), "model_not_found") || strings.Contains(err.Error(), "a private lyric") {
+		t.Errorf("unexpected error: %v", err)
+	}
+}
+
+func TestTranslateBatch_AsksOnceAndLeavesTheLimitToTheModel(t *testing.T) {
+	cases := []struct {
+		name, content, finish string
+		want                  []string
+		retryable             bool
+	}{
+		{"answer", "<think>x</think>[\"satu\",\"dua\"]", "stop", []string{"satu", "dua"}, false},
+		{"wrong count", "[\"satu\"]", "stop", nil, true},
+		{"cut off", "[\"satu\",", "length", nil, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			var path string
+			var sent map[string]any
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls++
+				path = r.URL.Path
+				json.NewDecoder(r.Body).Decode(&sent)
+				json.NewEncoder(w).Encode(chatResponse(tc.content, tc.finish))
+			}))
+			defer srv.Close()
+
+			got, err := New(srv.URL+"/v1/", "", "test-model").TranslateBatch(context.Background(), []string{"one", "two"}, "en", "id", "")
+			if strings.Join(got, "|") != strings.Join(tc.want, "|") || (err == nil) != (tc.want != nil) {
+				t.Fatalf("got %v, %v", got, err)
+			}
+			if err != nil && (llmerr.CodeOf(err) != llmerr.BadResponse || llmerr.Retryable(err) != tc.retryable) {
+				t.Errorf("code %s, retryable %v", llmerr.CodeOf(err), llmerr.Retryable(err))
+			}
+			if calls != 1 || path != "/v1/chat/completions" || sent["model"] != "test-model" {
+				t.Errorf("calls=%d path=%s model=%v", calls, path, sent["model"])
+			}
+			if _, capped := sent["max_tokens"]; capped {
+				t.Error("max_tokens should be left to the model")
+			}
+		})
+	}
+}
+
+func TestTranslateBatch_DropsATemperatureTheModelRejects(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		alwaysRejects bool
+		wantCalls     int
+	}{
+		{"accepted without it", false, 2},
+		{"rejected either way", true, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var sent []map[string]any
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var payload map[string]any
+				json.NewDecoder(r.Body).Decode(&payload)
+				sent = append(sent, payload)
+				if _, has := payload["temperature"]; has || tc.alwaysRejects {
+					w.WriteHeader(http.StatusBadRequest)
+					w.Write([]byte(`{"error":{"message":"temperature is not supported by this model"}}`))
+					return
+				}
+				json.NewEncoder(w).Encode(chatResponse(`["satu"]`, "stop"))
+			}))
+			defer srv.Close()
+
+			got, err := New(srv.URL, "", "test-model").TranslateBatch(context.Background(), []string{"one"}, "en", "id", "")
+			if len(sent) != tc.wantCalls {
+				t.Fatalf("asked %d times, want %d", len(sent), tc.wantCalls)
+			}
+			if tc.alwaysRejects {
+				if llmerr.CodeOf(err) != llmerr.Rejected {
+					t.Errorf("unexpected error: %v", err)
+				}
+				return
+			}
+			if err != nil || len(got) != 1 || got[0] != "satu" {
+				t.Fatalf("got %v, %v", got, err)
+			}
+			if sent[1]["model"] != "test-model" || !reflect.DeepEqual(sent[0]["messages"], sent[1]["messages"]) {
+				t.Errorf("the second request differs in more than the temperature: %v", sent[1])
+			}
+		})
 	}
 }
 

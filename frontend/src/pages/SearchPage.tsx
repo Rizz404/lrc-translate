@@ -1,17 +1,22 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { motion, AnimatePresence } from "motion/react";
 import { useTranslation } from "react-i18next";
-import { Search, Music2, Loader2 } from "lucide-react";
+import { Loader2, Search } from "lucide-react";
 import type { SearchResult } from "../api/types";
 import { api } from "../api/client";
+import { LanguageSwitcher } from "../components/LanguageSwitcher";
+import { LrcImportPanel } from "../components/LrcImportPanel";
+import { RecentTracks } from "../components/RecentTracks";
 import { SongCandidateList } from "../components/SongCandidateList";
 import { errorMessage } from "../utils/errorMessage";
 import { useSearchStore } from "../store/searchStore";
+import { toggleOption } from "../utils/ui";
 
 const SEARCH_DEBOUNCE_MS = 400;
 const MIN_QUERY_LENGTH = 2;
+// On a phone, focusing would open the keyboard over the recent songs.
+const AUTO_FOCUS = window.matchMedia("(pointer: fine)").matches;
 
 // Trims and collapses internal whitespace runs (stray double spaces, tabs)
 // down to one — a query like "naruto  shippuden" or " naruto" otherwise
@@ -29,6 +34,8 @@ export function SearchPage() {
   const setTitle = useSearchStore((s) => s.setTitle);
   const results = useSearchStore((s) => s.results);
   const setResults = useSearchStore((s) => s.setResults);
+  const mode = useSearchStore((s) => s.mode);
+  const setMode = useSearchStore((s) => s.setMode);
   const [importingId, setImportingId] = useState<number | null>(null);
 
   const searchMutation = useMutation({
@@ -76,86 +83,87 @@ export function SearchPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-svh max-w-2xl flex-col items-center px-4 pt-20 pb-16 sm:pt-28">
-      <motion.div
-        initial={{ opacity: 0, y: -12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: "easeOut" }}
-        className="mb-10 flex flex-col items-center text-center"
-      >
-        <div className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-500 to-secondary-400 shadow-lg shadow-primary-500/30">
-          <Music2 className="size-7 text-white" strokeWidth={2.2} />
-        </div>
-        <h1 className="bg-gradient-to-br from-white to-neutral-400 bg-clip-text text-4xl font-extrabold tracking-tight text-transparent sm:text-5xl">
+    <div className="mx-auto flex min-h-svh max-w-2xl flex-col px-6 pt-14 lg:pt-24">
+      <header>
+        <h1 className="text-[2.125rem] leading-[1.15] font-bold tracking-tight text-neutral-100 lg:text-5xl">
           LRC Translate
         </h1>
-        <p className="mt-3 max-w-md text-balance text-neutral-400">
-          {t("search.tagline")}
-        </p>
-      </motion.div>
+        <p className="mt-3 max-w-md text-pretty text-neutral-300">{t("search.tagline")}</p>
+      </header>
 
-      <motion.form
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.1 }}
-        onSubmit={(e) => {
-          e.preventDefault();
-          // Enter triggers an immediate search, bypassing the debounce.
-          const query = normalizeQuery(title);
-          if (query.length >= MIN_QUERY_LENGTH) {
-            searchMutation.mutate(query);
-          }
-        }}
-        className="group relative w-full"
-      >
-        <Search className="pointer-events-none absolute top-1/2 left-4 z-10 size-5 -translate-y-1/2 text-neutral-500 transition-colors group-focus-within:text-primary-400" />
-        <input
-          autoFocus
-          aria-label={t("search.label")}
-          placeholder={t("search.placeholder")}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          className="w-full rounded-2xl border border-neutral-800 bg-neutral-900/70 py-4 pr-12 pl-12 text-base text-neutral-100 shadow-lg shadow-black/20 outline-none backdrop-blur transition-all placeholder:text-neutral-500 focus:border-primary-500/60 focus:ring-4 focus:ring-primary-500/40"
-        />
-        {searchMutation.isPending && (
-          <Loader2 className="pointer-events-none absolute top-1/2 right-4 size-5 -translate-y-1/2 animate-spin text-primary-400" />
+      <main className="mt-8 lg:mt-12">
+        <div role="group" aria-label={t("search.modeLabel")} className="-mx-2.5 mb-3 flex">
+          {(["search", "paste"] as const).map((option) => (
+            <button
+              key={option}
+              onClick={() => setMode(option)}
+              aria-pressed={mode === option}
+              className={`${toggleOption(mode === option)} text-base!`}
+            >
+              {t(option === "search" ? "search.modeSearch" : "search.modePaste")}
+            </button>
+          ))}
+        </div>
+
+        {/* Hidden rather than unmounted, so switching tabs keeps the pasted text. */}
+        <div hidden={mode !== "paste"}>
+          <LrcImportPanel />
+        </div>
+
+        {mode === "search" && (
+          <>
+            <form
+              role="search"
+              onSubmit={(e) => {
+                e.preventDefault();
+                // Enter triggers an immediate search, bypassing the debounce.
+                const query = normalizeQuery(title);
+                if (query.length >= MIN_QUERY_LENGTH) searchMutation.mutate(query);
+              }}
+              className="relative"
+            >
+              <Search
+                aria-hidden
+                className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-neutral-300"
+              />
+              <input
+                type="search"
+                enterKeyHint="search"
+                autoFocus={AUTO_FOCUS}
+                aria-label={t("search.label")}
+                placeholder={t("search.placeholder")}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="keep-size h-14 w-full rounded-2xl border border-neutral-700 bg-neutral-950/50 pr-12 pl-12 text-lg text-neutral-100 outline-none transition-colors placeholder:text-neutral-400 hover:border-neutral-600 focus:border-primary-400 focus:ring-2 focus:ring-primary-400/40"
+              />
+              {searchMutation.isPending && (
+                <Loader2
+                  aria-hidden
+                  className="pointer-events-none absolute top-1/2 right-4 size-5 -translate-y-1/2 animate-spin text-primary-300"
+                />
+              )}
+            </form>
+
+            {(searchMutation.isError || importMutation.isError) && (
+              <p role="alert" className="mt-4 text-sm text-danger-300">
+                {errorMessage(importMutation.error ?? searchMutation.error, t)}
+              </p>
+            )}
+
+            {results && (
+              <div className="mt-4">
+                <SongCandidateList results={results} onSelect={handleSelect} pendingId={importingId} />
+              </div>
+            )}
+          </>
         )}
-      </motion.form>
 
-      {searchMutation.isError && (
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          role="alert"
-          className="mt-4 text-sm text-danger-400"
-        >
-          {errorMessage(searchMutation.error, t)}
-        </motion.p>
-      )}
-      {importMutation.isError && (
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          role="alert"
-          className="mt-4 text-sm text-danger-400"
-        >
-          {errorMessage(importMutation.error, t)}
-        </motion.p>
-      )}
+        {(mode === "paste" || !results) && <RecentTracks />}
+      </main>
 
-      <AnimatePresence mode="wait">
-        {results && (
-          <motion.div
-            key="results"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="mt-8 w-full"
-          >
-            <SongCandidateList results={results} onSelect={handleSelect} pendingId={importingId} />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <footer className="mt-auto pt-16 pb-6">
+        <LanguageSwitcher />
+      </footer>
     </div>
   );
 }

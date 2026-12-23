@@ -35,7 +35,9 @@ func (s *Server) handleResetTrack(c *gin.Context) {
 		line.SuggestedTranslationLang = ""
 		line.NeedsReview = false
 
-		if err := s.db.Save(&line).Error; err != nil {
+		if err := s.db.Select("translation", "translation_lang", "romanized", "romanized_source", "method",
+			"suggested_translation", "suggested_method", "suggested_translation_lang", "needs_review").
+			Updates(&line).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
 		}

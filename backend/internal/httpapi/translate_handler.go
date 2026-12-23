@@ -5,16 +5,28 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"net/http"
+	"strings"
+	"time"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 
 	appdb "lrc-translate/backend/internal/db"
+	"lrc-translate/backend/internal/llmerr"
 )
 
-// POST /api/tracks/:id/translate { target_lang, line_ids?, source? }
+// maxInstructionRunes keeps the user's style note a note, not a second prompt.
+const maxInstructionRunes = 300
+
+// reasonSameLanguage marks a line that needs no translation. It sits next to
+// the llmerr codes in TranslateRunDTO.Failed.
+const reasonSameLanguage llmerr.Code = "same_language"
+
+// POST /api/tracks/:id/translate { target_lang, line_ids?, source?, instructions? }
+// Starts a translation and returns at once; handleGetTranslateRun reports it.
 func (s *Server) handleTranslateTrack(c *gin.Context) {
 	track, err := s.loadTrack(c.Param("id"))
 	if err != nil {
@@ -27,134 +39,110 @@ func (s *Server) handleTranslateTrack(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	req.Instructions = strings.Join(strings.Fields(req.Instructions), " ")
+	if utf8.RuneCountInString(req.Instructions) > maxInstructionRunes {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "instructions must be 300 characters or fewer"})
+		return
+	}
 
-	source := req.Source
-	if source == "" {
-		source = TranslateSourceOriginal
+	if req.Source == "" {
+		req.Source = TranslateSourceOriginal
 	}
 
 	// Whole-track guard: track.Language is one value for the entire track,
 	// so a target_lang matching it means EVERY TranslateSourceOriginal line
 	// would be a same-language no-op translate. Reject upfront with a clear
-	// error rather than silently burning MT calls on it — the frontend
+	// error rather than silently burning AI calls on it — the frontend
 	// should offer "hapus translation" (see handleClearTranslation) instead.
 	// (TranslateSourceScrape lines are checked per-line below instead, since
 	// each line's scrape language can differ.)
-	if source == TranslateSourceOriginal && track.Language != "" && track.Language == req.TargetLang {
+	if req.Source == TranslateSourceOriginal && track.Language != "" && track.Language == req.TargetLang {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "target_lang sama dengan bahasa lirik asli track ini — gunakan aksi hapus translation, bukan translate"})
 		return
 	}
-
-	targets := selectLines(track.Lines, req.LineIDs)
 
 	trackLang := track.Language
 	if trackLang == "" {
 		trackLang = "auto"
 	}
 
-	type outcome struct {
-		translated string
-		err        error
-	}
-	outcomes := make([]outcome, len(targets))
+	run := &translateRun{id: uuid.NewString(), trackID: track.ID, req: req, startedAt: time.Now()}
 
-	// queued is one line lined up for a TranslateBatch call: idx is its
-	// position in targets/outcomes, so a batch's results (returned in the
-	// same order they were sent) can be written back to the right line.
-	type queued struct {
-		idx  int
-		text string
-	}
 	// Grouped by source language rather than one call for the whole track,
-	// since TranslateSourceScrape lines can each carry their own detected
-	// language (see below) — almost always just one group in practice
-	// (TranslateSourceOriginal always shares trackLang), so this is usually
-	// exactly one TranslateBatch call for the entire track.
-	groups := map[string][]queued{}
-	for i, line := range targets {
+	// since TranslateSourceScrape lines can each carry their own language —
+	// almost always just one group in practice.
+	groups := map[string][]queuedLine{}
+	for _, line := range selectLines(track.Lines, req.LineIDs) {
 		if line.Original == "" {
 			continue
 		}
+		if isManualTranslation(line) {
+			run.skippedManual++
+			continue
+		}
 
-		// Resolve per-line source text/language: TranslateSourceScrape
-		// chains off this line's own already-scraped translation (e.g. EN
-		// from utatime.com) when it has one, falling back to the original
-		// lyric otherwise so the batch still completes for that line.
+		// TranslateSourceScrape chains off this line's own scraped
+		// translation when it has one, falling back to the original lyric so
+		// the batch still completes for that line.
 		text, lang := line.Original, trackLang
-		if source == TranslateSourceScrape && line.Method == appdb.MethodScrape && line.Translation != "" {
+		if req.Source == TranslateSourceScrape && line.Method == appdb.MethodScrape && line.Translation != "" {
 			text = line.Translation
 			lang = line.TranslationLang
 			if lang == "" {
 				lang = "auto"
 			}
 		}
-
-		if lang != "" && lang != "auto" && lang == req.TargetLang {
-			outcomes[i] = outcome{err: fmt.Errorf("baris ini sudah dalam bahasa target (%s)", lang)}
+		if lang == req.TargetLang {
+			run.failed = append(run.failed, TranslateFailure{LineID: line.ID, Error: string(reasonSameLanguage)})
 			continue
 		}
-
-		groups[lang] = append(groups[lang], queued{idx: i, text: text})
+		groups[lang] = append(groups[lang], queuedLine{line: line, text: text})
 	}
 
-	// One TranslateBatch call per source-language group, so an LLM backend
-	// sees the whole song (or at least the whole group) together as context
-	// instead of the old one-request-per-line design — see
-	// llmprompt.BuildBatch and docs/backend/fixes-2026-08-31-batch-translate-context.md
-	// for why translating each line blind to its neighbors was a problem.
-	for lang, items := range groups {
-		texts := make([]string, len(items))
-		for j, it := range items {
-			texts[j] = it.text
-		}
+	started := toRunDTO(run)
+	switch err := s.startRun(run, groups); {
+	case errors.Is(err, errTrackBusy):
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+	case errors.Is(err, errTooManyRuns):
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": err.Error()})
+	default:
+		c.JSON(http.StatusAccepted, started)
+	}
+}
 
-		translated, err := s.translator.TranslateBatch(c.Request.Context(), texts, lang, req.TargetLang)
-		if err != nil {
-			for _, it := range items {
-				outcomes[it.idx] = outcome{err: err}
+// isManualTranslation reports whether a line holds text the user wrote, which
+// automatic actions must not replace. A manually emptied line may be filled.
+func isManualTranslation(line appdb.Line) bool {
+	return line.Method == appdb.MethodManual && line.Translation != ""
+}
+
+// saveTranslations stores AI output for lines that are unchanged since they
+// were read, in one transaction, and returns the IDs actually updated. The AI
+// call can take minutes, so an edit made meanwhile must win.
+func (s *Server) saveTranslations(lines []appdb.Line, translations []string) ([]uint, error) {
+	var saved []uint
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		for i, line := range lines {
+			res := tx.Model(&appdb.Line{}).
+				Where("id = ? AND original = ? AND COALESCE(translation, '') = ? AND COALESCE(method, '') = ?",
+					line.ID, line.Original, line.Translation, line.Method).
+				Updates(map[string]any{
+					"translation":      translations[i],
+					"translation_lang": "",
+					"method":           appdb.MethodAI,
+					// Not yet seen by a human, see docs/decisions.md (ADR-011).
+					"needs_review": true,
+				})
+			if res.Error != nil {
+				return res.Error
 			}
-			continue
+			if res.RowsAffected > 0 {
+				saved = append(saved, line.ID)
+			}
 		}
-		for j, it := range items {
-			outcomes[it.idx] = outcome{translated: translated[j]}
-		}
-	}
-
-	resp := TranslateResponse{Lines: []LineDTO{}}
-	for i, line := range targets {
-		if line.Original == "" {
-			continue
-		}
-		o := outcomes[i]
-		if o.err != nil {
-			resp.Failed = append(resp.Failed, struct {
-				LineID uint   `json:"line_id"`
-				Error  string `json:"error"`
-			}{LineID: line.ID, Error: o.err.Error()})
-			continue
-		}
-
-		line.Translation = o.translated
-		line.TranslationLang = ""
-		if s.translatorIsLLM {
-			line.Method = appdb.MethodAI
-		} else {
-			line.Method = appdb.MethodMT
-		}
-		// Fresh machine output, not yet seen by a human — flag it the same
-		// way a scrape+align guess is (see handleAlignTrack), so it surfaces
-		// in EditorPage's needs_review summary/highlighting instead of
-		// silently looking "done". Cleared by handleUpdateLine once the user
-		// actually edits/confirms the line (see its NeedsReview reset).
-		line.NeedsReview = true
-		if err := s.db.Save(&line).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save translated line: " + err.Error()})
-			return
-		}
-		resp.Lines = append(resp.Lines, toLineDTO(line))
-	}
-
-	c.JSON(http.StatusOK, resp)
+		return nil
+	})
+	return saved, err
 }
 
 // POST /api/tracks/:id/translate/clear { line_ids? }
@@ -195,7 +183,9 @@ func (s *Server) handleClearTranslation(c *gin.Context) {
 		line.SuggestedTranslationLang = ""
 		line.NeedsReview = false
 
-		if err := s.db.Save(&line).Error; err != nil {
+		// Only these columns: the lyric may have been edited since it was read.
+		if err := s.db.Select("translation", "translation_lang", "method", "suggested_translation",
+			"suggested_method", "suggested_translation_lang", "needs_review").Updates(&line).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to clear line: " + err.Error()})
 			return
 		}
@@ -205,14 +195,16 @@ func (s *Server) handleClearTranslation(c *gin.Context) {
 	c.JSON(http.StatusOK, resp)
 }
 
-// translateOneCached checks translation_cache before calling out to the
-// active Translator, and writes a cache entry on a fresh call. This is what
-// makes repeat translate requests (same text/lang pair, even across
-// different tracks) avoid hitting the external API again. The cache key is
-// namespaced by s.translatorID so switching providers (e.g. libretranslate
-// -> gemini) doesn't return a stale result translated by a different engine.
+// translateOneCached checks translation_cache before calling out to the first
+// AI provider, and writes a cache entry on a fresh call. Only used by the
+// disabled handleGetAIReference. The cache key is namespaced by provider so
+// switching providers doesn't return a result from a different engine.
 func (s *Server) translateOneCached(ctx context.Context, text, sourceLang, targetLang string) (translated string, cacheHit bool, err error) {
-	key := translationCacheKey(text, sourceLang, targetLang, s.translatorID)
+	if len(s.providers) == 0 {
+		return "", false, llmerr.Wrap(llmerr.NotConfigured, errors.New("no AI provider configured"))
+	}
+	provider := s.providers[0]
+	key := translationCacheKey(text, sourceLang, targetLang, provider.ID)
 
 	var cached appdb.TranslationCache
 	err = s.db.Where("cache_key = ?", key).First(&cached).Error
@@ -223,7 +215,7 @@ func (s *Server) translateOneCached(ctx context.Context, text, sourceLang, targe
 		return "", false, err
 	}
 
-	translated, err = s.translator.Translate(ctx, text, sourceLang, targetLang)
+	translated, err = provider.Client.Translate(ctx, text, sourceLang, targetLang)
 	if err != nil {
 		return "", false, err
 	}
@@ -234,7 +226,7 @@ func (s *Server) translateOneCached(ctx context.Context, text, sourceLang, targe
 		CacheKey:       key,
 		SourceText:     text,
 		TranslatedText: translated,
-		Provider:       s.translatorID,
+		Provider:       provider.ID,
 	})
 
 	return translated, false, nil

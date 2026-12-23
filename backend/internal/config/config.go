@@ -2,49 +2,31 @@
 package config
 
 import (
+	"log"
 	"os"
+	"time"
 )
 
 // Config holds all runtime configuration for the backend.
 type Config struct {
-	Port              string
-	DBDriver          string // "sqlite" | "postgres" | "mysql"
-	DBDSN             string // sqlite file path, or postgres/mysql DSN
-	LRCLIBBaseURL     string
-	LibreTranslateURL string
-	LibreTranslateKey string
-	AllowedOrigin     string
-	StaticDir         string // if set, backend also serves the built frontend (SPA) from this dir
+	Port          string
+	DBDriver      string // only "sqlite" is wired up, see internal/db
+	DBDSN         string // sqlite file path
+	LRCLIBBaseURL string
+	AllowedOrigin string
+	StaticDir     string // if set, backend also serves the built frontend (SPA) from this dir
 
-	// TranslateProvider selects which MT backend handleTranslateTrack uses:
-	// "localllm" (self-hosted OpenAI-compatible server, e.g. LM Studio —
-	// needs LocalLLMURL, free/unlimited since it runs on your own hardware),
-	// "gemini" (Google AI Studio — needs GeminiAPIKey, cloud LLM with a
-	// free-tier rate limit/daily quota), or "libretranslate" (self-hosted/
-	// free-but-literal plain NMT, see docker-compose.yml). localllm and
-	// gemini both give much more natural/idiomatic output than libretranslate
-	// since they're LLMs that can be steered by a prompt (e.g. "translate
-	// like a song lyric, not word-for-word" — see internal/llmprompt).
-	//
-	// KISS priority (2026-08-31): left unset ("") it's resolved in main.go
-	// to auto-prefer localllm when LocalLLMURL is set, else gemini when
-	// GeminiAPIKey is present, else libretranslate — see main.go's
-	// translator-construction switch. Set explicitly to force one provider
-	// regardless of what's configured (e.g. to recover from a Gemini
-	// daily-quota exhaustion, or a local server being unreachable, by forcing
-	// libretranslate + restart).
+	// TranslateTimeout caps one translation run. Zero keeps the default.
+	TranslateTimeout time.Duration
+
+	// Deprecated: used only when no AI_n_* setting is present, see
+	// LoadAIProviders and docs/decisions.md (ADR-018).
 	TranslateProvider string
 	GeminiAPIKey      string
 	GeminiModel       string
-
-	// LocalLLMURL, if set, points at a self-hosted OpenAI-compatible chat
-	// completions server (LM Studio, Ollama's OpenAI shim, etc.) — usually
-	// reached over a tunnel (e.g. ngrok) since it isn't publicly routable on
-	// its own. See internal/localllm and TranslateProvider's doc comment
-	// above for how this fits into provider selection.
-	LocalLLMURL    string
-	LocalLLMAPIKey string // only needed if the server requires an Authorization: Bearer token (e.g. LM Studio's "require API key" setting)
-	LocalLLMModel  string
+	LocalLLMURL       string // without /v1
+	LocalLLMAPIKey    string
+	LocalLLMModel     string
 }
 
 // Load reads configuration from environment variables, applying sane defaults
@@ -55,17 +37,30 @@ func Load() Config {
 		DBDriver:          getEnv("DB_DRIVER", "sqlite"),
 		DBDSN:             getEnv("DB_DSN", "data/db.sqlite"),
 		LRCLIBBaseURL:     getEnv("LRCLIB_BASE_URL", "https://lrclib.net/api"),
-		LibreTranslateURL: getEnv("LIBRETRANSLATE_URL", "https://libretranslate.com"),
-		LibreTranslateKey: getEnv("LIBRETRANSLATE_API_KEY", ""),
 		AllowedOrigin:     getEnv("ALLOWED_ORIGIN", "http://localhost:5173"),
 		StaticDir:         getEnv("STATIC_DIR", ""),
 		TranslateProvider: getEnv("TRANSLATE_PROVIDER", ""),
+		TranslateTimeout:  getDuration("TRANSLATE_TIMEOUT"),
 		GeminiAPIKey:      getEnv("GEMINI_API_KEY", ""),
-		GeminiModel:       getEnv("GEMINI_MODEL", "gemini-2.5-flash"),
+		GeminiModel:       getEnv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
 		LocalLLMURL:       getEnv("LOCAL_LLM_URL", ""),
 		LocalLLMAPIKey:    getEnv("LOCAL_LLM_API_KEY", ""),
 		LocalLLMModel:     getEnv("LOCAL_LLM_MODEL", "Qwen3.6 35B A3B Uncensored HauhauCS Aggressive Q5 K P (modified)"),
 	}
+}
+
+// getDuration reads a value such as "90s" or "10m". Unset or unusable is zero.
+func getDuration(key string) time.Duration {
+	v := os.Getenv(key)
+	if v == "" {
+		return 0
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil || d <= 0 {
+		log.Printf("WARNING: %s=%q is not a duration such as \"90s\" or \"10m\", using the default", key, v)
+		return 0
+	}
+	return d
 }
 
 func getEnv(key, fallback string) string {

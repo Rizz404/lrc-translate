@@ -13,18 +13,22 @@ import type { SearchResult } from "../api/types";
 interface SearchState {
   title: string;
   results: SearchResult[] | null;
+  mode: "search" | "paste";
   /** window.scrollY at the moment the user navigated away to the editor. */
   scrollY: number;
   setTitle: (title: string) => void;
   setResults: (results: SearchResult[] | null) => void;
+  setMode: (mode: "search" | "paste") => void;
   setScrollY: (scrollY: number) => void;
 }
 
 export const useSearchStore = create<SearchState>((set) => ({
   title: "",
   results: null,
+  mode: "search",
   scrollY: 0,
   setTitle: (title) => set({ title }),
   setResults: (results) => set({ results }),
+  setMode: (mode) => set({ mode }),
   setScrollY: (scrollY) => set({ scrollY }),
 }));

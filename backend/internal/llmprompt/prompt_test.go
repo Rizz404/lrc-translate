@@ -7,7 +7,7 @@ import (
 
 func TestBuildBatch_IncludesEveryLineInOrder(t *testing.T) {
 	lines := []string{"hello", "world"}
-	prompt := BuildBatch(lines, "en", "id")
+	prompt := BuildBatch(lines, "en", "id", "")
 
 	if want := "1. hello"; !strings.Contains(prompt, want) {
 		t.Errorf("prompt missing %q:\n%s", want, prompt)
@@ -51,5 +51,15 @@ func TestParseBatch_ErrorsOnInvalidJSON(t *testing.T) {
 	_, err := ParseBatch("not json at all", 1)
 	if err == nil {
 		t.Fatal("expected an error for invalid JSON, got nil")
+	}
+}
+
+func TestBuildBatch_IncludesInstructionsOnlyWhenGiven(t *testing.T) {
+	const marker = "The user added this note"
+	if p := BuildBatch([]string{"a"}, "en", "id", ""); strings.Contains(p, marker) {
+		t.Error("prompt mentions a note that was not given")
+	}
+	if p := BuildBatch([]string{"a"}, "en", "id", "keep names"); !strings.Contains(p, marker) || !strings.Contains(p, `"keep names"`) {
+		t.Errorf("prompt is missing the note:\n%s", p)
 	}
 }

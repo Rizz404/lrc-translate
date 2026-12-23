@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -40,8 +41,7 @@ func (s *Server) handleImportTrack(c *gin.Context) {
 		return
 	}
 
-	track := appdb.Track{
-		ID:           uuid.NewString(),
+	s.createTrack(c, appdb.Track{
 		LrclibID:     strconv.FormatInt(remote.ID, 10),
 		Title:        remote.TrackName,
 		Artist:       remote.ArtistName,
@@ -49,9 +49,71 @@ func (s *Server) handleImportTrack(c *gin.Context) {
 		DurationMs:   int64(remote.Duration * 1000),
 		Source:       appdb.SourceLRCLIB,
 		RawSyncedLrc: remote.SyncedLyrics,
-	}
-	track.Language = detectLanguage(parsedLines)
+	}, parsedLines)
+}
 
+const (
+	maxLRCBytes = 200 << 10
+	// maxLRCLines keeps a whole song within one AI response.
+	maxLRCLines = 500
+)
+
+// POST /api/tracks/import-lrc { lrc, title?, artist? }
+// Creates a track from LRC text the user already has.
+func (s *Server) handleImportLRC(c *gin.Context) {
+	// Twice the text limit, because JSON escaping makes the body larger.
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 2*maxLRCBytes)
+	var req ImportLRCRequest
+	err := c.ShouldBindJSON(&req)
+	var bodyTooLarge *http.MaxBytesError
+	if errors.As(err, &bodyTooLarge) || len(req.LRC) > maxLRCBytes {
+		c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": "the LRC text is too large (limit 200 KB)"})
+		return
+	}
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	parsedLines, err := lrc.Parse(req.LRC)
+	if err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "failed to parse LRC: " + err.Error()})
+		return
+	}
+	if len(parsedLines) == 0 {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "no timestamped lines found, expected lines like [00:12.34]text"})
+		return
+	}
+	if len(parsedLines) > maxLRCLines {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "too many lines (limit 500)"})
+		return
+	}
+
+	meta := lrc.ParseMeta(req.LRC)
+	track := appdb.Track{
+		Title:        strings.TrimSpace(req.Title),
+		Artist:       strings.TrimSpace(req.Artist),
+		Album:        meta.Album,
+		Source:       appdb.SourceManual,
+		RawSyncedLrc: req.LRC,
+	}
+	if track.Title == "" {
+		track.Title = meta.Title
+	}
+	if track.Title == "" {
+		track.Title = "Untitled"
+	}
+	if track.Artist == "" {
+		track.Artist = meta.Artist
+	}
+	s.createTrack(c, track, parsedLines)
+}
+
+// createTrack saves track with a new ID and the given lines, and responds
+// with the result.
+func (s *Server) createTrack(c *gin.Context, track appdb.Track, parsedLines []lrc.Line) {
+	track.ID = uuid.NewString()
+	track.Language = detectLanguage(parsedLines)
 	track.Lines = make([]appdb.Line, len(parsedLines))
 	for i, pl := range parsedLines {
 		track.Lines[i] = appdb.Line{
@@ -151,13 +213,13 @@ func (s *Server) handleDeleteTrack(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	s.deleteTranslationLogs(track.ID)
 	c.Status(http.StatusNoContent)
 }
 
 // PUT /api/tracks/:id/lines/:lineId
-// Milestone 1 scope: manual edits to the original lyric text and/or its
-// timestamp. Translation editing (with suggested_* snapshot + method
-// transition to "manual") is added in Milestone 2.
+// Manual edits to a line. Editing the translation also takes the suggested_*
+// snapshot and sets method to "manual", see UpdateLineRequest.
 func (s *Server) handleUpdateLine(c *gin.Context) {
 	trackID := c.Param("id")
 
@@ -177,18 +239,25 @@ func (s *Server) handleUpdateLine(c *gin.Context) {
 		return
 	}
 
+	// Only the columns this request changes are written, so a translation that
+	// finishes at the same moment is not overwritten with the older copy.
+	var changed []string
 	if req.Original != nil {
 		line.Original = *req.Original
+		changed = append(changed, "original")
 	}
 	if req.Romanized != nil {
 		line.Romanized = *req.Romanized
 		line.RomanizedSource = "manual"
+		changed = append(changed, "romanized", "romanized_source")
 	}
 	if req.Timestamp != nil {
 		line.Timestamp = *req.Timestamp
+		changed = append(changed, "timestamp")
 	}
 	if req.TimeMs != nil {
 		line.TimeMs = *req.TimeMs
+		changed = append(changed, "time_ms")
 	}
 	if req.Translation != nil {
 		// Snapshot the last auto-generated suggestion before overwriting it,
@@ -207,17 +276,27 @@ func (s *Server) handleUpdateLine(c *gin.Context) {
 		// needs_review was asking for — see handleTranslateTrack and
 		// handleAlignTrack for where it gets set true.
 		line.NeedsReview = false
+		changed = append(changed, "translation", "method", "translation_lang", "needs_review",
+			"suggested_translation", "suggested_method", "suggested_translation_lang")
 	}
 	if req.NeedsReview != nil {
 		line.NeedsReview = *req.NeedsReview
+		changed = append(changed, "needs_review")
 	}
 
-	if err := s.db.Save(&line).Error; err != nil {
+	if len(changed) > 0 {
+		if err := s.db.Select(changed).Updates(&line).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+	}
+	var saved appdb.Line
+	if err := s.db.First(&saved, line.ID).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 
-	c.JSON(http.StatusOK, toLineDTO(line))
+	c.JSON(http.StatusOK, toLineDTO(saved))
 }
 
 func (s *Server) loadTrack(id string) (*appdb.Track, error) {
@@ -287,7 +366,7 @@ func toLineDTO(l appdb.Line) LineDTO {
 
 // detectLanguage makes a best-effort guess ("ja" or "") by checking whether
 // any line contains Hiragana/Katakana/Kanji characters. Good enough to decide
-// whether to surface the "Romanize" action in the UI (Milestone 2) — not a
+// whether to surface the "Romanize" action in the UI — not a
 // general-purpose language detector.
 func detectLanguage(lines []lrc.Line) string {
 	for _, l := range lines {

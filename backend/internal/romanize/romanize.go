@@ -1,6 +1,6 @@
 // Package romanize converts Japanese text (kanji/kana) to romaji.
 //
-// This is the Go equivalent of kuromoji+kuroshiro (see plan-extended.md):
+// This is the Go equivalent of kuromoji+kuroshiro (see docs/decisions.md, ADR-003):
 // kagome tokenizes the text and reports each token's reading in katakana
 // (its dictionary is embedded in the binary, no separate file to load), and
 // gojp/kana converts that katakana reading to romaji.

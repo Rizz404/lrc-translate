@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+
+	"lrc-translate/backend/internal/llmerr"
 )
 
 // geminiResponse builds a generateContent-shaped response body.
@@ -50,7 +52,7 @@ func TestTranslateBatch_SucceedsFirstTry(t *testing.T) {
 	c.http = srv.Client()
 	c.baseURL = srv.URL
 
-	got, err := c.TranslateBatch(context.Background(), []string{"hello", "world"}, "en", "id")
+	got, err := c.TranslateBatch(context.Background(), []string{"hello", "world"}, "en", "id", "")
 	if err != nil {
 		t.Fatalf("TranslateBatch returned error: %v", err)
 	}
@@ -60,14 +62,9 @@ func TestTranslateBatch_SucceedsFirstTry(t *testing.T) {
 	}
 }
 
-func TestTranslateBatch_RetriesOnCountMismatchThenSucceeds(t *testing.T) {
-	var attempts int32
+func TestTranslateBatch_CountMismatchIsRetryable(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if atomic.AddInt32(&attempts, 1) < 2 {
-			json.NewEncoder(w).Encode(geminiResponse(`["only one"]`, "STOP"))
-			return
-		}
-		json.NewEncoder(w).Encode(geminiResponse(`["satu", "dua"]`, "STOP"))
+		json.NewEncoder(w).Encode(geminiResponse(`["only one"]`, "STOP"))
 	}))
 	defer srv.Close()
 
@@ -75,15 +72,34 @@ func TestTranslateBatch_RetriesOnCountMismatchThenSucceeds(t *testing.T) {
 	c.http = srv.Client()
 	c.baseURL = srv.URL
 
-	got, err := c.TranslateBatch(context.Background(), []string{"one", "two"}, "en", "id")
-	if err != nil {
-		t.Fatalf("TranslateBatch returned error: %v", err)
+	_, err := c.TranslateBatch(context.Background(), []string{"one", "two"}, "en", "id", "")
+	if llmerr.CodeOf(err) != llmerr.BadResponse || !llmerr.Retryable(err) {
+		t.Errorf("unexpected error: %v", err)
 	}
-	if len(got) != 2 || got[0] != "satu" || got[1] != "dua" {
-		t.Errorf("got %v, want [satu dua]", got)
+}
+
+func TestTranslateBatch_DoesNotCapOrRepeatACutOffAnswer(t *testing.T) {
+	var attempts int32
+	var sent struct {
+		GenerationConfig map[string]any `json:"generationConfig"`
 	}
-	if attempts != 2 {
-		t.Errorf("expected 2 attempts, got %d", attempts)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&attempts, 1)
+		json.NewDecoder(r.Body).Decode(&sent)
+		json.NewEncoder(w).Encode(geminiResponse(`["satu",`, "MAX_TOKENS"))
+	}))
+	defer srv.Close()
+
+	c := New("test-key", "test-model")
+	c.http = srv.Client()
+	c.baseURL = srv.URL
+
+	_, err := c.TranslateBatch(context.Background(), make([]string, 500), "en", "id", "")
+	if llmerr.CodeOf(err) != llmerr.BadResponse || attempts != 1 {
+		t.Errorf("err = %v after %d attempts", err, attempts)
+	}
+	if _, capped := sent.GenerationConfig["maxOutputTokens"]; capped {
+		t.Error("maxOutputTokens should be left to the model")
 	}
 }
 
@@ -99,7 +115,7 @@ func TestTranslateBatch_EmptyInputReturnsNilWithoutRequest(t *testing.T) {
 	c.http = srv.Client()
 	c.baseURL = srv.URL
 
-	got, err := c.TranslateBatch(context.Background(), nil, "en", "id")
+	got, err := c.TranslateBatch(context.Background(), nil, "en", "id", "")
 	if err != nil {
 		t.Fatalf("TranslateBatch returned error: %v", err)
 	}

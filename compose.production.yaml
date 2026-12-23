@@ -13,17 +13,41 @@ services:
 
       LRCLIB_BASE_URL: https://lrclib.net/api
 
+      # AI providers, tried in this order. See .env.example.
+      AI_1_NAME: ${AI_1_NAME:-}
+      AI_1_URL: ${AI_1_URL:-}
+      AI_1_API_KEY: ${AI_1_API_KEY:-}
+      AI_1_MODELS: ${AI_1_MODELS:-}
+
+      AI_2_NAME: ${AI_2_NAME:-}
+      AI_2_URL: ${AI_2_URL:-}
+      AI_2_API_KEY: ${AI_2_API_KEY:-}
+      AI_2_MODELS: ${AI_2_MODELS:-}
+
+      AI_3_NAME: ${AI_3_NAME:-}
+      AI_3_URL: ${AI_3_URL:-}
+      AI_3_API_KEY: ${AI_3_API_KEY:-}
+      AI_3_MODELS: ${AI_3_MODELS:-}
+
+      AI_4_NAME: ${AI_4_NAME:-}
+      AI_4_URL: ${AI_4_URL:-}
+      AI_4_API_KEY: ${AI_4_API_KEY:-}
+      AI_4_MODELS: ${AI_4_MODELS:-}
+
+      AI_5_NAME: ${AI_5_NAME:-}
+      AI_5_URL: ${AI_5_URL:-}
+      AI_5_API_KEY: ${AI_5_API_KEY:-}
+      AI_5_MODELS: ${AI_5_MODELS:-}
+
+      TRANSLATE_TIMEOUT: ${TRANSLATE_TIMEOUT:-}
+
+      # Deprecated: only used when no AI_n_* setting is present.
       TRANSLATE_PROVIDER: ${TRANSLATE_PROVIDER:-}
-
-      LIBRETRANSLATE_URL: http://libretranslate:5000
-      LIBRETRANSLATE_API_KEY: ${LIBRETRANSLATE_API_KEY:-}
-
       LOCAL_LLM_URL: ${LOCAL_LLM_URL:-}
       LOCAL_LLM_API_KEY: ${LOCAL_LLM_API_KEY:-}
-      LOCAL_LLM_MODEL: "${LOCAL_LLM_MODEL:-Qwen3.6 35B A3B Uncensored HauhauCS Aggressive Q5 K P (modified)}"
-
+      LOCAL_LLM_MODEL: ${LOCAL_LLM_MODEL:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
 
       ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-http://localhost:8080}
 
@@ -32,10 +56,6 @@ services:
 
     volumes:
       - app-data:/app/data
-
-    depends_on:
-      libretranslate:
-        condition: service_started
 
     security_opt:
       - no-new-privileges:true
@@ -54,37 +74,10 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  libretranslate:
-    image: docker.io/libretranslate/libretranslate@sha256:bc959dad2dd690eca6d22bcfb3f0f9f07892aa5af11dbb3007cd412c8cc6a4c0
-    pull_policy: never
-    restart: unless-stopped
-
-    # Temporary compatibility with existing model volume ownership.
-    user: root
-
-    environment:
-      LT_LOAD_ONLY: ${LT_LOAD_ONLY:-ja,en,id}
-      LT_THREADS: ${LT_THREADS:-3}
-
-    volumes:
-      - libretranslate-data:/home/libretranslate/.local/share
-
-    stop_grace_period: 30s
-
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
-
 volumes:
   app-data:
     external: true
     name: "${APP_DATA_VOLUME:?Application data volume is required}"
-
-  libretranslate-data:
-    external: true
-    name: "${LIBRETRANSLATE_DATA_VOLUME:?LibreTranslate data volume is required}"
 
 networks:
   default:

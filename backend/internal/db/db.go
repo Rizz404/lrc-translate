@@ -2,6 +2,10 @@ package db
 
 import (
 	"fmt"
+	"log"
+	"path/filepath"
+	"strings"
+	"time"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
@@ -25,9 +29,7 @@ func Open(cfgDriver, dsn string) (*gorm.DB, error) {
 		return nil, fmt.Errorf("unsupported DB_DRIVER %q (only \"sqlite\" is wired up so far)", cfgDriver)
 	}
 
-	gdb, err := gorm.Open(dialector, &gorm.Config{
-		Logger: logger.Default.LogMode(logger.Warn),
-	})
+	gdb, err := open(dialector)
 	if err != nil {
 		return nil, fmt.Errorf("open db: %w", err)
 	}
@@ -42,4 +44,35 @@ func Open(cfgDriver, dsn string) (*gorm.DB, error) {
 	}
 
 	return gdb, nil
+}
+
+// translationLogFile sits next to the main database.
+const translationLogFile = "translation-logs.sqlite"
+
+// OpenTranslationLogs opens the run history. It has its own file so the schema
+// of the main database stays as it is, see docs/decisions.md (ADR-020).
+func OpenTranslationLogs(dsn string) (*gorm.DB, error) {
+	path, _, _ := strings.Cut(strings.TrimPrefix(dsn, "file:"), "?")
+	gdb, err := open(sqlite.Open(filepath.Join(filepath.Dir(path), translationLogFile)))
+	if err != nil {
+		return nil, fmt.Errorf("open translation logs: %w", err)
+	}
+	if err := gdb.AutoMigrate(&TranslationLog{}); err != nil {
+		if sqlDB, dbErr := gdb.DB(); dbErr == nil {
+			sqlDB.Close()
+		}
+		return nil, fmt.Errorf("automigrate translation logs: %w", err)
+	}
+	return gdb, nil
+}
+
+func open(dialector gorm.Dialector) (*gorm.DB, error) {
+	return gorm.Open(dialector, &gorm.Config{
+		// Parameterized: a slow or failed query must not log lyrics.
+		Logger: logger.New(log.Default(), logger.Config{
+			SlowThreshold:        200 * time.Millisecond,
+			LogLevel:             logger.Warn,
+			ParameterizedQueries: true,
+		}),
+	})
 }

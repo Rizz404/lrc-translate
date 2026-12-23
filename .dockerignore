@@ -1,8 +1,7 @@
 .git
 .gitignore
 README.md
-plan.md
-plan-extended.md
+docs
 
 node_modules
 frontend/node_modules

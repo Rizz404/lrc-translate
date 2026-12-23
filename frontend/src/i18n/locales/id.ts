@@ -9,116 +9,123 @@ export const id = {
 
   search: {
     tagline:
-      "Cari lagu, tarik lirik tersinkron, terjemahkan per baris - semua dalam satu editor.",
-    placeholder: "Cari judul lagu…",
+      "Cari lagu atau paste LRC milikmu. AI menerjemahkannya, kamu tinggal mengecek baris yang perlu.",
+    modeLabel: "Cara memulai",
+    modeSearch: "Cari lagu",
+    modePaste: "Paste LRC",
+    placeholder: "Cari judul lagu",
     label: "Judul lagu",
   },
 
   candidates: {
-    empty: "Tidak ada hasil. Coba judul lain.",
-    noAlbum: "tanpa album",
-    noSyncedLyrics: "tanpa synced lyrics",
+    empty: "Tidak ada hasil. Coba judul lain, atau paste LRC sendiri.",
+    noAlbum: "Tanpa album",
+    noSyncedLyrics: "Tidak ada lirik tersinkron, jadi tidak bisa dibuka",
   },
 
   editor: {
-    back: "Cari lagu lain",
+    back: "Kembali",
     resetScrape: "Reset pencarian scraping",
     resetScrapeTitle:
       "Bersihkan hasil pencarian scraping (URL, teks mentah, status alignment) tanpa mengubah baris yang sudah ter-alignment",
+    lineCount_other: "{{count}} baris",
+    tools: "Alat lain",
     resetAll: "Reset semua baris",
     resetAllTitle:
-      "Hapus semua romanisasi/terjemahan, kembalikan tiap baris ke LRC asli",
+      "Menghapus semua terjemahan dan romaji. Lirik asli dan timestamp tetap ada.",
     resetAllConfirm:
-      "Hapus semua romanisasi/terjemahan dan kembalikan tiap baris ke LRC asli? Aksi ini tidak bisa dibatalkan.",
+      "Hapus semua terjemahan dan romaji di lagu ini? Aksi ini tidak bisa dibatalkan.",
     reviewSummary_other: "{{count}} baris perlu dicek",
-    reviewHint: "Edit barisnya, atau tandai sudah dicek kalau memang sudah benar.",
-    reviewWhy: "Kenapa?",
+    reviewDone: "Semua terjemahan sudah dicek",
+    reviewPosition: "{{current}} dari {{total}} perlu dicek",
     reviewExplain:
-      "Baris ini berasal dari terjemahan mesin/AI, atau dari terjemahan hasil scrape yang posisinya hanya perkiraan dan bisa terpasang ke baris asli yang salah. Belum tentu salah, tapi belum ada yang mengonfirmasi.",
-    reviewPosition: "{{current}} dari {{total}}",
+      "Garis bawah titik-titik berarti terjemahannya belum dicek siapa pun. Belum tentu salah, tapi terjemahan dari web bisa terpasang ke baris yang keliru.",
     reviewPrev: "Baris sebelumnya yang perlu dicek",
     reviewNext: "Baris berikutnya yang perlu dicek",
   },
 
   line: {
-    translationPlaceholder: "Terjemahan…",
-    revertTitle: "Kembalikan ke saran awal (kalau ada)",
+    gap: "Jeda tanpa lirik, {{time}}",
+    openLabel: "Baris {{time}}",
+    translationPlaceholder: "Tulis terjemahan",
     timestampLabel: "Timestamp",
     lyricLabel: "Lirik",
     translationLabel: "Terjemahan",
     needsReview: "Perlu dicek",
-    markChecked: "Tandai sudah dicek",
+    unchecked: "belum dicek",
+    markChecked: "Sudah benar",
+    edit: "Edit",
+    revert: "Kembalikan saran",
+    close: "Tutup",
     saved: "Tersimpan",
   },
 
   method: {
-    none: "belum diterjemahkan",
-    mt: "MT",
-    ai: "AI",
-    scrape: "scrape",
-    manual: "manual",
+    none: "Belum diterjemahkan",
+    mt: "Terjemahan mesin",
+    ai: "Terjemahan AI",
+    scrape: "Terjemahan dari web, posisinya perkiraan",
+    manual: "Diedit manual",
   },
 
   copyBar: {
-    copy: "Copy LRC",
-    copied: "Tersalin!",
-    download: "Download .lrc",
-    options: "Opsi export",
-    copyFailed: "Gagal menyalin ke clipboard. Pilih teksnya manual.",
-    mainLyricHint:
-      "Lirik utama ikut tampilan editor saat ini: <mode>{{mode}}</mode> - ganti lewat tombol Asli/Romaji di sebelah Romanize.",
+    title: "Opsi export",
+    copy: "Salin",
+    copied: "Tersalin",
+    download: "Download",
+    copyFailed: "Gagal menyalin. Gunakan Download sebagai gantinya.",
+    mainLyricHint: "Lirik utama mengikuti tampilan editor sekarang: <mode>{{mode}}</mode>.",
     includeTranslation: "Sertakan terjemahan",
-    includeTranslationHint:
-      "Ditambahkan sebagai baris kedua di timestamp yang sama.",
+    includeTranslationHint: "Jadi baris kedua di timestamp yang sama.",
     wrapInParens: 'Bungkus dengan kurung "( )"',
   },
 
   romanize: {
-    button: "Romanize",
+    button: "Buat ulang romaji",
     original: "Asli",
     romaji: "Romaji",
     modeLabel: "Tampilan lirik",
-    protectedTitle_other:
-      "{{count}} baris sudah pakai romanisasi resmi/manual - itu tidak akan ditimpa, cuma baris lain yang diproses.",
     protectedNote_other:
-      "{{count}} baris romanisasi resmi/manual - tidak akan ditimpa",
-    kept_other: "{{count}} baris dipertahankan",
+      "{{count}} baris memakai romaji resmi atau editanmu, dan tidak akan ditimpa.",
+    done_other: "Romaji dibuat untuk {{count}} baris.",
   },
 
   translate: {
-    button: "Translate",
+    barLabel: "Terjemahan dan pengecekan",
+    button: "Terjemahkan",
+    start: "Mulai terjemahkan",
+    cancel: "Batal",
     targetLabel: "Bahasa tujuan",
     sourceLabel: "Sumber terjemahan",
-    sourceScrape: "Dari data scrape",
-    sourceScrapeTitle:
-      "Terjemahkan dari terjemahan hasil scrape yang sudah ada, bukan lirik asli",
-    sourceOriginal: "Timpa dari lirik asli",
-    sourceOriginalTitle: "Terjemahkan dari lirik asli, timpa apa pun yang ada",
+    sourceScrape: "Terjemahan dari web",
+    sourceOriginal: "Lirik asli",
     alreadyInLang: " (sudah dalam bahasa ini)",
     blockedOriginal: "sama dengan bahasa lirik asli",
     blockedScrape: "sama dengan bahasa hasil scrape",
-    clear: "Hapus translation",
-    clearTitle: "Target lang {{reason}} - hapus translation sebagai gantinya",
-    inProgress: "Menerjemahkan… {{elapsed}}",
-    captionLocalLlm:
-      "Menerjemahkan pakai LLM lokal{{model}} - makin panjang lagunya, makin lama (bisa beberapa menit untuk lagu penuh).",
-    captionGemini: "Menerjemahkan pakai Gemini{{model}}…",
+    clear: "Hapus terjemahan",
+    clearTitle: "Bahasa tujuan {{reason}}. Pilih bahasa lain, atau hapus terjemahannya.",
+    instructionsLabel: "Instruksi untuk AI",
+    instructionsPlaceholder: "mis. lebih puitis, jangan terjemahkan nama",
+    retryFailed_other: "Coba lagi {{count}} baris gagal",
+    skippedManual_other: "{{count}} baris yang kamu edit dipertahankan.",
+    skippedChanged_other: "{{count}} baris yang berubah selama proses tidak ditimpa.",
+    captionModel: "Menerjemahkan pakai {{model}}. Halaman ini boleh ditutup, prosesnya tetap jalan.",
+    busy: "Server sedang sibuk dengan terjemahan lain. Coba lagi sebentar lagi.",
+    interrupted: "Terjemahan terhenti karena server dimulai ulang. Coba lagi.",
     captionDefault: "Menerjemahkan…",
-    result_other: "{{count}} baris diterjemahkan · selesai dalam {{elapsed}}",
+    result_other: "{{count}} baris diterjemahkan · selesai dalam {{elapsed}}.",
     resultWithFailed_other:
-      "{{count}} baris diterjemahkan, {{failed}} gagal · selesai dalam {{elapsed}}",
-    errorAfter: "{{message}} (setelah {{elapsed}})",
-    cleared_other: "{{count}} baris dihapus translation-nya",
+      "{{count}} baris diterjemahkan, {{failed}} gagal · selesai dalam {{elapsed}}.",
   },
 
   scrape: {
-    title: "Cari terjemahan dari web (scraping)",
+    title: "Lanjutan: ambil terjemahan yang sudah ada dari web",
     disclaimer:
-      'Opsi terakhir, bukan yang pertama dicoba - pakai Translate (Gemini/LibreTranslate) di atas dulu. Alignment di sini cuma perkiraan posisi, dan pernah salah pasang baris tanpa kelihatan jelas per-baris (baris individual tetap masuk akal, cuma ketuker sama baris asli yang salah - lihat riwayat bug di <code>docs/backend/fixes-2026-08-25-scrape-alignment.md</code>). Hasilnya selalu ditandai <em>"perlu dicek"</em>, bukan hasil verifikasi.',
+      'Opsi terakhir - pakai Terjemahkan (AI) dulu. Fitur ini memasangkan terjemahan dari web hanya berdasarkan posisi, jadi baris bisa terpasang ke lirik yang salah meski kalimatnya tetap masuk akal. Hasilnya selalu ditandai <em>"perlu dicek"</em>, bukan hasil verifikasi.',
     auto: "Cari otomatis (utatime.com)",
     align: "Terapkan Alignment",
     languagePrompt:
-      "Situs ini bukan utatime.com - bahasa hasil scrape gak bisa dideteksi otomatis. Isi kode bahasanya (mis. <code>en</code>) biar fitur translate tahu ini bahasa apa:",
+      "Situs ini bukan utatime.com - bahasa hasil scrape tidak bisa dideteksi otomatis. Isi kode bahasanya (mis. <code>en</code>) supaya terjemahannya memakai bahasa sumber yang benar:",
     languagePlaceholder: "en",
     autoDiscovered: "Ditemukan otomatis: ",
     source: "Sumber: ",
@@ -127,14 +134,57 @@ export const id = {
     showRaw_other: "Lihat teks mentah hasil scrape ({{count}} baris)",
     hideRaw_other: "Sembunyikan teks mentah hasil scrape ({{count}} baris)",
     aligned_other:
-      "{{count}} baris ter-alignment (terjemahan) - cek satu-satu, baris ditandai amber di bawah.",
+      "{{count}} baris ter-alignment (terjemahan). Cek baris yang bergaris bawah titik-titik.",
     alignedWithRomanized_other:
-      "{{count}} baris ter-alignment (terjemahan + romanisasi) - cek satu-satu, baris ditandai amber di bawah.",
-    pasteLink: "atau paste link halaman manual →",
+      "{{count}} baris ter-alignment (terjemahan + romanisasi). Cek baris yang bergaris bawah titik-titik.",
+    pasteLink: "atau paste link halamannya sendiri",
     pasteLinkPrompt:
       "Cari sendiri halaman yang berisi terjemahan lagu ini, lalu paste link-nya:",
     urlPlaceholder: "https://…",
     scrapePage: "Scrape halaman ini",
+  },
+
+  lrcImport: {
+    textLabel: "Teks LRC",
+    upload: "Upload file .lrc",
+    title: "Judul",
+    artist: "Artis",
+    optional: "Opsional",
+    createAndTranslate: "Buat & terjemahkan",
+    createOnly: "Buat tanpa terjemahan",
+    noTimestamps: "Timestamp tidak ditemukan. Tiap baris harus seperti [00:12.34]lirik.",
+    tooLarge: "LRC terlalu besar. Maksimal 200 KB.",
+    tooManyLines: "Baris LRC terlalu banyak. Maksimal 500.",
+    notUtf8: "File tidak bisa dibaca. Simpan sebagai teks UTF-8, atau paste liriknya.",
+  },
+
+  recent: {
+    title: "Lagu terakhir",
+    remove: "Hapus {{title}} dari daftar ini",
+    hint: "Hanya tersimpan di browser ini. Menghapus dari daftar tidak menghapus lagunya.",
+  },
+
+  history: {
+    title: "Riwayat terjemahan AI",
+    success: "Berhasil",
+    partial: "Sebagian gagal",
+    failed: "Gagal",
+    lines: "{{done}} dari {{total}} baris",
+    model: "Model: {{model}}",
+    attempt: "{{model}} gagal:",
+  },
+
+  reason: {
+    not_configured: "Terjemahan AI belum diatur di server ini.",
+    unavailable: "Server AI tidak bisa dihubungi. Mungkin sedang offline.",
+    timeout: "AI terlalu lama menjawab.",
+    rate_limited: "Batas pemakaian AI sudah tercapai. Coba lagi nanti.",
+    auth: "AI menolak kunci akses server ini.",
+    rejected: "AI menolak permintaan ini.",
+    bad_response: "Jawaban AI tidak lengkap atau formatnya salah. Coba lagi.",
+    canceled: "Terjemahan berhenti karena halaman ditutup atau koneksi terputus.",
+    other: "Terjadi kesalahan tak terduga. Coba lagi.",
+    same_language: "Baris ini sudah dalam bahasa tujuan.",
   },
 
   errors: {

@@ -1,19 +1,14 @@
 // Mirrors the JSON shapes returned by the Go backend (see
 // backend/internal/httpapi/dto.go). Maintained by hand since frontend and
-// backend are separate projects (npm vs Go module) — see plan-extended.md
-// "Catatan penting soal shared types".
+// backend are separate projects (npm vs Go module) — see
+// docs/decisions.md (ADR-001).
 
 export type Method = "none" | "mt" | "ai" | "scrape" | "manual";
 export type TrackSource = "lrclib" | "manual";
 
-/**
- * translate_provider is the backend's active MT backend (see cmd/server/main.go's auto-resolve) — "localllm" | "gemini" | "libretranslate".
- * translate_model is the actual configured model id (LOCAL_LLM_MODEL/GEMINI_MODEL), "" for libretranslate (no single "model" the way an LLM has one).
- * Used by TranslatePanel to tailor its in-progress messaging — showing translate_model rather than the bare (internal-sounding) translate_provider.
- */
+/** translate_model is the first AI model the backend will try, or "" when translation is not set up. */
 export interface HealthResponse {
   status: string;
-  translate_provider: string;
   translate_model: string;
 }
 
@@ -113,11 +108,62 @@ export interface TranslateRequest {
   target_lang: string;
   line_ids?: number[];
   source?: TranslateSource;
+  /** Optional style note for the AI. */
+  instructions?: string;
 }
 
-export interface TranslateResponse {
+/** Mirrors backend/internal/llmerr, plus "same_language" for lines that need no translation. */
+export type FailureReason =
+  | "not_configured"
+  | "unavailable"
+  | "timeout"
+  | "rate_limited"
+  | "auth"
+  | "rejected"
+  | "bad_response"
+  | "canceled"
+  | "other"
+  | "same_language";
+
+/** A translation running on the server, or its result. It keeps running when the page is closed. */
+export interface TranslateRun {
+  id: string;
+  status: "running" | "finished";
+  /** The model being tried, or the last one tried. */
+  model: string;
+  elapsed_ms: number;
+  target_lang: string;
+  source: TranslateSource;
+  instructions?: string;
+  /** Translated lines as they are now; empty while running. */
   lines: Line[];
-  failed?: { line_id: number; error: string }[];
+  failed?: { line_id: number; error: FailureReason }[];
+  /** Lines kept because the user wrote their translation. */
+  skipped_manual?: number;
+  /** Lines edited while the AI was still working. */
+  skipped_changed?: number;
+}
+
+export interface TranslationLog {
+  id: number;
+  created_at: string;
+  target_lang: string;
+  status: "success" | "partial" | "failed";
+  model: string;
+  /** Models that failed, in order. */
+  attempts?: { model: string; reason: FailureReason }[];
+  lines_total: number;
+  lines_translated: number;
+  lines_failed: number;
+  duration_ms: number;
+}
+
+export interface ImportLrcRequest {
+  lrc: string;
+  /** Falls back to the [ti:] tag when empty. */
+  title?: string;
+  /** Falls back to the [ar:] tag when empty. */
+  artist?: string;
 }
 
 export interface ClearTranslationRequest {
@@ -146,6 +192,8 @@ export interface ScrapeTrackResponse {
 
 export interface AlignTrackResponse {
   lines: Line[];
+  /** Lines whose translation was kept because the user wrote it. */
+  skipped_manual?: number;
 }
 
 export interface AIReferenceRequest {

@@ -9,11 +9,9 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// aiReferenceConcurrency is deliberately lower than maxConcurrentTranslations
-// (handleTranslateTrack's limit, tuned for self-hosted LibreTranslate's CPU
-// headroom — see its doc comment). This endpoint is typically called once
-// for an entire song's worth of needs_review lines in one go, with none of
-// them cached yet, against Gemini's free-tier per-minute rate limit — a
+// aiReferenceConcurrency is deliberately low. This endpoint is typically called
+// once for an entire song's worth of needs_review lines, with none of them
+// cached yet, against Gemini's free-tier per-minute rate limit — a
 // bottleneck concurrency makes *worse*, not better, since a bigger burst of
 // simultaneous requests just exhausts that quota faster and triggers more
 // 429s than translating serially would (each 429 costs a real multi-second
@@ -34,7 +32,7 @@ const aiReferenceConcurrency = 1
 // language) reference to compare against instead, without touching
 // Translation/Method/NeedsReview at all — purely additive, using
 // translateOneCached's per-line caching (handleTranslateTrack no longer
-// does — see TranslateResponse's doc comment) so re-running this (e.g.
+// does — see docs/decisions.md, ADR-009) so re-running this (e.g.
 // after fixing a few lines by hand) doesn't re-spend API calls on lines
 // whose Original text hasn't changed.
 func (s *Server) handleGetAIReference(c *gin.Context) {
@@ -118,7 +116,7 @@ func (s *Server) handleGetAIReference(c *gin.Context) {
 			line.ScrapeContext = string(encoded)
 		}
 
-		if err := s.db.Save(&line).Error; err != nil {
+		if err := s.db.Select("scrape_context").Updates(&line).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save AI reference: " + err.Error()})
 			return
 		}
