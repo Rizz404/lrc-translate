@@ -103,7 +103,7 @@ Starting a translation returns at once. The work continues in the background, an
 
 1. Load the track and pick the source text: the original lyric, or an imported translation where one exists.
 2. Skip lines the user translated by hand, and lines already in the target language.
-3. Group lines by source language, usually one group, and send each group as a single request.
+3. Group lines by source language, usually one group, and send each group as a single request. The song title and artist go along, quoted as context; an unknown one is left out.
 4. If a model fails, send the same request to the next one. An unreachable server or rejected key skips that server's other models.
 5. Save each result as `ai` and flag it for review, but only if the line has not changed since step 1.
 6. Record the run in the history file, with every model that failed. A failure here is only logged.
