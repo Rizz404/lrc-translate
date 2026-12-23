@@ -91,9 +91,6 @@ jobs:
       dockerfile: Dockerfile
       container-port: 8080
       health-path: /api/health
-      smoke-env: |
-        TRANSLATE_PROVIDER=libretranslate
-        LIBRETRANSLATE_URL=http://127.0.0.1:5000
       publish: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     secrets:
       registry-token: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.DOCKERHUB_TOKEN || '' }}
