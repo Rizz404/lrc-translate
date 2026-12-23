@@ -45,7 +45,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | E2 | Revert a manually edited translation to the last automatic suggestion. | Partial ([RM-12](roadmap.md#next)) |
 | E3 | Reset all translation and romanization progress on a track, after confirmation. Lyrics and timestamps stay. | Done |
 | E4 | See the timestamp of every line while reading, without opening the line. | Done |
-| E5 | Keep the pinned bottom bar small on phones, so most of the screen shows lyrics. | Planned ([RM-37](roadmap.md#next)) |
+| E5 | Keep the pinned bottom bar small on phones, so most of the screen shows lyrics. | Done |
 
 ### Romanize
 

@@ -9,20 +9,27 @@ export interface Review {
   onStep: (step: 1 | -1) => void;
 }
 
+interface Props extends Review {
+  /** Shown instead of the count, for news about the translation. */
+  note?: string;
+}
+
 /** Count of unchecked lines, underlined the way they are, and buttons to jump between them. */
-export function ReviewNavigator({ total, position, onStep }: Review) {
+export function ReviewNavigator({ total, position, onStep, note }: Props) {
   const { t } = useTranslation();
   const btn =
     "inline-flex size-11 items-center justify-center rounded-xl text-neutral-200 transition-colors hover:bg-neutral-800 hover:text-white";
 
   return (
     <div className="flex min-w-0 flex-1 items-center gap-1">
-      <p className="min-w-0 flex-1 text-sm leading-snug text-neutral-200 tabular-nums">
-        <span className={UNCHECKED}>
-          {position > 0
-            ? t("editor.reviewPosition", { current: position, total })
-            : t("editor.reviewSummary", { count: total })}
-        </span>
+      <p aria-hidden={!!note} className="min-w-0 flex-1 text-sm leading-snug break-words text-neutral-200 tabular-nums">
+        {note ?? (
+          <span className={UNCHECKED}>
+            {position > 0
+              ? t("editor.reviewPosition", { current: position, total })
+              : t("editor.reviewSummary", { count: total })}
+          </span>
+        )}
       </p>
       <button onClick={() => onStep(-1)} aria-label={t("editor.reviewPrev")} className={btn}>
         <ChevronUp className="size-5" />
