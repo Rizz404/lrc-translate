@@ -173,7 +173,7 @@ export function LineRow({ trackId, line, language, open, showMissing, onOpen, on
 
   const doubtful = isDoubtful(line);
   const doubtMark = doubtful && (
-    <span className="ml-2 inline-flex items-center gap-1 font-sans text-warning-300">
+    <span className="ml-2 inline-flex items-center gap-1 align-top font-sans text-warning-300">
       <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
       {t("line.doubtful")}
     </span>
