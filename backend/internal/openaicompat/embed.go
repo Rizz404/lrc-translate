@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 
+	"lrc-translate/backend/internal/aiusage"
 	"lrc-translate/backend/internal/llmerr"
 )
 
@@ -41,6 +42,7 @@ func (c *Client) embedOnce(ctx context.Context, inputs []string) ([][]float32, e
 	if c.apiKey != "" {
 		req.Header.Set("Authorization", "Bearer "+c.apiKey)
 	}
+	aiusage.Sent(ctx)
 	resp, err := c.http.Do(req)
 	if err != nil {
 		err, _ = llmerr.FromTransport(fmt.Errorf("openaicompat: embeddings request failed: %w", err))
@@ -55,6 +57,7 @@ func (c *Client) embedOnce(ctx context.Context, inputs []string) ([][]float32, e
 		return nil, err
 	}
 
+	reportUsage(ctx, resp.Header, respBody)
 	var parsed struct {
 		Data []struct {
 			Index     int       `json:"index"`

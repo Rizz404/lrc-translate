@@ -54,6 +54,7 @@ Run these from the GitHub Actions page on `main`.
 
 ## Monitoring
 
+- **AI:** the public page `/stats` shows requests, failures, fallbacks, average time, tokens, and cost per model ([ADR-024](decisions.md#adr-024-ai-monitoring-is-public-and-shows-totals-only)). Anyone who can open the app can open it.
 - **Health:** `GET /api/health` returns the status and the first AI model. It does not test the database or the AI.
 - **Container health:** in the default setup, the image's health check also verifies that the SQLite file is readable and writable.
 - **Metrics:** set `METRICS_ADDR` to expose `/metrics` on a separate port. Never publish that port. It provides `http_server_requests_total` and `http_server_request_duration_seconds`.

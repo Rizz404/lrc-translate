@@ -11,9 +11,11 @@ import (
 	"io"
 	"math/rand"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
+	"lrc-translate/backend/internal/aiusage"
 	"lrc-translate/backend/internal/llmerr"
 	"lrc-translate/backend/internal/llmprompt"
 )
@@ -202,6 +204,7 @@ func (c *Client) post(ctx context.Context, httpClient *http.Client, body []byte)
 		req.Header.Set("Authorization", "Bearer "+c.apiKey)
 	}
 
+	aiusage.Sent(ctx)
 	resp, err := httpClient.Do(req)
 	if err != nil {
 		err, retryable = llmerr.FromTransport(fmt.Errorf("openaicompat: request failed: %w", err))
@@ -220,7 +223,27 @@ func (c *Client) post(ctx context.Context, httpClient *http.Client, body []byte)
 		err, retryable = llmerr.FromStatus(resp.StatusCode, fmt.Errorf("openaicompat: status %d %s", resp.StatusCode, llmerr.ErrorLabel(respBody)))
 		return nil, retryable, err
 	}
+	reportUsage(ctx, resp.Header, respBody)
 	return respBody, false, nil
+}
+
+// reportUsage reads the token counts, and the cost where a gateway gives one
+// (OmniRoute in a header, OpenRouter in the usage).
+func reportUsage(ctx context.Context, header http.Header, body []byte) {
+	var parsed struct {
+		Usage struct {
+			PromptTokens     int64   `json:"prompt_tokens"`
+			CompletionTokens int64   `json:"completion_tokens"`
+			Cost             float64 `json:"cost"`
+		} `json:"usage"`
+	}
+	// An unreadable usage counts as not reported.
+	_ = json.Unmarshal(body, &parsed)
+	cost := parsed.Usage.Cost
+	if v, err := strconv.ParseFloat(header.Get("X-Omniroute-Response-Cost"), 64); err == nil && v > 0 {
+		cost = v
+	}
+	aiusage.Received(ctx, parsed.Usage.PromptTokens, parsed.Usage.CompletionTokens, cost)
 }
 
 // withoutTemperature reports false when body has no temperature to remove.

@@ -176,6 +176,25 @@ type ApprovedCorrection struct {
 	CreatedAt  time.Time
 }
 
+// AIUsage is the total of one model on one day, for the public monitoring page
+// (docs/decisions.md, ADR-024). It must never say which song or what text.
+// It lives in the second database file.
+type AIUsage struct {
+	Day   string `gorm:"primaryKey"` // UTC, "2006-01-02"
+	Model string `gorm:"primaryKey"`
+
+	Requests   int64
+	Failures   int64
+	Fallbacks  int64 // answered after another model failed
+	DurationMs int64
+	// Tokens and cost cover only the requests that reported them.
+	TokenRequests int64
+	InputTokens   int64
+	OutputTokens  int64
+	CostRequests  int64
+	Cost          float64
+}
+
 // ScrapeSource stores raw scraped text for a track, prior to alignment.
 // RawText is translation content; RawRomanized is populated only for
 // sources that also expose a romanization (currently just utatime.com,

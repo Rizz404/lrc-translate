@@ -39,6 +39,7 @@ Entry point: [`cmd/server/main.go`](../backend/cmd/server/main.go). It loads set
 | `romanize` | Japanese to romaji with Kagome |
 | `scrape` | `robots.txt` check, page fetch, text extraction, utatime.com parser |
 | `align` | Matching scraped lines to track lines |
+| `aiusage` | Counts the tokens and cost of the requests of one job |
 | `observability` | Prometheus metrics |
 
 `lrc` and `align` do no I/O, so they can be tested without a network or database.
@@ -47,7 +48,7 @@ Entry point: [`cmd/server/main.go`](../backend/cmd/server/main.go). It loads set
 
 | Part | Responsibility |
 | --- | --- |
-| `pages/` | Search and editor screens |
+| `pages/` | Search, editor, and AI monitoring screens |
 | `components/` | Line editor, review navigator, LRC import, recent songs, translation history, and panels for translate, romanize, scrape, and export |
 | `store/editorStore.ts` | The open track and the original/romaji switch |
 | `store/searchStore.ts` | Search text, results, and scroll position, kept while navigating |
@@ -67,6 +68,7 @@ TanStack Query loads data and runs mutations. Once loaded, the track lives in th
 | `scrape_sources` | Raw text fetched from a lyric page |
 | `translation_caches` | Single-line translation results; only used by the disabled AI-reference feature |
 | `approved_corrections` | Corrections the owner approved, with their vectors, in the same file as `translation_logs` |
+| `ai_usages` | Totals per model and day for the monitoring page, in the same file as `translation_logs` |
 | `line_reviews` | The AI reviewer's doubts, in the same file as `translation_logs` |
 | `translation_logs` | The last 20 AI translation runs of each track, with a reason code, never the raw error. Lives in its own file, `translation-logs.sqlite` ([ADR-020](decisions.md#adr-020-keep-the-translation-history-in-its-own-sqlite-file)) |
 

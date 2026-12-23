@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Loader2, Search } from "lucide-react";
 import type { SearchResult } from "../api/types";
@@ -11,7 +11,7 @@ import { RecentTracks } from "../components/RecentTracks";
 import { SongCandidateList } from "../components/SongCandidateList";
 import { errorMessage } from "../utils/errorMessage";
 import { useSearchStore } from "../store/searchStore";
-import { toggleOption } from "../utils/ui";
+import { BTN_TEXT, toggleOption } from "../utils/ui";
 
 const SEARCH_DEBOUNCE_MS = 400;
 const MIN_QUERY_LENGTH = 2;
@@ -161,8 +161,11 @@ export function SearchPage() {
         {(mode === "paste" || !results) && <RecentTracks />}
       </main>
 
-      <footer className="mt-auto pt-16 pb-6">
+      <footer className="mt-auto flex flex-wrap items-center justify-between gap-x-4 pt-16 pb-6">
         <LanguageSwitcher />
+        <Link to="/stats" className={`${BTN_TEXT} -mr-3 px-3!`}>
+          {t("stats.title")}
+        </Link>
       </footer>
     </div>
   );

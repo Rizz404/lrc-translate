@@ -115,7 +115,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | Language | Every interface string exists in English and Indonesian. |
 | Errors | Messages say what happened and what to do next, in the user's language. |
 | AI quality | Changes to models, prompts, or retrieval are compared on a fixed set of songs with [`cmd/eval`](development.md#compare-translation-quality). The reference translations are still drafts. |
-| AI monitoring | A public page shows duration, failures, tokens, and cost per model, as totals only. Planned ([RM-44](roadmap.md#ai-quality)). |
+| AI monitoring | A public page shows duration, failures, fallbacks, tokens, and cost per model, as totals only ([ADR-024](decisions.md#adr-024-ai-monitoring-is-public-and-shows-totals-only)). |
 | Security | Untrusted input is validated on the server. Secrets never reach the browser, logs, or Git. |
 | Portability | Runs as one container with its data in SQLite files, without requiring a paid service. Translation needs at least one OpenAI-compatible AI server. |
 

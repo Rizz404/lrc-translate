@@ -22,6 +22,7 @@ exports the result as an LRC file.
 - Advanced: import published translations from external lyric pages and align
   them to the track. Imported lines are always marked for review.
 - Copy or download the result as `.lrc`.
+- A public AI monitoring page at `/stats` with totals only.
 - English and Indonesian user interface.
 
 ## Documentation
@@ -197,6 +198,7 @@ All endpoints are under `/api`.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/health` | Health status and first AI model |
+| `GET` | `/ai-stats` | Public AI totals per model and day, `?days=7`, `30`, or `all` |
 | `GET` | `/search` | Search LRCLIB |
 | `GET` | `/tracks` | List saved tracks |
 | `POST` | `/tracks/import` | Import a track from LRCLIB |

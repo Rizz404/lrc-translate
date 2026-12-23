@@ -237,3 +237,26 @@ export interface Proposal {
   translation: string;
   reason: string;
 }
+
+/** Totals of one model. Tokens and cost cover token_requests and cost_requests only. */
+export interface Usage {
+  day?: string;
+  model: string;
+  requests: number;
+  failures: number;
+  fallbacks: number;
+  duration_ms: number;
+  token_requests: number;
+  input_tokens: number;
+  output_tokens: number;
+  cost_requests: number;
+  cost: number;
+}
+
+export type StatsPeriod = "7" | "30" | "all";
+
+export interface AIStats {
+  models: Usage[];
+  /** Newest first. */
+  days: Usage[];
+}

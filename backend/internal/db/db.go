@@ -58,7 +58,12 @@ func OpenTranslationLogs(dsn string) (*gorm.DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open translation logs: %w", err)
 	}
-	if err := gdb.AutoMigrate(&TranslationLog{}, &LineReview{}, &ApprovedCorrection{}); err != nil {
+	// Runs finish side by side; one connection makes their writes queue up
+	// instead of failing with "database is locked".
+	if sqlDB, err := gdb.DB(); err == nil {
+		sqlDB.SetMaxOpenConns(1)
+	}
+	if err := gdb.AutoMigrate(&TranslationLog{}, &LineReview{}, &ApprovedCorrection{}, &AIUsage{}); err != nil {
 		if sqlDB, dbErr := gdb.DB(); dbErr == nil {
 			sqlDB.Close()
 		}

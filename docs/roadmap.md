@@ -1,6 +1,6 @@
 # Roadmap
 
-Planned work in priority order. There are no delivery dates: **Now** comes first, then **Next**, then **AI quality**, and **Later** holds ideas that still need a decision or a reason to start.
+Planned work in priority order. There are no delivery dates: **Now** comes first, then **Next**, and **Later** holds ideas that still need a decision or a reason to start.
 
 IDs are permanent. When an item ships, remove it here and update the [PRD](prd.md); the pull request keeps the record. Each fix comes with a test that fails without it, where a test is practical.
 
@@ -28,16 +28,6 @@ Better results, lower risk, and clearer feedback.
 | RM-12 | Correct small feedback errors: a failed automatic search says the data was deleted, and reverting to an empty line still flags it for review. | Both cases show the right state. |
 | RM-13 | Stop detecting Chinese lyrics as Japanese. A single Han character is currently enough. | Chinese lyrics do not offer Romanize. |
 | RM-15 | Confirm before clearing all translations, as track reset already does. | Clearing asks first. |
-
-## AI quality
-
-Separate features, in this order. Measure each with [`cmd/eval`](development.md#compare-translation-quality).
-
-| ID | Work | Done when |
-| --- | --- | --- |
-| RM-44 | AI monitoring: duration, failures, fallbacks, tokens, and cost per model over time. | Figures come from real runs, unknown token counts or costs are shown as unknown, and no lyrics or keys are stored. |
-
-- **RM-44:** a public page in the app, see [ADR-024](decisions.md#adr-024-ai-monitoring-is-public-and-shows-totals-only). Build on the existing translation history. It keeps a limited number of runs, so longer periods need separate totals. A gateway may report a cost of 0 for subscription models, and may hide which model answered.
 
 ## Later
 

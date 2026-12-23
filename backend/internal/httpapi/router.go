@@ -43,6 +43,8 @@ type Provider struct {
 // (internal/retrieval).
 type ExampleFinder interface {
 	Examples(ctx context.Context, sourceLang, targetLang string, lines []string) ([]llmprompt.Example, error)
+	// Model names the embedding model, for monitoring.
+	Model() string
 }
 
 // Server holds the dependencies shared by all HTTP handlers.
@@ -105,6 +107,7 @@ func NewRouter(s *Server, allowedOrigin, staticDir string) *gin.Engine {
 	{
 		api.GET("/health", s.handleHealth)
 		api.GET("/search", s.handleSearch)
+		api.GET("/ai-stats", s.handleAIStats)
 
 		api.GET("/tracks", s.handleListTracks)
 		api.POST("/tracks/import", s.handleImportTrack)

@@ -20,6 +20,8 @@ func (f *fakeFinder) Examples(_ context.Context, source, target string, _ []stri
 	return f.found, f.err
 }
 
+func (f *fakeFinder) Model() string { return "embed" }
+
 func TestTranslateUsesExamplesAndWorksWithoutThem(t *testing.T) {
 	for name, finder := range map[string]*fakeFinder{
 		"found":   {found: []llmprompt.Example{{Original: "o", Translation: "t"}}},
