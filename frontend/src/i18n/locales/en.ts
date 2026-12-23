@@ -114,6 +114,7 @@ export const en = {
     skippedChanged_one: "{{count}} line changed meanwhile was left alone.",
     skippedChanged_other: "{{count}} lines changed meanwhile were left alone.",
     captionModel: "Translating with {{model}}. You can leave this page, it keeps running.",
+    captionShort: "Translating with {{model}}…",
     busy: "The server is busy with other translations. Try again in a moment.",
     interrupted: "The translation was interrupted by a server restart. Try again.",
     captionDefault: "Translating…",

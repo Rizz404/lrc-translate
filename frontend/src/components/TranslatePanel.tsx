@@ -11,6 +11,11 @@ import { BTN_PRIMARY, BTN_QUIET, BTN_TEXT, FIELD } from "../utils/ui";
 import { ReviewNavigator, type Review } from "./ReviewNavigator";
 import type { Line, TranslateRequest, TranslateSource } from "../api/types";
 
+// On phones the label sits beside its field, to keep the open bar short.
+const SETTING = "flex items-center gap-3 text-sm text-neutral-300 sm:flex-col sm:items-stretch sm:gap-1.5";
+const SETTING_LABEL = "w-24 shrink-0 leading-snug sm:w-auto";
+const SETTING_FIELD = `${FIELD} min-w-0 flex-1`;
+
 interface Props {
   trackId: string;
   hasTranslation: boolean;
@@ -18,6 +23,8 @@ interface Props {
 }
 
 const POLL_MS = 2000;
+/** How long a successful result stands in for the unchecked count. */
+const RESULT_MS = 8000;
 
 /**
  * Most common translation_lang among scrape-sourced lines — a track is
@@ -68,8 +75,7 @@ export function TranslatePanel({ trackId, hasTranslation, review }: Props) {
   });
   const [targetLang, setTargetLang] = useState(requested?.targetLang ?? "id");
   const [instructions, setInstructions] = useState(requested?.instructions ?? "");
-  // Null until the user decides: a song without a translation starts open.
-  const [settingsOpen, setSettingsOpen] = useState<boolean | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [source, setSource] = useState<TranslateSource>("original");
 
   const hasScrapeData = lines.some((l) => l.method === "scrape");
@@ -120,19 +126,25 @@ export function TranslatePanel({ trackId, hasTranslation, review }: Props) {
   const startFailed = !!startError && !(startError instanceof ApiError && startError.status === 409);
 
   // Success is only news to someone who saw the run; the server reports it for an hour.
-  const [followed, setFollowed] = useState(false);
+  const [showResult, setShowResult] = useState(false);
+  useEffect(() => {
+    if (!showResult) return;
+    const id = setTimeout(() => setShowResult(false), RESULT_MS);
+    return () => clearTimeout(id);
+  }, [showResult]);
   // A run that disappears was lost to a server restart.
   const [interrupted, setInterrupted] = useState(false);
   const wasRunning = useRef(false);
   useEffect(() => {
     if (run?.status === "running") {
       wasRunning.current = true;
-      setFollowed(true);
+      setShowResult(false);
       setInterrupted(false);
       return;
     }
     if (run?.status === "finished") {
       for (const line of run.lines) patchLine(line.id, line);
+      if (wasRunning.current) setShowResult(true);
     } else if (run === null && wasRunning.current) {
       setInterrupted(true);
       queryClient.invalidateQueries({ queryKey: ["track", trackId] }); // part of it may be saved
@@ -191,8 +203,33 @@ export function TranslatePanel({ trackId, hasTranslation, review }: Props) {
 
   const result = run?.status === "finished" && !isRunning ? run : null;
   const failed = result?.failed?.filter((f) => f.error !== "same_language") ?? [];
-  const showSettings = !isRunning && (settingsOpen ?? (!hasTranslation && !requested));
+  const showSettings = !isRunning && settingsOpen;
   const allChecked = hasTranslation && review.total === 0;
+
+  // What the closed bar says instead of the unchecked count, in the same row.
+  let note: string | undefined;
+  const showsResult = !isRunning && showResult && !!result && failed.length === 0;
+  if (isRunning) {
+    const model = run?.status === "running" ? run.model : "";
+    // Beside the arrows there is only room for the model.
+    note = model
+      ? t(review.total > 0 ? "translate.captionShort" : "translate.captionModel", { model })
+      : t("translate.captionDefault");
+  } else if (showsResult && result) {
+    note = [
+      t("translate.result", {
+        count: result.lines.length,
+        elapsed: formatElapsed(Math.round(result.elapsed_ms / 1000)),
+      }),
+      result.skipped_manual && t("translate.skippedManual", { count: result.skipped_manual }),
+      result.skipped_changed && t("translate.skippedChanged", { count: result.skipped_changed }),
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
+  // The result needs the whole row, the arrows return right after it.
+  const stepping = review.total > 0 && !showsResult;
+  const statusText = note ?? (allChecked ? t("editor.reviewDone") : undefined);
 
   return (
     <section
@@ -200,21 +237,25 @@ export function TranslatePanel({ trackId, hasTranslation, review }: Props) {
       aria-label={t("translate.barLabel")}
       className="sticky bottom-0 z-20 border-t border-neutral-700 bg-neutral-900"
     >
-      <div className="mx-auto flex max-w-2xl flex-col gap-3 px-6 pt-3 pb-4 lg:max-w-5xl">
+      <div className="mx-auto flex max-w-2xl flex-col gap-2 px-6 py-2 sm:gap-3 sm:pt-3 sm:pb-4 lg:max-w-5xl">
         {showSettings && (
-          <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-end">
+          <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-end sm:gap-3">
             {hasScrapeData && (
-              <label className="flex flex-col gap-1.5 text-sm text-neutral-300">
-                {t("translate.sourceLabel")}
-                <select value={source} onChange={(e) => setSource(e.target.value as TranslateSource)} className={FIELD}>
+              <label className={SETTING}>
+                <span className={SETTING_LABEL}>{t("translate.sourceLabel")}</span>
+                <select
+                  value={source}
+                  onChange={(e) => setSource(e.target.value as TranslateSource)}
+                  className={SETTING_FIELD}
+                >
                   <option value="original">{t("translate.sourceOriginal")}</option>
                   <option value="scrape">{t("translate.sourceScrape")}</option>
                 </select>
               </label>
             )}
-            <label className="flex flex-col gap-1.5 text-sm text-neutral-300">
-              {t("translate.targetLabel")}
-              <select value={targetLang} onChange={(e) => setTargetLang(e.target.value)} className={FIELD}>
+            <label className={SETTING}>
+              <span className={SETTING_LABEL}>{t("translate.targetLabel")}</span>
+              <select value={targetLang} onChange={(e) => setTargetLang(e.target.value)} className={SETTING_FIELD}>
                 {TARGET_LANGUAGES.map((l) => {
                   const same =
                     (!!originalLang && l.code === originalLang) ||
@@ -228,28 +269,22 @@ export function TranslatePanel({ trackId, hasTranslation, review }: Props) {
                 })}
               </select>
             </label>
-            <label className="flex flex-1 flex-col gap-1.5 text-sm text-neutral-300">
-              {t("translate.instructionsLabel")}
+            <label className={`${SETTING} sm:flex-1`}>
+              <span className={SETTING_LABEL}>{t("translate.instructionsLabel")}</span>
               <input
                 value={instructions}
                 onChange={(e) => setInstructions(e.target.value)}
                 maxLength={MAX_INSTRUCTIONS}
                 placeholder={t("translate.instructionsPlaceholder")}
-                className={FIELD}
+                className={SETTING_FIELD}
               />
             </label>
           </div>
         )}
 
-        <div role="status" className="flex flex-col gap-1 text-sm text-neutral-300 empty:-mt-3">
-          {notConfigured && <p className="text-warning-300">{t("reason.not_configured")}</p>}
-          {isRunning && (
-            <p className="break-words">
-              {run?.status === "running" && run.model
-                ? t("translate.captionModel", { model: run.model })
-                : t("translate.captionDefault")}
-            </p>
-          )}
+        {/* Only what needs attention gets a row of its own. */}
+        <div role="status" className="flex flex-col gap-1 text-sm text-neutral-300 empty:-mt-2 sm:empty:-mt-3">
+          {showSettings && notConfigured && <p className="text-warning-300">{t("reason.not_configured")}</p>}
           {result && failed.length > 0 && (
             <p className="text-warning-300">
               {t("translate.resultWithFailed", {
@@ -258,16 +293,6 @@ export function TranslatePanel({ trackId, hasTranslation, review }: Props) {
                 elapsed: formatElapsed(Math.round(result.elapsed_ms / 1000)),
               })}{" "}
               {t(`reason.${failed[0].error}`)}
-              {!!result.skipped_manual && ` ${t("translate.skippedManual", { count: result.skipped_manual })}`}
-              {!!result.skipped_changed && ` ${t("translate.skippedChanged", { count: result.skipped_changed })}`}
-            </p>
-          )}
-          {result && failed.length === 0 && followed && (
-            <p>
-              {t("translate.result", {
-                count: result.lines.length,
-                elapsed: formatElapsed(Math.round(result.elapsed_ms / 1000)),
-              })}
               {!!result.skipped_manual && ` ${t("translate.skippedManual", { count: result.skipped_manual })}`}
               {!!result.skipped_changed && ` ${t("translate.skippedChanged", { count: result.skipped_changed })}`}
             </p>
@@ -302,6 +327,10 @@ export function TranslatePanel({ trackId, hasTranslation, review }: Props) {
           </button>
         )}
 
+        {/* Persistent, so a note that appears is announced. */}
+        <p role="status" className="sr-only">
+          {showSettings ? "" : note}
+        </p>
         <div className="flex items-center justify-end gap-2">
           {showSettings ? (
             <>
@@ -329,15 +358,21 @@ export function TranslatePanel({ trackId, hasTranslation, review }: Props) {
             </>
           ) : (
             <>
-              {review.total > 0 ? (
-                <ReviewNavigator {...review} />
+              {stepping ? (
+                <ReviewNavigator {...review} note={note} />
               ) : (
-                allChecked && <p className="flex-1 text-sm text-neutral-200">{t("editor.reviewDone")}</p>
+                statusText && (
+                  <p aria-hidden={!!note} className="min-w-0 flex-1 text-sm leading-snug break-words text-neutral-200">
+                    {statusText}
+                  </p>
+                )
               )}
               <button
                 onClick={() => setSettingsOpen(true)}
                 disabled={isRunning}
-                className={hasTranslation ? BTN_QUIET : BTN_PRIMARY}
+                className={`${hasTranslation ? BTN_QUIET : BTN_PRIMARY} ${
+                  stepping || statusText ? "shrink-0" : "flex-1 sm:flex-none"
+                }`}
               >
                 {isRunning ? (
                   <>
