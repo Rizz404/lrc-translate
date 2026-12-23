@@ -161,7 +161,8 @@ func (c *Client) doTranslate(ctx context.Context, body []byte) (result string, r
 // doRequest posts body to the chat completions endpoint using the given
 // http.Client (c.http for a single line, c.httpBatch for a whole-song batch
 // — see httpBatch's doc comment) and returns the first choice's raw message
-// content and finish reason.
+// content and finish reason. Some models only accept their own temperature; for
+// those it asks again without one.
 func (c *Client) doRequest(ctx context.Context, httpClient *http.Client, body []byte) (content, finishReason string, retryable bool, err error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/chat/completions", bytes.NewReader(body))
 	if err != nil {
@@ -182,6 +183,11 @@ func (c *Client) doRequest(ctx context.Context, httpClient *http.Client, body []
 	respBody, _ := io.ReadAll(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
+		if resp.StatusCode == http.StatusBadRequest && bytes.Contains(respBody, []byte("temperature")) {
+			if without, ok := withoutTemperature(body); ok {
+				return c.doRequest(ctx, httpClient, without)
+			}
+		}
 		err, retryable = llmerr.FromStatus(resp.StatusCode, fmt.Errorf("openaicompat: status %d %s", resp.StatusCode, llmerr.ErrorLabel(respBody)))
 		return "", "", retryable, err
 	}
@@ -201,6 +207,20 @@ func (c *Client) doRequest(ctx context.Context, httpClient *http.Client, body []
 		return "", "", false, llmerr.Wrap(llmerr.BadResponse, fmt.Errorf("openaicompat: no choices returned"))
 	}
 	return parsed.Choices[0].Message.Content, parsed.Choices[0].FinishReason, false, nil
+}
+
+// withoutTemperature reports false when body has no temperature to remove.
+func withoutTemperature(body []byte) ([]byte, bool) {
+	var payload map[string]any
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return nil, false
+	}
+	if _, ok := payload["temperature"]; !ok {
+		return nil, false
+	}
+	delete(payload, "temperature")
+	without, err := json.Marshal(payload)
+	return without, err == nil
 }
 
 // stripThinking removes a leading <think>...</think> block from a reasoning
