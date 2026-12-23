@@ -16,7 +16,7 @@ import (
 )
 
 // POST /api/tracks/:id/scrape { source_url }
-// Cabang C, stage 1: fetch the user-supplied page and store its extracted
+// Stage 1 of scrape + align: fetch the user-supplied page and store its extracted
 // raw text. Does not touch any Line yet.
 func (s *Server) handleScrapeTrack(c *gin.Context) {
 	trackID := c.Param("id")
@@ -54,8 +54,7 @@ func (s *Server) handleScrapeTrack(c *gin.Context) {
 		if autoDiscovered {
 			// Auto-discovery failing isn't a server error — it's an
 			// expected outcome the frontend should react to by prompting
-			// for a manual URL (see plan-extended.md M3 decision on
-			// utatime.com discovery).
+			// for a manual URL (see internal/scrape/utatime.go).
 			status = http.StatusNotFound
 		}
 		c.JSON(status, gin.H{"error": err.Error()})
@@ -86,7 +85,7 @@ func (s *Server) handleScrapeTrack(c *gin.Context) {
 }
 
 // POST /api/tracks/:id/align { scrape_source_id }
-// Cabang C, stage 2: run the alignment heuristic between the track's
+// Stage 2 of scrape + align: run the alignment heuristic between the track's
 // original lines and a previously-scraped source's raw text, writing
 // results onto Lines with method="scrape" and needs_review=true (always —
 // this heuristic is never treated as verified, see internal/align).
@@ -146,11 +145,18 @@ func (s *Server) handleAlignTrack(c *gin.Context) {
 		if alignedRomanized != nil {
 			romanized = alignedRomanized[i]
 		}
+		line := track.Lines[i]
+		if translation != "" && isManualTranslation(line) {
+			translation = ""
+			resp.SkippedManual++
+		}
+		if line.RomanizedSource == "manual" {
+			romanized = ""
+		}
 		if translation == "" && romanized == "" {
 			continue
 		}
 
-		line := track.Lines[i]
 		if translation != "" {
 			line.Translation = translation
 			line.TranslationLang = source.Language
@@ -185,9 +191,18 @@ func (s *Server) handleAlignTrack(c *gin.Context) {
 			}
 		}
 
-		if err := s.db.Save(&line).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save aligned line: " + err.Error()})
+		read := track.Lines[i]
+		res := s.db.Select("translation", "translation_lang", "method", "romanized", "romanized_source",
+			"needs_review", "scrape_context").
+			Where("COALESCE(translation, '') = ? AND COALESCE(method, '') = ? AND COALESCE(romanized, '') = ?",
+				read.Translation, read.Method, read.Romanized).
+			Updates(&line)
+		if res.Error != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save aligned line: " + res.Error.Error()})
 			return
+		}
+		if res.RowsAffected == 0 {
+			continue // edited meanwhile, the edit wins
 		}
 		resp.Lines = append(resp.Lines, toLineDTO(line))
 	}

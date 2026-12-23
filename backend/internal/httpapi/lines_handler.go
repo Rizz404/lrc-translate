@@ -42,7 +42,8 @@ func (s *Server) handleRevertLine(c *gin.Context) {
 	// produced it, so it needs to be flagged again too.
 	line.NeedsReview = true
 
-	if err := s.db.Save(&line).Error; err != nil {
+	if err := s.db.Select("translation", "translation_lang", "method", "suggested_translation",
+		"suggested_method", "suggested_translation_lang", "needs_review").Updates(&line).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}

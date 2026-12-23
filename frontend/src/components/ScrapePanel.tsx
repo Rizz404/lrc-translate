@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "motion/react";
 import { Trans, useTranslation } from "react-i18next";
 import { errorMessage } from "../utils/errorMessage";
-import { ChevronDown, ExternalLink, Globe2, Link2, Loader2, Wand2 } from "lucide-react";
+import { ChevronDown, Eraser, ExternalLink, Globe2, Link2, Loader2, Wand2 } from "lucide-react";
 import { api } from "../api/client";
 import { useEditorStore } from "../store/editorStore";
 
@@ -12,11 +12,9 @@ interface Props {
 }
 
 /**
- * Cabang C. Two ways in:
- *  1. "Cari otomatis" tries guessing a utatime.com URL from the track's
- *     title/artist (best-effort — utatime.com's own search sits behind a
- *     bot challenge we can't/won't get around, see
- *     backend/internal/scrape/utatime.go).
+ * Scrape + align. Two ways in:
+ *  1. "Cari otomatis" searches utatime.com for the track's title/artist
+ *     (best-effort, see backend/internal/scrape/utatime.go).
  *  2. When that fails (or for any other site), paste a page URL directly.
  * Either way, stage 2 ("Terapkan Alignment") runs the positional/block
  * heuristic and writes results onto lines, always flagged "perlu dicek".
@@ -50,11 +48,22 @@ export function ScrapePanel({ trackId }: Props) {
 
   const needsManualLanguage = scrapeMutation.isSuccess && !scrapeMutation.data.language;
 
+  /** Forgets the search; lines that are already aligned stay as they are. */
+  function reset() {
+    scrapeMutation.reset();
+    alignMutation.reset();
+    setUrl("");
+    setShowManual(false);
+    setShowRaw(false);
+    setScrapedLanguage("");
+  }
+
   return (
     <div className="rounded-xl border border-neutral-800/70 bg-neutral-900/40">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-sm font-medium text-neutral-300 transition-colors hover:text-white"
+        aria-expanded={open}
+        className="tap flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-sm font-medium text-neutral-300 transition-colors hover:text-white"
       >
         <span className="flex items-center gap-2">
           <Globe2 className="size-4" />
@@ -74,13 +83,9 @@ export function ScrapePanel({ trackId }: Props) {
           >
             <div className="flex flex-col gap-3 border-t border-neutral-800/70 px-4 py-4">
               <p className="text-xs text-neutral-500">
-                {/* KISS 2026-08-26: strengthened from a soft "perlu dicek" —
-                    translate (tombol di atas) sudah memprioritaskan Gemini/
-                    LibreTranslate; scrape ini opsi terakhir, cuma dipakai
-                    kalau perlu terjemahan siap-pakai dari sumber luar. */}
                 <Trans
                   i18nKey="scrape.disclaimer"
-                  components={{ code: <code className="text-neutral-400" />, em: <em /> }}
+                  components={{ em: <em /> }}
                 />
               </p>
 
@@ -89,7 +94,7 @@ export function ScrapePanel({ trackId }: Props) {
                   whileTap={{ scale: 0.95 }}
                   onClick={() => scrapeMutation.mutate(undefined)}
                   disabled={scrapeMutation.isPending}
-                  className="inline-flex items-center gap-2 rounded-lg bg-primary-600 px-3.5 py-2 text-sm font-medium text-white shadow-md shadow-primary-600/20 transition-colors hover:bg-primary-500 disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:shadow-none"
+                  className="tap inline-flex items-center gap-2 rounded-lg bg-primary-600 px-3.5 py-2 text-sm font-medium text-white shadow-md shadow-primary-600/20 transition-colors hover:bg-primary-500 disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:shadow-none"
                 >
                   {scrapeMutation.isPending ? (
                     <Loader2 className="size-4 animate-spin" />
@@ -106,7 +111,7 @@ export function ScrapePanel({ trackId }: Props) {
                     whileTap={{ scale: 0.95 }}
                     onClick={() => alignMutation.mutate(scrapeMutation.data.scrape_source_id)}
                     disabled={alignMutation.isPending}
-                    className="inline-flex items-center gap-2 rounded-lg bg-warning-600 px-3.5 py-2 text-sm font-medium text-white shadow-md shadow-warning-600/20 transition-colors hover:bg-warning-500 disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:shadow-none"
+                    className="tap inline-flex items-center gap-2 rounded-lg bg-warning-600 px-3.5 py-2 text-sm font-medium text-white shadow-md shadow-warning-600/20 transition-colors hover:bg-warning-500 disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:shadow-none"
                   >
                     {alignMutation.isPending ? (
                       <Loader2 className="size-4 animate-spin" />
@@ -131,13 +136,13 @@ export function ScrapePanel({ trackId }: Props) {
                     value={scrapedLanguage}
                     onChange={(e) => setScrapedLanguage(e.target.value)}
                     placeholder={t("scrape.languagePlaceholder")}
-                    className="w-20 rounded-lg border border-neutral-800 bg-neutral-950/60 px-2.5 py-1.5 text-center text-sm text-neutral-200 outline-none transition-colors placeholder:text-neutral-500 focus:border-primary-500/50 focus:ring-2 focus:ring-primary-500/40"
+                    className="tap w-20 rounded-lg border border-neutral-800 bg-neutral-950/60 px-2.5 py-1.5 text-center text-sm text-neutral-200 outline-none transition-colors placeholder:text-neutral-500 focus:border-primary-500/50 focus:ring-2 focus:ring-primary-500/40"
                   />
                   <motion.button
                     whileTap={{ scale: 0.95 }}
                     onClick={() => alignMutation.mutate(scrapeMutation.data!.scrape_source_id)}
                     disabled={alignMutation.isPending || !scrapedLanguage.trim()}
-                    className="inline-flex items-center gap-2 rounded-lg bg-warning-600 px-3.5 py-2 text-sm font-medium text-white shadow-md shadow-warning-600/20 transition-colors hover:bg-warning-500 disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:shadow-none"
+                    className="tap inline-flex items-center gap-2 rounded-lg bg-warning-600 px-3.5 py-2 text-sm font-medium text-white shadow-md shadow-warning-600/20 transition-colors hover:bg-warning-500 disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:shadow-none"
                   >
                     {alignMutation.isPending ? (
                       <Loader2 className="size-4 animate-spin" />
@@ -177,7 +182,7 @@ export function ScrapePanel({ trackId }: Props) {
                   <div className="rounded-lg border border-neutral-800 bg-neutral-950/50">
                     <button
                       onClick={() => setShowRaw((v) => !v)}
-                      className="w-full px-3 py-2 text-left text-xs text-neutral-500 hover:text-neutral-300"
+                      className="tap w-full px-3 py-2 text-left text-xs text-neutral-500 hover:text-neutral-300"
                     >
                       {t(showRaw ? "scrape.hideRaw" : "scrape.showRaw", {
                         count: scrapeMutation.data.raw_text.split("\n").length,
@@ -201,6 +206,8 @@ export function ScrapePanel({ trackId }: Props) {
                     scrapeMutation.data?.raw_romanized ? "scrape.alignedWithRomanized" : "scrape.aligned",
                     { count: alignMutation.data.lines.length },
                   )}
+                  {!!alignMutation.data.skipped_manual &&
+                    ` ${t("translate.skippedManual", { count: alignMutation.data.skipped_manual })}`}
                 </p>
               )}
 
@@ -208,7 +215,7 @@ export function ScrapePanel({ trackId }: Props) {
                 {!showManual ? (
                   <button
                     onClick={() => setShowManual(true)}
-                    className="text-xs text-neutral-500 hover:text-neutral-300"
+                    className="tap text-left text-xs text-neutral-500 hover:text-neutral-300"
                   >
                     {t("scrape.pasteLink")}
                   </button>
@@ -224,14 +231,14 @@ export function ScrapePanel({ trackId }: Props) {
                           value={url}
                           onChange={(e) => setUrl(e.target.value)}
                           placeholder={t("scrape.urlPlaceholder")}
-                          className="w-full rounded-lg border border-neutral-800 bg-neutral-950/60 py-2 pr-3 pl-9 text-sm text-neutral-200 outline-none transition-colors placeholder:text-neutral-500 focus:border-primary-500/50 focus:ring-2 focus:ring-primary-500/40"
+                          className="tap w-full rounded-lg border border-neutral-800 bg-neutral-950/60 py-2 pr-3 pl-9 text-sm text-neutral-200 outline-none transition-colors placeholder:text-neutral-500 focus:border-primary-500/50 focus:ring-2 focus:ring-primary-500/40"
                         />
                       </div>
                       <motion.button
                         whileTap={{ scale: 0.95 }}
                         onClick={() => scrapeMutation.mutate(url)}
                         disabled={scrapeMutation.isPending || !url.trim()}
-                        className="inline-flex items-center gap-2 rounded-lg border border-neutral-800 bg-neutral-900/60 px-3.5 py-2 text-sm font-medium text-neutral-300 transition-colors hover:border-neutral-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                        className="tap inline-flex items-center gap-2 rounded-lg border border-neutral-800 bg-neutral-900/60 px-3.5 py-2 text-sm font-medium text-neutral-300 transition-colors hover:border-neutral-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {scrapeMutation.isPending ? (
                           <Loader2 className="size-4 animate-spin" />
@@ -244,6 +251,17 @@ export function ScrapePanel({ trackId }: Props) {
                   </div>
                 )}
               </div>
+
+              {!scrapeMutation.isIdle && !scrapeMutation.isPending && (
+                <button
+                  onClick={reset}
+                  title={t("editor.resetScrapeTitle")}
+                  className="tap inline-flex w-fit items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-neutral-500 transition-colors hover:bg-neutral-900/60 hover:text-neutral-300"
+                >
+                  <Eraser className="size-3.5" />
+                  {t("editor.resetScrape")}
+                </button>
+              )}
             </div>
           </motion.div>
         )}

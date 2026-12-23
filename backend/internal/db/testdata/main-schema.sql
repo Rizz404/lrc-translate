@@ -1,0 +1,7 @@
+CREATE INDEX `idx_lines_track_id` ON `lines`(`track_id`)
+CREATE INDEX `idx_scrape_sources_track_id` ON `scrape_sources`(`track_id`)
+CREATE UNIQUE INDEX `idx_translation_caches_cache_key` ON `translation_caches`(`cache_key`)
+CREATE TABLE `lines` (`id` integer PRIMARY KEY AUTOINCREMENT,`track_id` text NOT NULL,`line_index` integer,`time_ms` integer,`timestamp` text,`original` text,`romanized` text,`romanized_source` text,`translation` text,`translation_lang` text,`method` text DEFAULT "none",`suggested_translation` text,`suggested_method` text,`suggested_translation_lang` text,`scrape_context` text,`needs_review` numeric,`created_at` datetime,`updated_at` datetime,CONSTRAINT `fk_tracks_lines` FOREIGN KEY (`track_id`) REFERENCES `tracks`(`id`) ON DELETE CASCADE)
+CREATE TABLE `scrape_sources` (`id` integer PRIMARY KEY AUTOINCREMENT,`track_id` text NOT NULL,`source_url` text,`raw_text` text,`language` text,`raw_romanized` text,`fetched_at` datetime)
+CREATE TABLE `tracks` (`id` text,`lrclib_id` text,`title` text,`artist` text,`album` text,`duration_ms` integer,`language` text,`source` text,`raw_synced_lrc` text,`created_at` datetime,`updated_at` datetime,PRIMARY KEY (`id`))
+CREATE TABLE `translation_caches` (`id` integer PRIMARY KEY AUTOINCREMENT,`cache_key` text NOT NULL,`source_text` text,`translated_text` text,`provider` text,`created_at` datetime)

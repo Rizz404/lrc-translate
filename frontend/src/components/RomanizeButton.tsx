@@ -46,7 +46,7 @@ export function RomanizeButton({ trackId }: Props) {
         onClick={() => mutation.mutate()}
         disabled={mutation.isPending}
         title={protectedCount > 0 ? t("romanize.protectedTitle", { count: protectedCount }) : undefined}
-        className="inline-flex items-center gap-2 rounded-lg border border-neutral-800 bg-neutral-900/60 px-3.5 py-2 text-sm font-medium text-neutral-300 transition-colors hover:border-neutral-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+        className="tap inline-flex items-center gap-2 rounded-lg border border-neutral-800 bg-neutral-900/60 px-3.5 py-2 text-sm font-medium text-neutral-300 transition-colors hover:border-neutral-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
       >
         {mutation.isPending ? (
           <Loader2 className="size-4 animate-spin" />

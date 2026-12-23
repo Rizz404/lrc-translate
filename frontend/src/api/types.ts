@@ -1,15 +1,14 @@
 // Mirrors the JSON shapes returned by the Go backend (see
 // backend/internal/httpapi/dto.go). Maintained by hand since frontend and
-// backend are separate projects (npm vs Go module) — see plan-extended.md
-// "Catatan penting soal shared types".
+// backend are separate projects (npm vs Go module) — see
+// docs/decisions.md (ADR-001).
 
 export type Method = "none" | "mt" | "ai" | "scrape" | "manual";
 export type TrackSource = "lrclib" | "manual";
 
 /**
- * translate_provider is the backend's active MT backend (see cmd/server/main.go's auto-resolve) — "localllm" | "gemini" | "libretranslate".
- * translate_model is the actual configured model id (LOCAL_LLM_MODEL/GEMINI_MODEL), "" for libretranslate (no single "model" the way an LLM has one).
- * Used by TranslatePanel to tailor its in-progress messaging — showing translate_model rather than the bare (internal-sounding) translate_provider.
+ * translate_provider is the first AI provider the backend will try: "localllm", "gemini", or "" when none is configured.
+ * translate_model is its actual model id. Used by TranslatePanel for its in-progress and "not configured" messages.
  */
 export interface HealthResponse {
   status: string;
@@ -113,11 +112,53 @@ export interface TranslateRequest {
   target_lang: string;
   line_ids?: number[];
   source?: TranslateSource;
+  /** Optional style note for the AI. */
+  instructions?: string;
 }
+
+/** Mirrors backend/internal/llmerr, plus "same_language" for lines that need no translation. */
+export type FailureReason =
+  | "not_configured"
+  | "unavailable"
+  | "timeout"
+  | "rate_limited"
+  | "auth"
+  | "rejected"
+  | "bad_response"
+  | "canceled"
+  | "other"
+  | "same_language";
 
 export interface TranslateResponse {
   lines: Line[];
-  failed?: { line_id: number; error: string }[];
+  failed?: { line_id: number; error: FailureReason }[];
+  /** Lines kept because the user wrote their translation. */
+  skipped_manual?: number;
+  /** Lines edited while the AI was still working. */
+  skipped_changed?: number;
+}
+
+export interface TranslationLog {
+  id: number;
+  created_at: string;
+  target_lang: string;
+  status: "success" | "partial" | "failed";
+  model: string;
+  /** Model that failed before `model` was tried. */
+  fallback_from?: string;
+  reason?: FailureReason;
+  lines_total: number;
+  lines_translated: number;
+  lines_failed: number;
+  duration_ms: number;
+}
+
+export interface ImportLrcRequest {
+  lrc: string;
+  /** Falls back to the [ti:] tag when empty. */
+  title?: string;
+  /** Falls back to the [ar:] tag when empty. */
+  artist?: string;
 }
 
 export interface ClearTranslationRequest {
@@ -146,6 +187,8 @@ export interface ScrapeTrackResponse {
 
 export interface AlignTrackResponse {
   lines: Line[];
+  /** Lines whose translation was kept because the user wrote it. */
+  skipped_manual?: number;
 }
 
 export interface AIReferenceRequest {

@@ -3,10 +3,10 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
 import { motion, useReducedMotion } from "motion/react";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, ArrowLeft, Eraser, Loader2, RotateCcw } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Loader2, RotateCcw } from "lucide-react";
 // Sparkles dropped from the import above — it was only used by the
 // "Bandingkan dengan AI" button, commented out below (KISS 2026-08-26).
-import { api } from "../api/client";
+import { api, ApiError } from "../api/client";
 import { useEditorStore } from "../store/editorStore";
 import { LineRow } from "../components/LineRow";
 import { CopyDownloadBar } from "../components/CopyDownloadBar";
@@ -14,7 +14,9 @@ import { TranslatePanel } from "../components/TranslatePanel";
 import { RomanizeButton } from "../components/RomanizeButton";
 import { ScrapePanel } from "../components/ScrapePanel";
 import { ReviewNavigator } from "../components/ReviewNavigator";
+import { TranslationHistory } from "../components/TranslationHistory";
 import { errorMessage } from "../utils/errorMessage";
+import { addRecentTrack, removeRecentTrack } from "../utils/recentTracks";
 
 export function EditorPage() {
   const { t } = useTranslation();
@@ -36,6 +38,11 @@ export function EditorPage() {
     return () => setTrack(null);
   }, [fetchedTrack, setTrack]);
 
+  useEffect(() => {
+    if (fetchedTrack) addRecentTrack(fetchedTrack);
+    else if (trackId && error instanceof ApiError && error.status === 404) removeRecentTrack(trackId);
+  }, [fetchedTrack, error, trackId]);
+
   // Coming from SearchPage scrolled partway down its results list (e.g. a
   // song near the bottom), the browser keeps that same scrollY on this new
   // route — nothing about an SPA navigation resets it. Left alone, the
@@ -48,11 +55,6 @@ export function EditorPage() {
     window.scrollTo(0, 0);
   }, []);
 
-  // Remounting ScrapePanel via a key wipes its internal useState/useMutation
-  // state (search results, resolved URL, raw text, alignment status) without
-  // touching any already-applied line data — same effect a browser refresh
-  // has on that panel today, just without losing the rest of the editor.
-  const [scrapeResetKey, setScrapeResetKey] = useState(0);
   const [reviewPos, setReviewPos] = useState(-1);
   const reduceMotion = useReducedMotion();
 
@@ -64,8 +66,7 @@ export function EditorPage() {
   });
 
   // KISS 2026-08-26: disabled, not deleted — see
-  // docs/backend/fixes-2026-08-25-scrape-alignment.md point 6 and
-  // docs/frontend/fixes-2026-08-25-scrape-alignment.md for what this did and
+  // docs/decisions.md (ADR-008) for
   // why. Its backend route is also commented out (router.go). Uncomment
   // this block + the button/status JSX further down (and the route) to
   // re-enable.
@@ -139,7 +140,7 @@ export function EditorPage() {
     <div className="mx-auto min-h-svh max-w-3xl px-4 pt-8 pb-20">
       <button
         onClick={() => navigate("/")}
-        className="mb-4 inline-flex items-center gap-1.5 text-sm text-neutral-500 transition-colors hover:text-neutral-300"
+        className="tap mb-4 inline-flex items-center gap-1.5 text-sm text-neutral-500 transition-colors hover:text-neutral-300"
       >
         <ArrowLeft className="size-4" />
         {t("editor.back")}
@@ -151,7 +152,7 @@ export function EditorPage() {
         className="text-2xl font-bold text-neutral-100 sm:text-3xl"
       >
         {track.title}
-        <span className="text-neutral-500"> — {track.artist}</span>
+        {track.artist && <span className="text-neutral-500"> — {track.artist}</span>}
       </motion.h1>
 
       {/* Sticky from sm up only: on a phone the wrapped toolbar would cover
@@ -184,14 +185,6 @@ export function EditorPage() {
           you down the page. */}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button
-          onClick={() => setScrapeResetKey((k) => k + 1)}
-          title={t("editor.resetScrapeTitle")}
-          className="tap inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-neutral-500 transition-colors hover:bg-neutral-900/60 hover:text-neutral-300"
-        >
-          <Eraser className="size-3.5" />
-          {t("editor.resetScrape")}
-        </button>
-        <button
           onClick={handleResetAllLines}
           disabled={resetTrackMutation.isPending}
           title={t("editor.resetAllTitle")}
@@ -209,9 +202,7 @@ export function EditorPage() {
         )}
       </div>
 
-      <div className="mt-3">
-        <ScrapePanel key={scrapeResetKey} trackId={track.id} />
-      </div>
+      <TranslationHistory trackId={track.id} />
 
       {/* One summary disclaimer instead of repeating "· perlu dicek" on every
           single scrape-sourced badge below (was pure noise on a page full of
@@ -220,11 +211,11 @@ export function EditorPage() {
           KISS 2026-08-26: copy strengthened from a soft "perlu dicek" into
           an explicit warning, since scrape+align has genuinely produced
           silently-misaligned lines before (see
-          docs/backend/fixes-2026-08-25-scrape-alignment.md point 3 — ~30/61
+          docs/decisions.md, ADR-006 — ~30/61
           lines wrong in one real song, most not obviously wrong per-line).
           The "Bandingkan dengan AI" button that used to sit here is disabled
-          (see aiReferenceMutation above) now that translate prioritizes
-          Gemini/LibreTranslate over scrape, making scrape a rarer, opt-in
+          (see aiReferenceMutation above) now that translation is
+          AI-first, making scrape a rarer, opt-in
           last resort rather than the primary path this banner needs to
           actively help recover from. */}
       {needsReviewCount > 0 && (
@@ -239,7 +230,7 @@ export function EditorPage() {
                 {t("editor.reviewHint")}
               </p>
               <details className="text-warning-300/80">
-                <summary className="w-fit cursor-pointer underline decoration-dotted underline-offset-2">
+                <summary className="tap w-fit cursor-pointer content-center underline decoration-dotted underline-offset-2">
                   {t("editor.reviewWhy")}
                 </summary>
                 <p className="mt-1 max-w-prose">{t("editor.reviewExplain")}</p>
@@ -297,6 +288,12 @@ export function EditorPage() {
         {track.lines.map((line) => (
           <LineRow key={line.id} trackId={track.id} line={line} />
         ))}
+      </div>
+
+      {/* Below the lines on purpose: importing a published translation is the
+          last resort, see docs/decisions.md (ADR-008). */}
+      <div className="mt-8">
+        <ScrapePanel trackId={track.id} />
       </div>
     </div>
   );

@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+
+	"lrc-translate/backend/internal/llmerr"
 )
 
 // geminiResponse builds a generateContent-shaped response body.
@@ -50,7 +52,7 @@ func TestTranslateBatch_SucceedsFirstTry(t *testing.T) {
 	c.http = srv.Client()
 	c.baseURL = srv.URL
 
-	got, err := c.TranslateBatch(context.Background(), []string{"hello", "world"}, "en", "id")
+	got, err := c.TranslateBatch(context.Background(), []string{"hello", "world"}, "en", "id", "")
 	if err != nil {
 		t.Fatalf("TranslateBatch returned error: %v", err)
 	}
@@ -75,7 +77,7 @@ func TestTranslateBatch_RetriesOnCountMismatchThenSucceeds(t *testing.T) {
 	c.http = srv.Client()
 	c.baseURL = srv.URL
 
-	got, err := c.TranslateBatch(context.Background(), []string{"one", "two"}, "en", "id")
+	got, err := c.TranslateBatch(context.Background(), []string{"one", "two"}, "en", "id", "")
 	if err != nil {
 		t.Fatalf("TranslateBatch returned error: %v", err)
 	}
@@ -84,6 +86,31 @@ func TestTranslateBatch_RetriesOnCountMismatchThenSucceeds(t *testing.T) {
 	}
 	if attempts != 2 {
 		t.Errorf("expected 2 attempts, got %d", attempts)
+	}
+}
+
+func TestTranslateBatch_DoesNotCapOrRepeatACutOffAnswer(t *testing.T) {
+	var attempts int32
+	var sent struct {
+		GenerationConfig map[string]any `json:"generationConfig"`
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&attempts, 1)
+		json.NewDecoder(r.Body).Decode(&sent)
+		json.NewEncoder(w).Encode(geminiResponse(`["satu",`, "MAX_TOKENS"))
+	}))
+	defer srv.Close()
+
+	c := New("test-key", "test-model")
+	c.http = srv.Client()
+	c.baseURL = srv.URL
+
+	_, err := c.TranslateBatch(context.Background(), make([]string, 500), "en", "id", "")
+	if llmerr.CodeOf(err) != llmerr.BadResponse || attempts != 1 {
+		t.Errorf("err = %v after %d attempts", err, attempts)
+	}
+	if _, capped := sent.GenerationConfig["maxOutputTokens"]; capped {
+		t.Error("maxOutputTokens should be left to the model")
 	}
 }
 
@@ -99,7 +126,7 @@ func TestTranslateBatch_EmptyInputReturnsNilWithoutRequest(t *testing.T) {
 	c.http = srv.Client()
 	c.baseURL = srv.URL
 
-	got, err := c.TranslateBatch(context.Background(), nil, "en", "id")
+	got, err := c.TranslateBatch(context.Background(), nil, "en", "id", "")
 	if err != nil {
 		t.Fatalf("TranslateBatch returned error: %v", err)
 	}

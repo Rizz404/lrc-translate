@@ -6,6 +6,8 @@ import { useTranslation } from "react-i18next";
 import { Search, Music2, Loader2 } from "lucide-react";
 import type { SearchResult } from "../api/types";
 import { api } from "../api/client";
+import { LrcImportPanel } from "../components/LrcImportPanel";
+import { RecentTracks } from "../components/RecentTracks";
 import { SongCandidateList } from "../components/SongCandidateList";
 import { errorMessage } from "../utils/errorMessage";
 import { useSearchStore } from "../store/searchStore";
@@ -29,6 +31,8 @@ export function SearchPage() {
   const setTitle = useSearchStore((s) => s.setTitle);
   const results = useSearchStore((s) => s.results);
   const setResults = useSearchStore((s) => s.setResults);
+  const mode = useSearchStore((s) => s.mode);
+  const setMode = useSearchStore((s) => s.setMode);
   const [importingId, setImportingId] = useState<number | null>(null);
 
   const searchMutation = useMutation({
@@ -94,68 +98,98 @@ export function SearchPage() {
         </p>
       </motion.div>
 
-      <motion.form
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.1 }}
-        onSubmit={(e) => {
-          e.preventDefault();
-          // Enter triggers an immediate search, bypassing the debounce.
-          const query = normalizeQuery(title);
-          if (query.length >= MIN_QUERY_LENGTH) {
-            searchMutation.mutate(query);
-          }
-        }}
-        className="group relative w-full"
+      <div
+        role="group"
+        aria-label={t("search.modeLabel")}
+        className="mb-5 inline-flex rounded-xl border border-neutral-800 bg-neutral-900/60 p-1 text-sm"
       >
-        <Search className="pointer-events-none absolute top-1/2 left-4 z-10 size-5 -translate-y-1/2 text-neutral-500 transition-colors group-focus-within:text-primary-400" />
-        <input
-          autoFocus
-          aria-label={t("search.label")}
-          placeholder={t("search.placeholder")}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          className="w-full rounded-2xl border border-neutral-800 bg-neutral-900/70 py-4 pr-12 pl-12 text-base text-neutral-100 shadow-lg shadow-black/20 outline-none backdrop-blur transition-all placeholder:text-neutral-500 focus:border-primary-500/60 focus:ring-4 focus:ring-primary-500/40"
-        />
-        {searchMutation.isPending && (
-          <Loader2 className="pointer-events-none absolute top-1/2 right-4 size-5 -translate-y-1/2 animate-spin text-primary-400" />
-        )}
-      </motion.form>
-
-      {searchMutation.isError && (
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          role="alert"
-          className="mt-4 text-sm text-danger-400"
-        >
-          {errorMessage(searchMutation.error, t)}
-        </motion.p>
-      )}
-      {importMutation.isError && (
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          role="alert"
-          className="mt-4 text-sm text-danger-400"
-        >
-          {errorMessage(importMutation.error, t)}
-        </motion.p>
-      )}
-
-      <AnimatePresence mode="wait">
-        {results && (
-          <motion.div
-            key="results"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="mt-8 w-full"
+        {(["search", "paste"] as const).map((option) => (
+          <button
+            key={option}
+            onClick={() => setMode(option)}
+            aria-pressed={mode === option}
+            className={`tap rounded-lg px-4 py-1.5 font-medium transition-colors ${
+              mode === option ? "bg-primary-600 text-white" : "text-neutral-400 hover:text-white"
+            }`}
           >
-            <SongCandidateList results={results} onSelect={handleSelect} pendingId={importingId} />
-          </motion.div>
-        )}
-      </AnimatePresence>
+            {t(option === "search" ? "search.modeSearch" : "search.modePaste")}
+          </button>
+        ))}
+      </div>
+
+      {/* Hidden rather than unmounted, so switching tabs keeps the pasted text. */}
+      <div hidden={mode !== "paste"} className="w-full">
+        <LrcImportPanel />
+      </div>
+
+      {mode === "search" && (
+        <>
+          <motion.form
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.1 }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              // Enter triggers an immediate search, bypassing the debounce.
+              const query = normalizeQuery(title);
+              if (query.length >= MIN_QUERY_LENGTH) {
+                searchMutation.mutate(query);
+              }
+            }}
+            className="group relative w-full"
+          >
+            <Search className="pointer-events-none absolute top-1/2 left-4 z-10 size-5 -translate-y-1/2 text-neutral-500 transition-colors group-focus-within:text-primary-400" />
+            <input
+              autoFocus
+              aria-label={t("search.label")}
+              placeholder={t("search.placeholder")}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="w-full rounded-2xl border border-neutral-800 bg-neutral-900/70 py-4 pr-12 pl-12 text-base text-neutral-100 shadow-lg shadow-black/20 outline-none backdrop-blur transition-all placeholder:text-neutral-500 focus:border-primary-500/60 focus:ring-4 focus:ring-primary-500/40"
+            />
+            {searchMutation.isPending && (
+              <Loader2 className="pointer-events-none absolute top-1/2 right-4 size-5 -translate-y-1/2 animate-spin text-primary-400" />
+            )}
+          </motion.form>
+
+          {searchMutation.isError && (
+            <motion.p
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              role="alert"
+              className="mt-4 text-sm text-danger-400"
+            >
+              {errorMessage(searchMutation.error, t)}
+            </motion.p>
+          )}
+          {importMutation.isError && (
+            <motion.p
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              role="alert"
+              className="mt-4 text-sm text-danger-400"
+            >
+              {errorMessage(importMutation.error, t)}
+            </motion.p>
+          )}
+
+          <AnimatePresence mode="wait">
+            {results && (
+              <motion.div
+                key="results"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="mt-8 w-full"
+              >
+                <SongCandidateList results={results} onSelect={handleSelect} pendingId={importingId} />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </>
+      )}
+
+      {(mode === "paste" || !results) && <RecentTracks />}
     </div>
   );
 }

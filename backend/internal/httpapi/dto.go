@@ -1,5 +1,7 @@
 package httpapi
 
+import "time"
+
 // SearchResultDTO is one candidate returned by GET /api/search.
 type SearchResultDTO struct {
 	LrclibID        int64  `json:"lrclib_id"`
@@ -14,6 +16,14 @@ type SearchResultDTO struct {
 // ImportTrackRequest is the body of POST /api/tracks/import.
 type ImportTrackRequest struct {
 	LrclibID int64 `json:"lrclib_id" binding:"required"`
+}
+
+// ImportLRCRequest is the body of POST /api/tracks/import-lrc. Title and
+// Artist fall back to the [ti:] and [ar:] tags in the text.
+type ImportLRCRequest struct {
+	LRC    string `json:"lrc" binding:"required"`
+	Title  string `json:"title"`
+	Artist string `json:"artist"`
 }
 
 // LineDTO is one synced lyric line as exposed by the API.
@@ -152,7 +162,7 @@ type UpdateLineRequest struct {
 }
 
 // TranslateSource selects what text handleTranslateTrack feeds to
-// LibreTranslate as the source of each line.
+// the AI as the source of each line.
 type TranslateSource string
 
 const (
@@ -161,8 +171,8 @@ const (
 	TranslateSourceOriginal TranslateSource = "original"
 	// TranslateSourceScrape translates from Line.Translation on lines whose
 	// Method is "scrape" (chaining off an already-scraped translation, e.g.
-	// EN from utatime.com, instead of the original lyric — see
-	// plan-extended.md). Lines without scrape data fall back to
+	// EN from utatime.com, instead of the original lyric).
+	// Lines without scrape data fall back to
 	// TranslateSourceOriginal so the batch still completes for them.
 	TranslateSourceScrape TranslateSource = "scrape"
 )
@@ -174,20 +184,42 @@ type TranslateRequest struct {
 	// Source picks what text to translate from — see TranslateSource.
 	// Defaults to TranslateSourceOriginal when empty.
 	Source TranslateSource `json:"source"`
+	// Instructions is an optional style note for the AI, e.g. "more poetic".
+	Instructions string `json:"instructions"`
 }
 
-// TranslateResponse reports the outcome of a translate batch. No cache
-// accounting here (unlike AIReferenceResponse) — handleTranslateTrack now
-// calls Translator.TranslateBatch directly, one call per source-language
-// group, instead of translateOneCached per line; re-wiring the cache for a
-// whole-group call is left for later (see
-// docs/backend/fixes-2026-08-31-batch-translate-context.md).
+// TranslateFailure is one line that was not translated. Error is a reason
+// code (internal/llmerr, or "same_language"), not a message.
+type TranslateFailure struct {
+	LineID uint   `json:"line_id"`
+	Error  string `json:"error"`
+}
+
+// TranslateResponse reports the outcome of a translate batch. Provider
+// failures are reported in Failed with status 200, not as an HTTP error.
 type TranslateResponse struct {
-	Lines  []LineDTO `json:"lines"`
-	Failed []struct {
-		LineID uint   `json:"line_id"`
-		Error  string `json:"error"`
-	} `json:"failed,omitempty"`
+	Lines  []LineDTO          `json:"lines"`
+	Failed []TranslateFailure `json:"failed,omitempty"`
+	// SkippedManual counts lines kept because the user wrote them.
+	SkippedManual int `json:"skipped_manual,omitempty"`
+	// SkippedChanged counts lines edited while the AI was still working.
+	SkippedChanged int `json:"skipped_changed,omitempty"`
+}
+
+// TranslationLogDTO is one entry of GET /api/tracks/:id/translation-logs, see
+// db.TranslationLog.
+type TranslationLogDTO struct {
+	ID              uint      `json:"id"`
+	CreatedAt       time.Time `json:"created_at"`
+	TargetLang      string    `json:"target_lang"`
+	Status          string    `json:"status"`
+	Model           string    `json:"model"`
+	FallbackFrom    string    `json:"fallback_from,omitempty"`
+	Reason          string    `json:"reason,omitempty"`
+	LinesTotal      int       `json:"lines_total"`
+	LinesTranslated int       `json:"lines_translated"`
+	LinesFailed     int       `json:"lines_failed"`
+	DurationMs      int64     `json:"duration_ms"`
 }
 
 // ClearTranslationRequest is the body of POST /api/tracks/:id/translate/clear.
@@ -220,7 +252,7 @@ type ScrapeTrackRequest struct {
 	SourceURL string `json:"source_url"`
 }
 
-// ScrapeTrackResponse is stage 1 of Cabang C: raw extracted text, not yet
+// ScrapeTrackResponse is stage 1 of scrape + align: raw extracted text, not yet
 // aligned to any line. ResolvedURL is always populated — it's either the
 // SourceURL the caller passed, or the URL auto-discovery guessed and
 // successfully fetched.
@@ -247,10 +279,12 @@ type AlignTrackRequest struct {
 	Language       string `json:"language,omitempty"`
 }
 
-// AlignTrackResponse is stage 2 of Cabang C: lines updated with the
+// AlignTrackResponse is stage 2 of scrape + align: lines updated with the
 // heuristically-aligned translation, all flagged needs_review.
 type AlignTrackResponse struct {
 	Lines []LineDTO `json:"lines"`
+	// SkippedManual counts lines whose translation the user wrote.
+	SkippedManual int `json:"skipped_manual,omitempty"`
 }
 
 // ResetTrackResponse reports every line after POST /api/tracks/:id/reset

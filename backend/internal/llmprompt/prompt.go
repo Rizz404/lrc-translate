@@ -1,6 +1,6 @@
 // Package llmprompt builds the song-lyric translation prompt shared by every
 // LLM-based MT backend (internal/gemini, internal/localllm). Unlike plain
-// NMT (internal/libretranslate), an LLM can be steered by instructions to
+// machine translation, an LLM can be steered by instructions to
 // translate like a song lyric — natural/idiomatic, informal register, full
 // coverage of the line — instead of a stiff word-for-word mapping. The
 // instructions themselves don't depend on which LLM API is calling them, so
@@ -100,8 +100,9 @@ func Build(text, sourceLang, targetLang string) string {
 //
 // The response is expected to be a JSON array of exactly len(lines)
 // strings, in the same order as lines — see ParseBatch, which decodes and
-// validates that shape.
-func BuildBatch(lines []string, sourceLang, targetLang string) string {
+// validates that shape. instructions is an optional user note on style; it is
+// quoted and explicitly ranked below the output format.
+func BuildBatch(lines []string, sourceLang, targetLang, instructions string) string {
 	var from string
 	if sourceLang == "" || sourceLang == "auto" {
 		from = "the source language (detect it automatically)"
@@ -113,6 +114,12 @@ func BuildBatch(lines []string, sourceLang, targetLang string) string {
 	var numbered strings.Builder
 	for i, line := range lines {
 		fmt.Fprintf(&numbered, "%d. %s\n", i+1, line)
+	}
+
+	var style string
+	if instructions != "" {
+		style = fmt.Sprintf("8. The user added this note about style and wording. Follow it "+
+			"where it does not conflict with rule 7 or the output format: %q\n", instructions)
 	}
 
 	return fmt.Sprintf(
@@ -149,12 +156,12 @@ func BuildBatch(lines []string, sourceLang, targetLang string) string {
 			"tone, and wording for repeated lines/hooks consistent across the "+
 			"whole song.\n"+
 			"7. Return exactly %d lines, in the same order as given — never "+
-			"merge, split, skip, or add lines.\n\n"+
+			"merge, split, skip, or add lines.\n%s\n"+
 			"Output ONLY a JSON array of exactly %d strings (one translated "+
 			"line per array element, same order as below) — no numbering, no "+
 			"markdown code fence, no explanation, nothing before or after the "+
 			"array.\n\nLines:\n%s",
-		from, to, len(lines), to, to, to, to, len(lines), len(lines), numbered.String(),
+		from, to, len(lines), to, to, to, to, len(lines), style, len(lines), numbered.String(),
 	)
 }
 

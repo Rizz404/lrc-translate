@@ -19,9 +19,7 @@ services:
       LRCLIB_BASE_URL: https://lrclib.net/api
 
       TRANSLATE_PROVIDER: ${TRANSLATE_PROVIDER:-}
-
-      LIBRETRANSLATE_URL: http://libretranslate:5000
-      LIBRETRANSLATE_API_KEY: ${LIBRETRANSLATE_API_KEY:-}
+      TRANSLATE_TIMEOUT: ${TRANSLATE_TIMEOUT:-}
 
       LOCAL_LLM_URL: ${LOCAL_LLM_URL:-}
       LOCAL_LLM_API_KEY: ${LOCAL_LLM_API_KEY:-}
@@ -34,10 +32,6 @@ services:
 
     volumes:
       - app-data:/app/data
-
-    depends_on:
-      libretranslate:
-        condition: service_started
 
     security_opt:
       - no-new-privileges:true
@@ -56,28 +50,5 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  libretranslate:
-    image: docker.io/libretranslate/libretranslate@sha256:bc959dad2dd690eca6d22bcfb3f0f9f07892aa5af11dbb3007cd412c8cc6a4c0
-    restart: unless-stopped
-
-    # Temporary compatibility with existing model volume ownership.
-    user: root
-
-    environment:
-      LT_LOAD_ONLY: ${LT_LOAD_ONLY:-ja,en,id}
-      LT_THREADS: ${LT_THREADS:-3}
-
-    volumes:
-      - libretranslate-data:/home/libretranslate/.local/share
-
-    stop_grace_period: 30s
-
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
-
 volumes:
   app-data:
-  libretranslate-data:

@@ -9,7 +9,10 @@ export const id = {
 
   search: {
     tagline:
-      "Cari lagu, tarik lirik tersinkron, terjemahkan per baris - semua dalam satu editor.",
+      "Cari lagu atau paste LRC milikmu, lalu biarkan AI menerjemahkannya per baris - semua dalam satu editor.",
+    modeLabel: "Cara memulai",
+    modeSearch: "Cari lagu",
+    modePaste: "Paste LRC",
     placeholder: "Cari judul lagu…",
     label: "Judul lagu",
   },
@@ -92,29 +95,34 @@ export const id = {
     sourceScrape: "Dari data scrape",
     sourceScrapeTitle:
       "Terjemahkan dari terjemahan hasil scrape yang sudah ada, bukan lirik asli",
-    sourceOriginal: "Timpa dari lirik asli",
-    sourceOriginalTitle: "Terjemahkan dari lirik asli, timpa apa pun yang ada",
+    sourceOriginal: "Dari lirik asli",
+    sourceOriginalTitle: "Terjemahkan dari lirik asli. Baris yang kamu edit dipertahankan.",
     alreadyInLang: " (sudah dalam bahasa ini)",
     blockedOriginal: "sama dengan bahasa lirik asli",
     blockedScrape: "sama dengan bahasa hasil scrape",
     clear: "Hapus translation",
     clearTitle: "Target lang {{reason}} - hapus translation sebagai gantinya",
+    instructionsLabel: "Instruksi untuk AI",
+    instructionsPlaceholder: "mis. lebih puitis, jangan terjemahkan nama",
+    retryFailed_other: "Coba lagi {{count}} baris gagal",
+    skippedManual_other: "{{count}} baris yang kamu edit dipertahankan.",
+    skippedChanged_other: "{{count}} baris yang berubah selama proses tidak ditimpa.",
     inProgress: "Menerjemahkan… {{elapsed}}",
     captionLocalLlm:
-      "Menerjemahkan pakai LLM lokal{{model}} - makin panjang lagunya, makin lama (bisa beberapa menit untuk lagu penuh).",
+      "Menerjemahkan pakai LLM lokal{{model}} - makin panjang lagunya, makin lama (lagu penuh bisa semenit atau lebih).",
     captionGemini: "Menerjemahkan pakai Gemini{{model}}…",
     captionDefault: "Menerjemahkan…",
-    result_other: "{{count}} baris diterjemahkan · selesai dalam {{elapsed}}",
+    result_other: "{{count}} baris diterjemahkan · selesai dalam {{elapsed}}.",
     resultWithFailed_other:
-      "{{count}} baris diterjemahkan, {{failed}} gagal · selesai dalam {{elapsed}}",
+      "{{count}} baris diterjemahkan, {{failed}} gagal · selesai dalam {{elapsed}}.",
     errorAfter: "{{message}} (setelah {{elapsed}})",
     cleared_other: "{{count}} baris dihapus translation-nya",
   },
 
   scrape: {
-    title: "Cari terjemahan dari web (scraping)",
+    title: "Lanjutan: ambil terjemahan yang sudah ada dari web",
     disclaimer:
-      'Opsi terakhir, bukan yang pertama dicoba - pakai Translate (Gemini/LibreTranslate) di atas dulu. Alignment di sini cuma perkiraan posisi, dan pernah salah pasang baris tanpa kelihatan jelas per-baris (baris individual tetap masuk akal, cuma ketuker sama baris asli yang salah - lihat riwayat bug di <code>docs/backend/fixes-2026-08-25-scrape-alignment.md</code>). Hasilnya selalu ditandai <em>"perlu dicek"</em>, bukan hasil verifikasi.',
+      'Opsi terakhir - pakai Translate (AI) dulu. Fitur ini memasangkan terjemahan dari web hanya berdasarkan posisi, jadi baris bisa terpasang ke lirik yang salah meski kalimatnya tetap masuk akal. Hasilnya selalu ditandai <em>"perlu dicek"</em>, bukan hasil verifikasi.',
     auto: "Cari otomatis (utatime.com)",
     align: "Terapkan Alignment",
     languagePrompt:
@@ -135,6 +143,49 @@ export const id = {
       "Cari sendiri halaman yang berisi terjemahan lagu ini, lalu paste link-nya:",
     urlPlaceholder: "https://…",
     scrapePage: "Scrape halaman ini",
+  },
+
+  lrcImport: {
+    textLabel: "Teks LRC",
+    upload: "Upload file .lrc",
+    title: "Judul",
+    artist: "Artis",
+    optional: "Opsional",
+    createAndTranslate: "Buat & terjemahkan",
+    createOnly: "Buat tanpa terjemahan",
+    noTimestamps: "Timestamp tidak ditemukan. Tiap baris harus seperti [00:12.34]lirik.",
+    tooLarge: "LRC terlalu besar. Maksimal 200 KB.",
+    tooManyLines: "Baris LRC terlalu banyak. Maksimal 500.",
+    notUtf8: "File tidak bisa dibaca. Simpan sebagai teks UTF-8, atau paste liriknya.",
+  },
+
+  recent: {
+    title: "Lagu terakhir",
+    remove: "Hapus {{title}} dari daftar ini",
+    hint: "Hanya tersimpan di browser ini. Menghapus dari daftar tidak menghapus lagunya.",
+  },
+
+  history: {
+    title: "Riwayat terjemahan AI",
+    success: "Berhasil",
+    partial: "Sebagian gagal",
+    failed: "Gagal",
+    lines: "{{done}} dari {{total}} baris",
+    model: "Model: {{model}}",
+    fallback: "Dipakai sebagai cadangan karena {{model}} gagal.",
+  },
+
+  reason: {
+    not_configured: "Terjemahan AI belum diatur di server ini.",
+    unavailable: "Server AI tidak bisa dihubungi. Mungkin sedang offline.",
+    timeout: "AI terlalu lama menjawab.",
+    rate_limited: "Batas pemakaian AI sudah tercapai. Coba lagi nanti.",
+    auth: "AI menolak kunci akses server ini.",
+    rejected: "AI menolak permintaan ini.",
+    bad_response: "Jawaban AI tidak lengkap atau formatnya salah. Coba lagi.",
+    canceled: "Terjemahan berhenti karena halaman ditutup atau koneksi terputus.",
+    other: "Terjadi kesalahan tak terduga. Coba lagi.",
+    same_language: "Baris ini sudah dalam bahasa tujuan.",
   },
 
   errors: {

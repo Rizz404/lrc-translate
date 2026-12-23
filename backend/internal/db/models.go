@@ -1,6 +1,6 @@
 // Package db defines the GORM models and database connection setup.
 //
-// Portability rules (see plan-extended.md): only plain Go types (string,
+// Portability rules (see docs/decisions.md, ADR-002): only plain Go types (string,
 // int64, bool, time.Time) are used so GORM maps them to native column types
 // per dialect (sqlite/postgres/mysql) without custom `gorm:"type:..."` tags.
 // Track.ID is an app-generated UUID string rather than relying on any
@@ -14,16 +14,10 @@ type Method string
 
 const (
 	MethodNone Method = "none"
-	// MethodMT is set by handleTranslateTrack when the active Translator is
-	// plain NMT (libretranslate) — literal, not steered by a prompt.
+	// MethodMT marks translations made by LibreTranslate, which has been
+	// removed. Nothing sets it anymore; it stays for existing data.
 	MethodMT Method = "mt"
-	// MethodAI is set by handleTranslateTrack when the active Translator is
-	// an LLM (gemini/localllm) — steered by internal/llmprompt to translate
-	// like a song lyric rather than word-for-word. Originally reserved for a
-	// separate, never-built "Cabang B" endpoint (see plan-extended.md); the
-	// LLM-vs-NMT distinction ended up folded into the one /translate
-	// endpoint instead (see resolvedIsLLM in cmd/server/main.go), so this is
-	// now what actually marks that distinction on a line.
+	// MethodAI is set by handleTranslateTrack.
 	MethodAI     Method = "ai"
 	MethodScrape Method = "scrape"
 	MethodManual Method = "manual"
@@ -78,7 +72,7 @@ type Line struct {
 	// target the language the caller asked for, or have no known language.
 	// Lets handleTranslateTrack in "translate from scrape data" mode chain
 	// MT off of this text/language instead of the original lyric, and refuse
-	// a same-language no-op translate (see plan-extended.md).
+	// a same-language no-op translate.
 	TranslationLang string
 	Method          Method `gorm:"default:none"`
 
@@ -119,6 +113,34 @@ type TranslationCache struct {
 	TranslatedText string `gorm:"type:text"`
 	Provider       string
 	CreatedAt      time.Time
+}
+
+// Outcomes of a translation run, see TranslationLog.
+const (
+	TranslationSuccess = "success"
+	TranslationPartial = "partial"
+	TranslationFailed  = "failed"
+)
+
+// TranslationLog records one AI translation run so users can see whether it
+// worked. It holds a reason code, never the raw error: this data is public.
+type TranslationLog struct {
+	ID         uint   `gorm:"primaryKey"`
+	TrackID    string `gorm:"index;not null"`
+	TargetLang string
+	Status     string
+	Provider   string
+	Model      string
+	// FallbackFrom is the model that failed before Model was tried.
+	FallbackFrom string
+	// Reason is an internal/llmerr code. It is also set on success after a
+	// fallback, where it says why the first provider failed.
+	Reason          string
+	LinesTotal      int
+	LinesTranslated int
+	LinesFailed     int
+	DurationMs      int64
+	CreatedAt       time.Time
 }
 
 // ScrapeSource stores raw scraped text for a track, prior to alignment.
