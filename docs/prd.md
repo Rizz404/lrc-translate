@@ -67,6 +67,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | T8 | Translate with AI only, and try the next configured AI provider when one fails. | Done |
 | T9 | Show whether each AI translation run worked, which model was used, and why it failed. | Done |
 | T10 | Accept optional style instructions for the AI. | Done |
+| T11 | Support several AI providers, each with its own URL and fallback models, tried in a configured order. | Planned ([RM-29](roadmap.md#ai-providers-and-redesign)) |
 
 ### Import a published translation
 
@@ -100,6 +101,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | Area | Requirement |
 | --- | --- |
 | Data integrity | A long-running action never overwrites an edit made while it ran. |
+| Visual design | Lyrics and the next useful action stand out first. The look follows one documented direction. Planned ([RM-30](roadmap.md#ai-providers-and-redesign)). |
 | Mobile | The editor is usable at 375px. Fields are at least 16px and touch targets at least 44px on touch devices. |
 | Accessibility | Every control has an accessible name, focus is visible, status changes are announced, and reduced motion is respected. |
 | Language | Every interface string exists in English and Indonesian. |

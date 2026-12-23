@@ -162,7 +162,7 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 ## ADR-015: Translate with AI only, and fall back between AI providers
 
-**Status:** Accepted, 2026-12
+**Status:** Accepted, 2026-12. ADR-018 replaces the fixed provider order when RM-29 ships.
 
 **Context:** LibreTranslate is heavy on the server and gives literal results that do not suit lyrics. AI is the direction of the product. A local LLM can be offline, which today makes every translation fail until someone changes the settings.
 
@@ -189,6 +189,26 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 **Decision:** Give one translate request 110 seconds in total, covering every retry, provider, and language group. A provider with a fallback gets an equal share of the time left; the last one gets all of it. When time runs out, report `timeout` and record the run. `TRANSLATE_TIMEOUT` raises the limit where nothing in front of the app cuts requests off sooner. The default must suit production, whose Compose file does not pass the variable on.
 
 **Consequences:** Users get an answer and a reason instead of a gateway error. With two providers the first has about 55 seconds, so a slow local model mostly ends up on Gemini. A very long song can time out; retrying sends only the failed lines. Lifting the limit needs translation to run in the background.
+
+## ADR-018: One ordered list of OpenAI-compatible providers
+
+**Status:** Accepted, 2026-12. Not implemented yet ([RM-29](roadmap.md#ai-providers-and-redesign)).
+
+**Context:** The app has one slot for a "local LLM" and one for Gemini. The local slot already speaks the OpenAI-compatible format, so it can reach a gateway such as OmniRoute, but then the real local LLM has no place and the name is wrong. Gemini offers the same format.
+
+**Decision:** Configure providers as numbered entries, each with a URL, a key, and an ordered list of models. Try the models of one provider first, then move to the next provider. Skip the remaining models when the provider itself is unreachable or rejects the key. Call them "AI providers" regardless of where they run. The owner's intended first entry is OmniRoute. Numbered variables were chosen over a JSON setting or free-form names because they are easy to edit and Compose files can list them explicitly.
+
+**Consequences:** Any compatible server works without new code, and one client replaces two. All models share one time limit, so a slow model in a long list gets less time. Lyrics may be sent to every configured provider. Provider-specific features are not available.
+
+## ADR-019: Redesign the layout, keep the identity
+
+**Status:** Accepted, 2026-12. Not implemented yet ([RM-30](roadmap.md#ai-providers-and-redesign)).
+
+**Context:** The first interface pass improved accessibility and mobile use but kept the look on purpose, so the app still feels the same as at the start. The owner wants a visible change that stays recognizable.
+
+**Decision:** Change layout, hierarchy, and components, and keep the name, dark plum base, rose and peach accents, and typefaces. Approve a mockup before writing code, and record the result in `DESIGN.md`.
+
+**Consequences:** The change is noticeable without starting a new brand. Approval adds a step, but avoids building a redesign that turns out too subtle or too different.
 
 ## ADR-020: Keep the translation history in its own SQLite file
 
