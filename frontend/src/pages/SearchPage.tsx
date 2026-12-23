@@ -6,6 +6,8 @@ import { useTranslation } from "react-i18next";
 import { Search, Music2, Loader2 } from "lucide-react";
 import type { SearchResult } from "../api/types";
 import { api } from "../api/client";
+import { LrcImportPanel } from "../components/LrcImportPanel";
+import { RecentTracks } from "../components/RecentTracks";
 import { SongCandidateList } from "../components/SongCandidateList";
 import { errorMessage } from "../utils/errorMessage";
 import { useSearchStore } from "../store/searchStore";
@@ -29,6 +31,8 @@ export function SearchPage() {
   const setTitle = useSearchStore((s) => s.setTitle);
   const results = useSearchStore((s) => s.results);
   const setResults = useSearchStore((s) => s.setResults);
+  const mode = useSearchStore((s) => s.mode);
+  const setMode = useSearchStore((s) => s.setMode);
   const [importingId, setImportingId] = useState<number | null>(null);
 
   const searchMutation = useMutation({
@@ -94,7 +98,28 @@ export function SearchPage() {
         </p>
       </motion.div>
 
-      <motion.form
+      <div
+        role="group"
+        aria-label={t("search.modeLabel")}
+        className="mb-5 inline-flex rounded-xl border border-neutral-800 bg-neutral-900/60 p-1 text-sm"
+      >
+        {(["search", "paste"] as const).map((option) => (
+          <button
+            key={option}
+            onClick={() => setMode(option)}
+            aria-pressed={mode === option}
+            className={`tap rounded-lg px-4 py-1.5 font-medium transition-colors ${
+              mode === option ? "bg-primary-600 text-white" : "text-neutral-400 hover:text-white"
+            }`}
+          >
+            {t(option === "search" ? "search.modeSearch" : "search.modePaste")}
+          </button>
+        ))}
+      </div>
+
+      {mode === "paste" && <LrcImportPanel />}
+
+      {mode === "search" && <motion.form
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.1 }}
@@ -120,9 +145,9 @@ export function SearchPage() {
         {searchMutation.isPending && (
           <Loader2 className="pointer-events-none absolute top-1/2 right-4 size-5 -translate-y-1/2 animate-spin text-primary-400" />
         )}
-      </motion.form>
+      </motion.form>}
 
-      {searchMutation.isError && (
+      {mode === "search" && searchMutation.isError && (
         <motion.p
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -132,7 +157,7 @@ export function SearchPage() {
           {errorMessage(searchMutation.error, t)}
         </motion.p>
       )}
-      {importMutation.isError && (
+      {mode === "search" && importMutation.isError && (
         <motion.p
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -144,7 +169,7 @@ export function SearchPage() {
       )}
 
       <AnimatePresence mode="wait">
-        {results && (
+        {mode === "search" && results && (
           <motion.div
             key="results"
             initial={{ opacity: 0 }}
@@ -156,6 +181,8 @@ export function SearchPage() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {(mode === "paste" || !results) && <RecentTracks />}
     </div>
   );
 }

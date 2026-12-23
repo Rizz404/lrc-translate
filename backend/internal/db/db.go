@@ -37,6 +37,7 @@ func Open(cfgDriver, dsn string) (*gorm.DB, error) {
 		&Line{},
 		&TranslationCache{},
 		&ScrapeSource{},
+		&TranslationLog{},
 	); err != nil {
 		return nil, fmt.Errorf("automigrate: %w", err)
 	}

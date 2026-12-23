@@ -21,12 +21,45 @@ type Line struct {
 
 var timeTagRe = regexp.MustCompile(`\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]`)
 
+// wordTagRe matches the per-word tags of enhanced LRC, e.g. "<00:12.34>".
+var wordTagRe = regexp.MustCompile(`<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>`)
+
+// metaTagRe matches the metadata tags this app uses, one per line.
+var metaTagRe = regexp.MustCompile(`(?im)^[\s\x{FEFF}]*\[(ti|ar|al|offset):([^\]\r\n]*)\]`)
+
+// Meta holds song details from LRC metadata tags; missing tags are empty.
+type Meta struct {
+	Title, Artist, Album string
+	// OffsetMs shifts every line: positive means lyrics appear sooner.
+	OffsetMs int64
+}
+
+// ParseMeta reads the [ti:], [ar:], [al:] and [offset:] tags of raw LRC text.
+func ParseMeta(raw string) Meta {
+	var meta Meta
+	for _, m := range metaTagRe.FindAllStringSubmatch(raw, -1) {
+		value := strings.TrimSpace(m[2])
+		switch strings.ToLower(m[1]) {
+		case "ti":
+			meta.Title = value
+		case "ar":
+			meta.Artist = value
+		case "al":
+			meta.Album = value
+		case "offset":
+			meta.OffsetMs, _ = strconv.ParseInt(value, 10, 64)
+		}
+	}
+	return meta
+}
+
 // Parse reads raw LRC text and returns synced lines ordered by time.
-// Metadata tags (e.g. [ti:...], [ar:...], [offset:...]) and blank lines are
-// ignored. A line carrying multiple timestamps (e.g. "[00:01.00][00:05.00]
+// The [offset:] tag is applied to every timestamp, and per-word tags are
+// removed. Other metadata tags and blank lines are ignored. A line carrying multiple timestamps (e.g. "[00:01.00][00:05.00]
 // text") expands into one Line per timestamp.
 func Parse(raw string) ([]Line, error) {
 	var lines []Line
+	offsetMs := ParseMeta(raw).OffsetMs
 
 	for _, rawLine := range strings.Split(strings.ReplaceAll(raw, "\r\n", "\n"), "\n") {
 		rawLine = strings.TrimRight(rawLine, "\r")
@@ -41,7 +74,7 @@ func Parse(raw string) ([]Line, error) {
 
 		// Text is everything after the last timestamp tag.
 		lastEnd := matches[len(matches)-1][1]
-		text := strings.TrimSpace(rawLine[lastEnd:])
+		text := strings.TrimSpace(wordTagRe.ReplaceAllString(rawLine[lastEnd:], ""))
 
 		for _, m := range matches {
 			minStr := rawLine[m[2]:m[3]]
@@ -55,6 +88,8 @@ func Parse(raw string) ([]Line, error) {
 			if err != nil {
 				return nil, fmt.Errorf("parse timestamp %q: %w", rawLine[m[0]:m[1]], err)
 			}
+
+			timeMs = max(timeMs-offsetMs, 0)
 
 			lines = append(lines, Line{
 				TimeMs:    timeMs,

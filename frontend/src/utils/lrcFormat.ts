@@ -34,7 +34,8 @@ export function trackToLrcText(
   showRomanized: boolean,
   options: LrcExportOptions = DEFAULT_LRC_EXPORT_OPTIONS,
 ): string {
-  const header = [`[ti:${track.title}]`, `[ar:${track.artist}]`];
+  const header = [`[ti:${track.title}]`];
+  if (track.artist) header.push(`[ar:${track.artist}]`);
   if (track.album) header.push(`[al:${track.album}]`);
 
   const body: string[] = [];
@@ -53,5 +54,5 @@ export function trackToLrcText(
 
 export function lrcFileName(track: Track): string {
   const safe = (s: string) => s.replace(/[\\/:*?"<>|]/g, "").trim();
-  return `${safe(track.artist)} - ${safe(track.title)}.lrc`;
+  return `${[track.artist, track.title].map(safe).filter(Boolean).join(" - ") || "lyrics"}.lrc`;
 }

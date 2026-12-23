@@ -92,3 +92,24 @@ func TestFormatTimestamp(t *testing.T) {
 		}
 	}
 }
+
+func TestParse_AppliesOffsetAndStripsWordTags(t *testing.T) {
+	lines, err := Parse("[offset:+500]\n[00:00.20]early\n[00:02.00]<00:02.00>hello <00:02.50>world")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Line{
+		{TimeMs: 0, Timestamp: "[00:00.00]", Text: "early"},
+		{TimeMs: 1500, Timestamp: "[00:01.50]", Text: "hello world"},
+	}
+	if len(lines) != 2 || lines[0] != want[0] || lines[1] != want[1] {
+		t.Errorf("got %+v, want %+v", lines, want)
+	}
+}
+
+func TestParseMeta(t *testing.T) {
+	got := ParseMeta("\ufeff[ti: Song ]\r\n[AR:Singer]\r\n[al:Album]\r\n[00:01.00]text")
+	if got != (Meta{Title: "Song", Artist: "Singer", Album: "Album"}) {
+		t.Errorf("got %+v", got)
+	}
+}

@@ -50,7 +50,7 @@ func TestTranslateBatch_SucceedsFirstTry(t *testing.T) {
 	c.http = srv.Client()
 	c.baseURL = srv.URL
 
-	got, err := c.TranslateBatch(context.Background(), []string{"hello", "world"}, "en", "id")
+	got, err := c.TranslateBatch(context.Background(), []string{"hello", "world"}, "en", "id", "")
 	if err != nil {
 		t.Fatalf("TranslateBatch returned error: %v", err)
 	}
@@ -75,7 +75,7 @@ func TestTranslateBatch_RetriesOnCountMismatchThenSucceeds(t *testing.T) {
 	c.http = srv.Client()
 	c.baseURL = srv.URL
 
-	got, err := c.TranslateBatch(context.Background(), []string{"one", "two"}, "en", "id")
+	got, err := c.TranslateBatch(context.Background(), []string{"one", "two"}, "en", "id", "")
 	if err != nil {
 		t.Fatalf("TranslateBatch returned error: %v", err)
 	}
@@ -99,7 +99,7 @@ func TestTranslateBatch_EmptyInputReturnsNilWithoutRequest(t *testing.T) {
 	c.http = srv.Client()
 	c.baseURL = srv.URL
 
-	got, err := c.TranslateBatch(context.Background(), nil, "en", "id")
+	got, err := c.TranslateBatch(context.Background(), nil, "en", "id", "")
 	if err != nil {
 		t.Fatalf("TranslateBatch returned error: %v", err)
 	}

@@ -10,8 +10,7 @@ import { MethodBadge } from "./MethodBadge";
 import { errorMessage } from "../utils/errorMessage";
 // KISS 2026-08-26: ScrapeReference (prev/matched/next + AI chips) disabled,
 // not deleted — see docs/decisions.md (ADR-008) for
-// why. Translate now prioritizes Gemini/LibreTranslate over scrape
-// (backend/cmd/server/main.go), so the amber needs_review border + the
+// why. Translation is AI-first, so the amber needs_review border + the
 // disclaimer banner in EditorPage.tsx are the review aid going forward.
 // Uncomment this import + the two usages below to re-enable.
 // import { ScrapeReference } from "./ScrapeReference";

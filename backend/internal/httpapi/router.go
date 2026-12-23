@@ -16,62 +16,38 @@ import (
 	"lrc-translate/backend/internal/romanize"
 )
 
-// Translator is implemented by any MT backend (see internal/libretranslate,
-// internal/gemini, internal/localllm) — lets Server swap providers via
-// config without the rest of the package caring which one is active.
+// Translator is implemented by every AI backend (internal/localllm,
+// internal/gemini).
 type Translator interface {
-	// Translate translates one line in isolation — used by
-	// handleGetAIReference (ai_reference_handler.go), which needs a
-	// same-language reference for individual lines and caches per line
-	// (translateOneCached), not a whole-track batch.
+	// Translate translates one line in isolation — only used by the disabled
+	// handleGetAIReference.
 	Translate(ctx context.Context, text, sourceLang, targetLang string) (string, error)
-	// TranslateBatch translates every line together in one call, in order —
-	// used by handleTranslateTrack so an LLM backend (gemini/localllm) can
-	// use the whole song as context instead of guessing at each line blind
-	// to its neighbors (see llmprompt.BuildBatch). LibreTranslate has no
-	// such context to use, but still implements this against its own native
-	// batch "q" array support, so callers don't need provider-specific
-	// branching.
-	TranslateBatch(ctx context.Context, lines []string, sourceLang, targetLang string) ([]string, error)
+	// TranslateBatch translates every line together in one call, in order, so
+	// the model can use the whole song as context (see llmprompt.BuildBatch).
+	// It must return exactly one result per line. instructions is an optional
+	// style note from the user.
+	TranslateBatch(ctx context.Context, lines []string, sourceLang, targetLang, instructions string) ([]string, error)
+}
+
+// Provider is one configured AI backend.
+type Provider struct {
+	ID     string // "localllm" or "gemini"
+	Model  string // actual model id, shown to users instead of ID
+	Client Translator
 }
 
 // Server holds the dependencies shared by all HTTP handlers.
 type Server struct {
-	db         *gorm.DB
-	lrclib     *lrclib.Client
-	translator Translator
-	// translatorID is e.g. "libretranslate"/"gemini"/"localllm" — namespaces
-	// the translation cache (see translationCacheKey) so switching providers
-	// doesn't serve stale results from a different engine, and is exposed
-	// via GET /api/health so the frontend knows what's active.
-	translatorID string
-	// translatorIsLLM is true for gemini/localllm (steered by
-	// internal/llmprompt), false for libretranslate (plain NMT) — lets
-	// handleTranslateTrack tag a line db.MethodAI vs db.MethodMT. See
-	// resolvedIsLLM in cmd/server/main.go for how this is decided.
-	translatorIsLLM bool
-	// translatorModel is the actual configured model id (e.g.
-	// LOCAL_LLM_MODEL/GEMINI_MODEL), empty for libretranslate — exposed via
-	// GET /api/health so the frontend can show the real model instead of
-	// the bare (and rather internal-sounding) translatorID. See
-	// resolvedModel in cmd/server/main.go.
-	translatorModel string
-	romanizer       *romanize.Romanizer
+	db     *gorm.DB
+	lrclib *lrclib.Client
+	// providers are tried in order until one succeeds. May be empty.
+	providers []Provider
+	romanizer *romanize.Romanizer
 }
 
-// NewServer builds a Server with its dependencies. translatorID/
-// translatorIsLLM/translatorModel describe the Translator passed in — see
-// their doc comments on Server.
-func NewServer(db *gorm.DB, lrclibClient *lrclib.Client, translator Translator, translatorID string, translatorIsLLM bool, translatorModel string, romanizer *romanize.Romanizer) *Server {
-	return &Server{
-		db:              db,
-		lrclib:          lrclibClient,
-		translator:      translator,
-		translatorID:    translatorID,
-		translatorIsLLM: translatorIsLLM,
-		translatorModel: translatorModel,
-		romanizer:       romanizer,
-	}
+// NewServer builds a Server with its dependencies.
+func NewServer(db *gorm.DB, lrclibClient *lrclib.Client, providers []Provider, romanizer *romanize.Romanizer) *Server {
+	return &Server{db: db, lrclib: lrclibClient, providers: providers, romanizer: romanizer}
 }
 
 // NewRouter builds the Gin engine with CORS (restricted to allowedOrigin) and
@@ -103,6 +79,7 @@ func NewRouter(s *Server, allowedOrigin, staticDir string) *gin.Engine {
 
 		api.GET("/tracks", s.handleListTracks)
 		api.POST("/tracks/import", s.handleImportTrack)
+		api.POST("/tracks/import-lrc", s.handleImportLRC)
 		api.GET("/tracks/:id", s.handleGetTrack)
 		api.PUT("/tracks/:id", s.handleUpdateTrack)
 		api.DELETE("/tracks/:id", s.handleDeleteTrack)
@@ -113,14 +90,14 @@ func NewRouter(s *Server, allowedOrigin, staticDir string) *gin.Engine {
 
 		api.POST("/tracks/:id/translate", s.handleTranslateTrack)
 		api.POST("/tracks/:id/translate/clear", s.handleClearTranslation)
+		api.GET("/tracks/:id/translation-logs", s.handleListTranslationLogs)
 		api.POST("/tracks/:id/romanize", s.handleRomanizeTrack)
 
 		api.POST("/tracks/:id/scrape", s.handleScrapeTrack)
 		api.POST("/tracks/:id/align", s.handleAlignTrack)
 		// KISS 2026-08-26: route disabled, not deleted — see
 		// docs/decisions.md (ADR-008) and ai_reference_handler.go for what
-		// this endpoint does. With translate now prioritizing Gemini/
-		// LibreTranslate over scrape (main.go), and the frontend's
+		// this endpoint does. With AI translation preferred over scraping, and the frontend's
 		// "Bandingkan dengan AI" trigger commented out (EditorPage.tsx),
 		// this handler (ai_reference_handler.go, left intact) has no caller
 		// left; keeping it registered would leave a dead-but-reachable API

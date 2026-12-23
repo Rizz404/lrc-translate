@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Languages, Loader2, Trash2 } from "lucide-react";
+import { Languages, Loader2, RefreshCw, SlidersHorizontal, Trash2 } from "lucide-react";
 import { api } from "../api/client";
 import { useEditorStore } from "../store/editorStore";
 import { errorMessage } from "../utils/errorMessage";
+import { MAX_INSTRUCTIONS, TARGET_LANGUAGES } from "../utils/languages";
 import { formatElapsed, useElapsedSeconds } from "../hooks/useElapsedSeconds";
 import type { HealthResponse, Line, TranslateSource } from "../api/types";
 
@@ -15,18 +16,9 @@ interface Props {
 }
 
 /**
- * In-progress caption shown next to the Translate button — tailored per
- * backend (see HealthResponse) because a self-hosted LLM (internal/localllm)
- * genuinely runs for minutes on a long track, and a plain spinner with no
- * explanation reads as "hung", not "working". Names the actual configured
- * model (health.translate_model) rather than the bare provider id —
- * "localllm" on its own is an internal implementation detail (this same
- * backend path works with whatever OpenAI-compatible model is configured,
- * not one specific brand) and would read oddly to whoever's actually using
- * a hosted instance of this app. Falls back to a generic message before the
- * health check resolves, for libretranslate (translate_model is "" — plain
- * NMT has no single "model" the way an LLM does), or an unrecognized
- * provider.
+ * In-progress caption, tailored to the first provider (see HealthResponse)
+ * because a self-hosted LLM can run for minutes and a plain spinner reads as
+ * "hung". Names the actual model rather than the internal provider id.
  */
 function translatingCaption(health: HealthResponse | undefined, t: TFunction): string {
   const model = health?.translate_model ? ` (${health.translate_model})` : "";
@@ -39,12 +31,6 @@ function translatingCaption(health: HealthResponse | undefined, t: TFunction): s
       return t("translate.captionDefault");
   }
 }
-
-const LANGS = [
-  { code: "id", label: "Indonesia" },
-  { code: "en", label: "English" },
-  { code: "ja", label: "日本語" },
-];
 
 /**
  * Most common translation_lang among scrape-sourced lines — a track is
@@ -69,73 +55,63 @@ function dominantScrapeLang(lines: Line[]): string {
 }
 
 /**
- * Kirim baris ke provider translate yang aktif sekaligus (docs/decisions.md, ADR-009).
- *
- * Sumber teks yang diterjemahkan tergantung `source`:
- *  - "original": selalu dari lirik asli (Line.Original) — perilaku lama.
- *  - "scrape": chain dari Line.Translation pada baris yang sudah
- *    method="scrape" (mis. hasil scrape EN dari utatime.com), bukan dari
- *    lirik asli — lihat backend httpapi/translate_handler.go. Baris tanpa
- *    data scrape tetap fallback ke lirik asli di backend.
- *
- * target_lang yang sama dengan bahasa lirik asli, atau (dalam mode "scrape")
- * sama dengan bahasa hasil scrape, gak masuk akal buat ditranslate — panel
- * ini menandainya lewat `blockedReason` dan menawarkan "Hapus translation"
- * sebagai gantinya, bukan cuma diam-diam gagal.
+ * Translates the whole track with AI. The source is the original lyric unless
+ * the user picks an imported (scraped) translation. A target language equal
+ * to the source language makes no sense, so the panel offers to clear the
+ * translation instead (`blockedReason`).
  */
 export function TranslatePanel({ trackId }: Props) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const track = useEditorStore((s) => s.track);
   const patchLine = useEditorStore((s) => s.patchLine);
+  const requestTranslate = useEditorStore((s) => s.requestTranslate);
   const lines = track?.lines ?? [];
 
+  // Set when the user chose "create & translate" (see LrcImportPanel).
+  const [requested] = useState(() => {
+    const pending = useEditorStore.getState().translateRequest;
+    return pending?.trackId === trackId ? pending : null;
+  });
+  const [targetLang, setTargetLang] = useState(requested?.targetLang ?? "id");
+  const [instructions, setInstructions] = useState(requested?.instructions ?? "");
+  const [showInstructions, setShowInstructions] = useState(!!requested?.instructions);
+  const [source, setSource] = useState<TranslateSource>("original");
+
   const hasScrapeData = lines.some((l) => l.method === "scrape");
-  const [targetLang, setTargetLang] = useState("id");
-  const [source, setSource] = useState<TranslateSource>(hasScrapeData ? "scrape" : "original");
-
-  // hasScrapeData can flip false -> true well after this component mounted
-  // (user scrapes + aligns after opening the editor) — the useState
-  // initializer above only ran once, at the time there was no scrape data
-  // yet, so `source` was stuck on "original" even once scrape data showed
-  // up. Keep it following "scrape" as the data appears, but stop once the
-  // user has actually touched the toggle themselves.
-  const userPickedSourceRef = useRef(false);
-  useEffect(() => {
-    if (hasScrapeData && !userPickedSourceRef.current) setSource("scrape");
-  }, [hasScrapeData]);
-
-  function handleSourceChange(next: TranslateSource) {
-    userPickedSourceRef.current = true;
-    setSource(next);
-  }
-
-  const scrapeLang = useMemo(() => dominantScrapeLang(lines), [lines]);
+  const effectiveSource = hasScrapeData ? source : "original";
+  const scrapeLang = dominantScrapeLang(lines);
   const originalLang = track?.language ?? "";
 
-  const blockedReason = !originalLang
-    ? null
-    : targetLang === originalLang
+  const blockedReason =
+    !!originalLang && targetLang === originalLang
       ? ("translate.blockedOriginal" as const)
-      : source === "scrape" && !!scrapeLang && targetLang === scrapeLang
+      : effectiveSource === "scrape" && !!scrapeLang && targetLang === scrapeLang
         ? ("translate.blockedScrape" as const)
         : null;
 
-  // Cached indefinitely and never retried: the active provider is a
-  // startup-time config choice (see cmd/server/main.go), not something that
-  // changes mid-session, and this is only used for in-progress copy — not
-  // worth a retry loop or a stale warning if it fails once.
+  // Cached indefinitely and never retried: the providers are a startup-time
+  // config choice, and this is only used for messages.
   const healthQuery = useQuery({
     queryKey: ["health"],
     queryFn: api.health,
     staleTime: Infinity,
     retry: false,
   });
+  const notConfigured = healthQuery.data?.translate_provider === "";
 
   const translateMutation = useMutation({
-    mutationFn: () => api.translateTrack(trackId, { target_lang: targetLang, source }),
+    mutationFn: (lineIds?: number[]) =>
+      api.translateTrack(trackId, {
+        target_lang: targetLang,
+        source: effectiveSource,
+        instructions: instructions.trim() || undefined,
+        line_ids: lineIds,
+      }),
     onSuccess: (resp) => {
       for (const line of resp.lines) patchLine(line.id, line);
     },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["translation-logs", trackId] }),
   });
   const translateElapsed = useElapsedSeconds(translateMutation.isPending);
 
@@ -146,6 +122,21 @@ export function TranslatePanel({ trackId }: Props) {
     },
   });
 
+  // Deferred so StrictMode's mount/unmount/mount cycle starts it only once.
+  // The request is consumed, so coming back to this page does not repeat it.
+  useEffect(() => {
+    if (!requested) return;
+    const id = setTimeout(() => {
+      requestTranslate(null);
+      if (!blockedReason) translateMutation.mutate(undefined);
+    }, 0);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const result = translateMutation.data;
+  const failed = result?.failed?.filter((f) => f.error !== "same_language") ?? [];
+
   return (
     <div className="flex flex-wrap items-center gap-2">
       {hasScrapeData && (
@@ -154,30 +145,19 @@ export function TranslatePanel({ trackId }: Props) {
           aria-label={t("translate.sourceLabel")}
           className="flex items-center gap-1 rounded-lg border border-neutral-800 bg-neutral-900/60 p-1 text-xs"
         >
-          {/* Scrape listed first, matching the default selection above
-              (hasScrapeData ? "scrape" : "original") — when scrape data
-              exists it's the safer/preferred source, so it shouldn't sit
-              behind the destructive "timpa lirik asli" option visually. */}
-          <button
-            onClick={() => handleSourceChange("scrape")}
-            aria-pressed={source === "scrape"}
-            title={t("translate.sourceScrapeTitle")}
-            className={`tap rounded-md px-2 py-1 font-medium transition-colors ${
-              source === "scrape" ? "bg-primary-600 text-white" : "text-neutral-400 hover:text-neutral-200"
-            }`}
-          >
-            {t("translate.sourceScrape")}
-          </button>
-          <button
-            onClick={() => handleSourceChange("original")}
-            aria-pressed={source === "original"}
-            title={t("translate.sourceOriginalTitle")}
-            className={`tap rounded-md px-2 py-1 font-medium transition-colors ${
-              source === "original" ? "bg-primary-600 text-white" : "text-neutral-400 hover:text-neutral-200"
-            }`}
-          >
-            {t("translate.sourceOriginal")}
-          </button>
+          {(["original", "scrape"] as const).map((option) => (
+            <button
+              key={option}
+              onClick={() => setSource(option)}
+              aria-pressed={source === option}
+              title={t(option === "original" ? "translate.sourceOriginalTitle" : "translate.sourceScrapeTitle")}
+              className={`tap rounded-md px-2 py-1 font-medium transition-colors ${
+                source === option ? "bg-primary-600 text-white" : "text-neutral-400 hover:text-neutral-200"
+              }`}
+            >
+              {t(option === "original" ? "translate.sourceOriginal" : "translate.sourceScrape")}
+            </button>
+          ))}
         </div>
       )}
 
@@ -187,10 +167,10 @@ export function TranslatePanel({ trackId }: Props) {
         aria-label={t("translate.targetLabel")}
         className="rounded-lg border border-neutral-800 bg-neutral-900/60 px-3 py-2 text-sm text-neutral-300 transition-colors hover:border-neutral-700 focus:border-primary-500/50"
       >
-        {LANGS.map((l) => {
+        {TARGET_LANGUAGES.map((l) => {
           const disabled =
             (!!originalLang && l.code === originalLang) ||
-            (source === "scrape" && !!scrapeLang && l.code === scrapeLang);
+            (effectiveSource === "scrape" && !!scrapeLang && l.code === scrapeLang);
           return (
             <option key={l.code} value={l.code} disabled={disabled}>
               {l.label}
@@ -199,6 +179,20 @@ export function TranslatePanel({ trackId }: Props) {
           );
         })}
       </select>
+
+      <button
+        onClick={() => setShowInstructions((v) => !v)}
+        aria-expanded={showInstructions}
+        aria-label={t("translate.instructionsLabel")}
+        title={t("translate.instructionsLabel")}
+        className={`tap inline-flex items-center justify-center rounded-lg border px-2.5 py-2 transition-colors ${
+          showInstructions || instructions
+            ? "border-primary-500/50 bg-primary-500/10 text-primary-300"
+            : "border-neutral-800 bg-neutral-900/60 text-neutral-300 hover:border-neutral-700 hover:text-white"
+        }`}
+      >
+        <SlidersHorizontal className="size-4" />
+      </button>
 
       {blockedReason ? (
         <>
@@ -229,8 +223,8 @@ export function TranslatePanel({ trackId }: Props) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           whileTap={{ scale: 0.95 }}
-          onClick={() => translateMutation.mutate()}
-          disabled={translateMutation.isPending}
+          onClick={() => translateMutation.mutate(undefined)}
+          disabled={translateMutation.isPending || notConfigured}
           className="inline-flex items-center gap-2 rounded-lg bg-primary-600 px-3.5 py-2 text-sm font-medium text-white shadow-md shadow-primary-600/20 transition-colors hover:bg-primary-500 disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:shadow-none"
         >
           {translateMutation.isPending ? (
@@ -247,34 +241,48 @@ export function TranslatePanel({ trackId }: Props) {
         </motion.button>
       )}
 
-      <span role="status" className="contents">
-        {translateMutation.isPending && (
-          <motion.span
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="text-xs text-neutral-500"
-          >
-            {translatingCaption(healthQuery.data, t)}
-          </motion.span>
-        )}
+      {failed.length > 0 && !translateMutation.isPending && !blockedReason && (
+        <button
+          onClick={() => translateMutation.mutate(failed.map((f) => f.line_id))}
+          className="inline-flex items-center gap-2 rounded-lg border border-warning-500/40 bg-warning-500/10 px-3 py-2 text-sm font-medium text-warning-300 transition-colors hover:bg-warning-500/20"
+        >
+          <RefreshCw className="size-4" />
+          {t("translate.retryFailed", { count: failed.length })}
+        </button>
+      )}
 
-        {translateMutation.isSuccess && (
-          <motion.span
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="text-xs text-neutral-500"
-          >
-            {translateMutation.data.failed?.length
+      {showInstructions && (
+        <input
+          value={instructions}
+          onChange={(e) => setInstructions(e.target.value)}
+          maxLength={MAX_INSTRUCTIONS}
+          aria-label={t("translate.instructionsLabel")}
+          placeholder={t("translate.instructionsPlaceholder")}
+          className="w-full basis-full rounded-lg border border-neutral-800 bg-neutral-900/70 px-3 py-2 text-sm text-neutral-200 outline-none transition-colors placeholder:text-neutral-500 focus:border-primary-500/50 focus:ring-2 focus:ring-primary-500/40"
+        />
+      )}
+
+      <div role="status" className="contents text-xs">
+        {notConfigured && <span className="text-xs text-warning-300">{t("reason.not_configured")}</span>}
+        {translateMutation.isPending && (
+          <span className="text-xs text-neutral-500">{translatingCaption(healthQuery.data, t)}</span>
+        )}
+        {result && !translateMutation.isPending && (
+          <span className={`text-xs ${failed.length > 0 ? "text-warning-300" : "text-neutral-400"}`}>
+            {failed.length > 0
               ? t("translate.resultWithFailed", {
-                  count: translateMutation.data.lines.length,
-                  failed: translateMutation.data.failed.length,
+                  count: result.lines.length,
+                  failed: failed.length,
                   elapsed: formatElapsed(translateElapsed),
                 })
               : t("translate.result", {
-                  count: translateMutation.data.lines.length,
+                  count: result.lines.length,
                   elapsed: formatElapsed(translateElapsed),
                 })}
-          </motion.span>
+            {failed.length > 0 && ` ${t(`reason.${failed[0].error}`)}`}
+            {!!result.skipped_manual && ` ${t("translate.skippedManual", { count: result.skipped_manual })}`}
+            {!!result.skipped_changed && ` ${t("translate.skippedChanged", { count: result.skipped_changed })}`}
+          </span>
         )}
         {translateMutation.isError && (
           <span className="text-xs text-danger-400">
@@ -285,18 +293,14 @@ export function TranslatePanel({ trackId }: Props) {
           </span>
         )}
         {clearMutation.isSuccess && (
-          <motion.span
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="text-xs text-neutral-500"
-          >
+          <span className="text-xs text-neutral-500">
             {t("translate.cleared", { count: clearMutation.data.lines.length })}
-          </motion.span>
+          </span>
         )}
         {clearMutation.isError && (
           <span className="text-xs text-danger-400">{errorMessage(clearMutation.error, t)}</span>
         )}
-      </span>
+      </div>
     </div>
   );
 }

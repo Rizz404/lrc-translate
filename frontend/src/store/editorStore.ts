@@ -1,6 +1,12 @@
 import { create } from "zustand";
 import type { Track } from "../api/types";
 
+interface TranslateRequest {
+  trackId: string;
+  targetLang: string;
+  instructions: string;
+}
+
 interface EditorState {
   track: Track | null;
   setTrack: (track: Track | null) => void;
@@ -14,6 +20,12 @@ interface EditorState {
    */
   showRomanized: boolean;
   setShowRomanized: (show: boolean) => void;
+  /**
+   * A translation to start as soon as the editor opens this track. Memory
+   * only, so refreshing the page never starts it again.
+   */
+  translateRequest: TranslateRequest | null;
+  requestTranslate: (request: TranslateRequest | null) => void;
 }
 
 export const useEditorStore = create<EditorState>((set) => ({
@@ -31,4 +43,6 @@ export const useEditorStore = create<EditorState>((set) => ({
     }),
   showRomanized: false,
   setShowRomanized: (show) => set({ showRomanized: show }),
+  translateRequest: null,
+  requestTranslate: (translateRequest) => set({ translateRequest }),
 }));

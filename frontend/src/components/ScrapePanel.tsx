@@ -72,10 +72,6 @@ export function ScrapePanel({ trackId }: Props) {
           >
             <div className="flex flex-col gap-3 border-t border-neutral-800/70 px-4 py-4">
               <p className="text-xs text-neutral-500">
-                {/* KISS 2026-08-26: strengthened from a soft "perlu dicek" —
-                    translate (tombol di atas) sudah memprioritaskan Gemini/
-                    LibreTranslate; scrape ini opsi terakhir, cuma dipakai
-                    kalau perlu terjemahan siap-pakai dari sumber luar. */}
                 <Trans
                   i18nKey="scrape.disclaimer"
                   components={{ em: <em /> }}
@@ -199,6 +195,8 @@ export function ScrapePanel({ trackId }: Props) {
                     scrapeMutation.data?.raw_romanized ? "scrape.alignedWithRomanized" : "scrape.aligned",
                     { count: alignMutation.data.lines.length },
                   )}
+                  {!!alignMutation.data.skipped_manual &&
+                    ` ${t("translate.skippedManual", { count: alignMutation.data.skipped_manual })}`}
                 </p>
               )}
 

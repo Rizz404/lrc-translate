@@ -4,6 +4,7 @@ import type {
   AlignTrackResponse,
   ClearTranslationResponse,
   HealthResponse,
+  ImportLrcRequest,
   Line,
   ResetTrackResponse,
   RomanizeResponse,
@@ -13,6 +14,7 @@ import type {
   TrackSummary,
   TranslateRequest,
   TranslateResponse,
+  TranslationLog,
   UpdateLineRequest,
 } from "./types";
 
@@ -64,6 +66,11 @@ export const api = {
     });
   },
 
+  /** Creates a track from LRC text the user already has. */
+  importLrc(body: ImportLrcRequest): Promise<Track> {
+    return request("/tracks/import-lrc", { method: "POST", body: JSON.stringify(body) });
+  },
+
   listTracks(): Promise<TrackSummary[]> {
     return request("/tracks");
   },
@@ -97,6 +104,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     });
+  },
+
+  /** Recent AI translation runs, newest first. */
+  translationLogs(trackId: string): Promise<TranslationLog[]> {
+    return request(`/tracks/${trackId}/translation-logs`);
   },
 
   /** Wipes translation (not lyric/timestamp) on the targeted lines — omit lineIds for all lines. */

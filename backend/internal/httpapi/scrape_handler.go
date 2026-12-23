@@ -145,11 +145,18 @@ func (s *Server) handleAlignTrack(c *gin.Context) {
 		if alignedRomanized != nil {
 			romanized = alignedRomanized[i]
 		}
+		line := track.Lines[i]
+		if translation != "" && isManualTranslation(line) {
+			translation = ""
+			resp.SkippedManual++
+		}
+		if line.RomanizedSource == "manual" {
+			romanized = ""
+		}
 		if translation == "" && romanized == "" {
 			continue
 		}
 
-		line := track.Lines[i]
 		if translation != "" {
 			line.Translation = translation
 			line.TranslationLang = source.Language

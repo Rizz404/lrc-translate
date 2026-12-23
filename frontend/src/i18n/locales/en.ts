@@ -5,7 +5,10 @@ export const en = {
 
   search: {
     tagline:
-      "Find a song, pull its synced lyrics, translate line by line - all in one editor.",
+      "Find a song or paste your own LRC, and let AI translate it line by line - all in one editor.",
+    modeLabel: "How to start",
+    modeSearch: "Search a song",
+    modePaste: "Paste LRC",
     placeholder: "Search song title…",
     label: "Song title",
   },
@@ -93,14 +96,22 @@ export const en = {
     sourceScrape: "From scrape data",
     sourceScrapeTitle:
       "Translate from the existing scraped translation, not the original lyrics",
-    sourceOriginal: "Overwrite from original lyrics",
+    sourceOriginal: "From original lyrics",
     sourceOriginalTitle:
-      "Translate from the original lyrics, overwriting whatever is there",
+      "Translate from the original lyrics. Lines you edited are kept.",
     alreadyInLang: " (already in this language)",
     blockedOriginal: "is the same as the original lyrics' language",
     blockedScrape: "is the same as the scraped result's language",
     clear: "Clear translation",
     clearTitle: "Target language {{reason}} - clear the translation instead",
+    instructionsLabel: "Instructions for the AI",
+    instructionsPlaceholder: "e.g. more poetic, keep names as they are",
+    retryFailed_one: "Retry {{count}} failed line",
+    retryFailed_other: "Retry {{count}} failed lines",
+    skippedManual_one: "{{count}} line you edited was kept.",
+    skippedManual_other: "{{count}} lines you edited were kept.",
+    skippedChanged_one: "{{count}} line changed meanwhile was left alone.",
+    skippedChanged_other: "{{count}} lines changed meanwhile were left alone.",
     inProgress: "Translating… {{elapsed}}",
     captionLocalLlm:
       "Translating with a local LLM{{model}} - the longer the song, the longer it takes (can be several minutes for a full song).",
@@ -118,9 +129,9 @@ export const en = {
   },
 
   scrape: {
-    title: "Find translations on the web (scraping)",
+    title: "Advanced: import a published translation from the web",
     disclaimer:
-      'Last resort, not the first thing to try - use Translate (Gemini/LibreTranslate) above first. Alignment here is only a position guess, and has paired lines wrongly before without it being obvious per line (each line still looks sensible, it\'s just swapped with the wrong original line). The result is always marked <em>"needs review"</em>, never verified.',
+      'Last resort - use Translate (AI) first. This places a published translation by position only, so lines can end up paired with the wrong lyric while still looking sensible. The result is always marked <em>"needs review"</em>, never verified.',
     auto: "Auto search (utatime.com)",
     align: "Apply Alignment",
     languagePrompt:
@@ -147,6 +158,48 @@ export const en = {
       "Find a page with this song's translation yourself, then paste its link:",
     urlPlaceholder: "https://…",
     scrapePage: "Scrape this page",
+  },
+
+  lrcImport: {
+    textLabel: "LRC text",
+    upload: "Upload .lrc file",
+    title: "Title",
+    artist: "Artist",
+    optional: "Optional",
+    createAndTranslate: "Create & translate",
+    createOnly: "Create without translating",
+    noTimestamps: "No timestamps found. Each line should look like [00:12.34]lyrics.",
+    tooLarge: "This file is too large. The limit is 200 KB.",
+    notUtf8: "Can't read this file. Save it as UTF-8 text, or paste the lyrics instead.",
+  },
+
+  recent: {
+    title: "Recent songs",
+    remove: "Remove {{title}} from this list",
+    hint: "Saved only in this browser. Removing a song here does not delete it.",
+  },
+
+  history: {
+    title: "AI translation history",
+    success: "Succeeded",
+    partial: "Partly failed",
+    failed: "Failed",
+    lines: "{{done}} of {{total}} lines",
+    model: "Model: {{model}}",
+    fallback: "Used as a fallback because {{model}} failed.",
+  },
+
+  reason: {
+    not_configured: "AI translation isn't set up on this server.",
+    unavailable: "The AI server can't be reached. It may be offline.",
+    timeout: "The AI took too long to answer.",
+    rate_limited: "The AI's usage limit has been reached. Try again later.",
+    auth: "The AI rejected this server's access key.",
+    rejected: "The AI rejected the request.",
+    bad_response: "The AI's answer was incomplete or in the wrong format. Try again.",
+    canceled: "Translation stopped because the page was closed or the connection dropped.",
+    other: "Something unexpected went wrong. Try again.",
+    same_language: "This line is already in the target language.",
   },
 
   errors: {

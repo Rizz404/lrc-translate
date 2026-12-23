@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { AlertTriangle, ArrowLeft, Eraser, Loader2, RotateCcw } from "lucide-react";
 // Sparkles dropped from the import above — it was only used by the
 // "Bandingkan dengan AI" button, commented out below (KISS 2026-08-26).
-import { api } from "../api/client";
+import { api, ApiError } from "../api/client";
 import { useEditorStore } from "../store/editorStore";
 import { LineRow } from "../components/LineRow";
 import { CopyDownloadBar } from "../components/CopyDownloadBar";
@@ -14,7 +14,9 @@ import { TranslatePanel } from "../components/TranslatePanel";
 import { RomanizeButton } from "../components/RomanizeButton";
 import { ScrapePanel } from "../components/ScrapePanel";
 import { ReviewNavigator } from "../components/ReviewNavigator";
+import { TranslationHistory } from "../components/TranslationHistory";
 import { errorMessage } from "../utils/errorMessage";
+import { addRecentTrack, removeRecentTrack } from "../utils/recentTracks";
 
 export function EditorPage() {
   const { t } = useTranslation();
@@ -35,6 +37,11 @@ export function EditorPage() {
     if (fetchedTrack) setTrack(fetchedTrack);
     return () => setTrack(null);
   }, [fetchedTrack, setTrack]);
+
+  useEffect(() => {
+    if (fetchedTrack) addRecentTrack(fetchedTrack);
+    else if (trackId && error instanceof ApiError && error.status === 404) removeRecentTrack(trackId);
+  }, [fetchedTrack, error, trackId]);
 
   // Coming from SearchPage scrolled partway down its results list (e.g. a
   // song near the bottom), the browser keeps that same scrollY on this new
@@ -150,7 +157,7 @@ export function EditorPage() {
         className="text-2xl font-bold text-neutral-100 sm:text-3xl"
       >
         {track.title}
-        <span className="text-neutral-500"> — {track.artist}</span>
+        {track.artist && <span className="text-neutral-500"> — {track.artist}</span>}
       </motion.h1>
 
       {/* Sticky from sm up only: on a phone the wrapped toolbar would cover
@@ -183,14 +190,6 @@ export function EditorPage() {
           you down the page. */}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button
-          onClick={() => setScrapeResetKey((k) => k + 1)}
-          title={t("editor.resetScrapeTitle")}
-          className="tap inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-neutral-500 transition-colors hover:bg-neutral-900/60 hover:text-neutral-300"
-        >
-          <Eraser className="size-3.5" />
-          {t("editor.resetScrape")}
-        </button>
-        <button
           onClick={handleResetAllLines}
           disabled={resetTrackMutation.isPending}
           title={t("editor.resetAllTitle")}
@@ -208,9 +207,7 @@ export function EditorPage() {
         )}
       </div>
 
-      <div className="mt-3">
-        <ScrapePanel key={scrapeResetKey} trackId={track.id} />
-      </div>
+      <TranslationHistory trackId={track.id} />
 
       {/* One summary disclaimer instead of repeating "· perlu dicek" on every
           single scrape-sourced badge below (was pure noise on a page full of
@@ -222,8 +219,8 @@ export function EditorPage() {
           docs/decisions.md, ADR-006 — ~30/61
           lines wrong in one real song, most not obviously wrong per-line).
           The "Bandingkan dengan AI" button that used to sit here is disabled
-          (see aiReferenceMutation above) now that translate prioritizes
-          Gemini/LibreTranslate over scrape, making scrape a rarer, opt-in
+          (see aiReferenceMutation above) now that translation is
+          AI-first, making scrape a rarer, opt-in
           last resort rather than the primary path this banner needs to
           actively help recover from. */}
       {needsReviewCount > 0 && (
@@ -296,6 +293,20 @@ export function EditorPage() {
         {track.lines.map((line) => (
           <LineRow key={line.id} trackId={track.id} line={line} />
         ))}
+      </div>
+
+      {/* Below the lines on purpose: importing a published translation is the
+          last resort, see docs/decisions.md (ADR-008). */}
+      <div className="mt-8">
+        <ScrapePanel key={scrapeResetKey} trackId={track.id} />
+        <button
+          onClick={() => setScrapeResetKey((k) => k + 1)}
+          title={t("editor.resetScrapeTitle")}
+          className="tap mt-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-neutral-500 transition-colors hover:bg-neutral-900/60 hover:text-neutral-300"
+        >
+          <Eraser className="size-3.5" />
+          {t("editor.resetScrape")}
+        </button>
       </div>
     </div>
   );

@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"lrc-translate/backend/internal/llmerr"
 	"lrc-translate/backend/internal/llmprompt"
 )
 
@@ -114,11 +115,11 @@ func (c *Client) Translate(ctx context.Context, text, sourceLang, targetLang str
 // constrained hardware: a reasoning model's hidden chain-of-thought (see
 // maxTokens' doc comment) is paid once per request instead of once per line,
 // even though any single request now runs longer (see httpBatch).
-func (c *Client) TranslateBatch(ctx context.Context, lines []string, sourceLang, targetLang string) ([]string, error) {
+func (c *Client) TranslateBatch(ctx context.Context, lines []string, sourceLang, targetLang, instructions string) ([]string, error) {
 	if len(lines) == 0 {
 		return nil, nil
 	}
-	prompt := llmprompt.BuildBatch(lines, sourceLang, targetLang)
+	prompt := llmprompt.BuildBatch(lines, sourceLang, targetLang, instructions)
 
 	body, err := json.Marshal(map[string]any{
 		"model": c.model,
@@ -203,7 +204,7 @@ func (c *Client) doTranslateBatch(ctx context.Context, body []byte, want int) (r
 		// just didn't follow the "JSON array only" instruction on this
 		// sample — either way, another attempt (temperature > 0) has a real
 		// shot at a well-formed response.
-		return nil, true, fmt.Errorf("localllm: %w (finishReason=%s)", parseErr, finishReason)
+		return nil, true, llmerr.Wrap(llmerr.BadResponse, fmt.Errorf("localllm: %w (finishReason=%s)", parseErr, finishReason))
 	}
 	return out, false, nil
 }
@@ -224,39 +225,33 @@ func (c *Client) doRequest(ctx context.Context, httpClient *http.Client, body []
 
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		return "", "", true, fmt.Errorf("localllm: request failed: %w", err)
+		err, retryable = llmerr.FromTransport(fmt.Errorf("localllm: request failed: %w", err))
+		return "", "", retryable, err
 	}
 	defer resp.Body.Close()
 
 	respBody, _ := io.ReadAll(resp.Body)
 
-	switch {
-	case resp.StatusCode == http.StatusOK:
-		var parsed struct {
-			Choices []struct {
-				Message struct {
-					Content string `json:"content"`
-				} `json:"message"`
-				FinishReason string `json:"finish_reason"`
-			} `json:"choices"`
-		}
-		if err := json.Unmarshal(respBody, &parsed); err != nil {
-			return "", "", false, fmt.Errorf("localllm: decode response: %w", err)
-		}
-		if len(parsed.Choices) == 0 {
-			return "", "", false, fmt.Errorf("localllm: no choices returned")
-		}
-		return parsed.Choices[0].Message.Content, parsed.Choices[0].FinishReason, false, nil
-
-	case resp.StatusCode == http.StatusTooManyRequests:
-		return "", "", true, fmt.Errorf("localllm: rate limited (429)")
-
-	case resp.StatusCode >= 500:
-		return "", "", true, fmt.Errorf("localllm: server error (%d)", resp.StatusCode)
-
-	default:
-		return "", "", false, fmt.Errorf("localllm: request rejected (%d): %s", resp.StatusCode, string(respBody))
+	if resp.StatusCode != http.StatusOK {
+		err, retryable = llmerr.FromStatus(resp.StatusCode, fmt.Errorf("localllm: status %d: %s", resp.StatusCode, respBody))
+		return "", "", retryable, err
 	}
+
+	var parsed struct {
+		Choices []struct {
+			Message struct {
+				Content string `json:"content"`
+			} `json:"message"`
+			FinishReason string `json:"finish_reason"`
+		} `json:"choices"`
+	}
+	if err := json.Unmarshal(respBody, &parsed); err != nil {
+		return "", "", false, llmerr.Wrap(llmerr.BadResponse, fmt.Errorf("localllm: decode response: %w", err))
+	}
+	if len(parsed.Choices) == 0 {
+		return "", "", false, llmerr.Wrap(llmerr.BadResponse, fmt.Errorf("localllm: no choices returned"))
+	}
+	return parsed.Choices[0].Message.Content, parsed.Choices[0].FinishReason, false, nil
 }
 
 // stripThinking removes a leading <think>...</think> block from a reasoning

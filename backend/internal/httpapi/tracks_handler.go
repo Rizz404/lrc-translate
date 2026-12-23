@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -40,8 +41,7 @@ func (s *Server) handleImportTrack(c *gin.Context) {
 		return
 	}
 
-	track := appdb.Track{
-		ID:           uuid.NewString(),
+	s.createTrack(c, appdb.Track{
 		LrclibID:     strconv.FormatInt(remote.ID, 10),
 		Title:        remote.TrackName,
 		Artist:       remote.ArtistName,
@@ -49,9 +49,69 @@ func (s *Server) handleImportTrack(c *gin.Context) {
 		DurationMs:   int64(remote.Duration * 1000),
 		Source:       appdb.SourceLRCLIB,
 		RawSyncedLrc: remote.SyncedLyrics,
-	}
-	track.Language = detectLanguage(parsedLines)
+	}, parsedLines)
+}
 
+const (
+	maxLRCBytes = 200 << 10
+	// maxLRCLines keeps a whole song within one AI response.
+	maxLRCLines = 500
+)
+
+// POST /api/tracks/import-lrc { lrc, title?, artist? }
+// Creates a track from LRC text the user already has.
+func (s *Server) handleImportLRC(c *gin.Context) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxLRCBytes)
+	var req ImportLRCRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": "the LRC text is too large (limit 200 KB)"})
+			return
+		}
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	parsedLines, err := lrc.Parse(req.LRC)
+	if err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "failed to parse LRC: " + err.Error()})
+		return
+	}
+	if len(parsedLines) == 0 {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "no timestamped lines found, expected lines like [00:12.34]text"})
+		return
+	}
+	if len(parsedLines) > maxLRCLines {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "too many lines (limit 500)"})
+		return
+	}
+
+	meta := lrc.ParseMeta(req.LRC)
+	track := appdb.Track{
+		Title:        strings.TrimSpace(req.Title),
+		Artist:       strings.TrimSpace(req.Artist),
+		Album:        meta.Album,
+		Source:       appdb.SourceManual,
+		RawSyncedLrc: req.LRC,
+	}
+	if track.Title == "" {
+		track.Title = meta.Title
+	}
+	if track.Title == "" {
+		track.Title = "Untitled"
+	}
+	if track.Artist == "" {
+		track.Artist = meta.Artist
+	}
+	s.createTrack(c, track, parsedLines)
+}
+
+// createTrack saves track with a new ID and the given lines, and responds
+// with the result.
+func (s *Server) createTrack(c *gin.Context, track appdb.Track, parsedLines []lrc.Line) {
+	track.ID = uuid.NewString()
+	track.Language = detectLanguage(parsedLines)
 	track.Lines = make([]appdb.Line, len(parsedLines))
 	for i, pl := range parsedLines {
 		track.Lines[i] = appdb.Line{
@@ -147,7 +207,15 @@ func (s *Server) handleDeleteTrack(c *gin.Context) {
 		respondTrackLookupError(c, err)
 		return
 	}
-	if err := s.db.Select("Lines").Delete(track).Error; err != nil {
+	err = s.db.Transaction(func(tx *gorm.DB) error {
+		for _, related := range []any{&appdb.TranslationLog{}, &appdb.ScrapeSource{}} {
+			if err := tx.Where("track_id = ?", track.ID).Delete(related).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Select("Lines").Delete(track).Error
+	})
+	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}

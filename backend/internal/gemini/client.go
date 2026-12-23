@@ -1,12 +1,6 @@
 // Package gemini is a client for the Google AI Studio (Gemini) generateContent
-// API, used as a cloud fallback MT backend when internal/localllm isn't
-// configured (or when the self-hosted model isn't reachable) — see
-// cmd/server/main.go's provider auto-resolve priority. Unlike plain NMT
-// (internal/libretranslate), this is an LLM steered by a prompt (see
-// internal/llmprompt, shared with internal/localllm) — the point of using it
-// here is that it can be told to translate like a song lyric
-// (natural/idiomatic) instead of word-for-word, which is what
-// LibreTranslate/Argos Translate can't do.
+// API, used when internal/localllm isn't configured or fails — see
+// docs/decisions.md (ADR-015). Shares its prompt with internal/localllm.
 package gemini
 
 import (
@@ -20,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"lrc-translate/backend/internal/llmerr"
 	"lrc-translate/backend/internal/llmprompt"
 )
 
@@ -44,9 +39,8 @@ func New(apiKey, model string) *Client {
 		apiKey:  apiKey,
 		model:   model,
 		baseURL: defaultBaseURL,
-		// LLM calls are slower than a plain NMT lookup, especially under
-		// free-tier rate limiting — give it real room before giving up.
-		http: &http.Client{Timeout: 30 * time.Second},
+		// One request covers a whole song, so give it real room.
+		http: &http.Client{Timeout: 2 * time.Minute},
 	}
 }
 
@@ -115,11 +109,11 @@ func (c *Client) Translate(ctx context.Context, text, sourceLang, targetLang str
 // different sample has a real shot at following the "JSON array only"
 // instruction, so it's worth another attempt rather than failing the whole
 // batch outright.
-func (c *Client) TranslateBatch(ctx context.Context, lines []string, sourceLang, targetLang string) ([]string, error) {
+func (c *Client) TranslateBatch(ctx context.Context, lines []string, sourceLang, targetLang, instructions string) ([]string, error) {
 	if len(lines) == 0 {
 		return nil, nil
 	}
-	prompt := llmprompt.BuildBatch(lines, sourceLang, targetLang)
+	prompt := llmprompt.BuildBatch(lines, sourceLang, targetLang, instructions)
 
 	body, err := json.Marshal(map[string]any{
 		"contents": []map[string]any{
@@ -142,7 +136,7 @@ func (c *Client) TranslateBatch(ctx context.Context, lines []string, sourceLang,
 			if parseErr == nil {
 				return out, nil
 			}
-			err = parseErr
+			err = llmerr.Wrap(llmerr.BadResponse, parseErr)
 			retryable = true
 		}
 		lastErr = err
@@ -200,43 +194,37 @@ func (c *Client) doRequest(ctx context.Context, body []byte) (text string, retry
 
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return "", true, fmt.Errorf("gemini: request failed: %w", err)
+		err, retryable = llmerr.FromTransport(fmt.Errorf("gemini: request failed: %w", err))
+		return "", retryable, err
 	}
 	defer resp.Body.Close()
 
 	respBody, _ := io.ReadAll(resp.Body)
 
-	switch {
-	case resp.StatusCode == http.StatusOK:
-		var parsed struct {
-			Candidates []struct {
-				Content struct {
-					Parts []struct {
-						Text string `json:"text"`
-					} `json:"parts"`
-				} `json:"content"`
-				FinishReason string `json:"finishReason"`
-			} `json:"candidates"`
-		}
-		if err := json.Unmarshal(respBody, &parsed); err != nil {
-			return "", false, fmt.Errorf("gemini: decode response: %w", err)
-		}
-		if len(parsed.Candidates) == 0 || len(parsed.Candidates[0].Content.Parts) == 0 {
-			reason := "unknown"
-			if len(parsed.Candidates) > 0 {
-				reason = parsed.Candidates[0].FinishReason
-			}
-			return "", false, fmt.Errorf("gemini: no translation returned (finishReason=%s)", reason)
-		}
-		return strings.TrimSpace(parsed.Candidates[0].Content.Parts[0].Text), false, nil
-
-	case resp.StatusCode == http.StatusTooManyRequests:
-		return "", true, fmt.Errorf("gemini: rate limited (429)")
-
-	case resp.StatusCode >= 500:
-		return "", true, fmt.Errorf("gemini: server error (%d)", resp.StatusCode)
-
-	default:
-		return "", false, fmt.Errorf("gemini: request rejected (%d): %s", resp.StatusCode, string(respBody))
+	if resp.StatusCode != http.StatusOK {
+		err, retryable = llmerr.FromStatus(resp.StatusCode, fmt.Errorf("gemini: status %d: %s", resp.StatusCode, respBody))
+		return "", retryable, err
 	}
+
+	var parsed struct {
+		Candidates []struct {
+			Content struct {
+				Parts []struct {
+					Text string `json:"text"`
+				} `json:"parts"`
+			} `json:"content"`
+			FinishReason string `json:"finishReason"`
+		} `json:"candidates"`
+	}
+	if err := json.Unmarshal(respBody, &parsed); err != nil {
+		return "", false, llmerr.Wrap(llmerr.BadResponse, fmt.Errorf("gemini: decode response: %w", err))
+	}
+	if len(parsed.Candidates) == 0 || len(parsed.Candidates[0].Content.Parts) == 0 {
+		reason := "unknown"
+		if len(parsed.Candidates) > 0 {
+			reason = parsed.Candidates[0].FinishReason
+		}
+		return "", false, llmerr.Wrap(llmerr.BadResponse, fmt.Errorf("gemini: no translation returned (finishReason=%s)", reason))
+	}
+	return strings.TrimSpace(parsed.Candidates[0].Content.Parts[0].Text), false, nil
 }
