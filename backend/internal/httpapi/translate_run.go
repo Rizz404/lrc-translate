@@ -65,6 +65,8 @@ type translateRun struct {
 	skippedChanged int
 	sourceLang     string // of the translated lines, for the review
 	review         string // see reviewRunning
+
+	revision revision // only for a revision run
 }
 
 func (s *Server) startRun(run *translateRun, work func()) error {

@@ -32,6 +32,7 @@ Entry point: [`cmd/server/main.go`](../backend/cmd/server/main.go). It loads set
 | `lrc` | Parsing and formatting LRC text |
 | `openaicompat` | Client for any OpenAI-compatible AI server |
 | `retrieval` | Finds approved corrections of similar lines |
+| `revise` | The revision assistant's tools and limits |
 | `gemini` | Gemini's own API, only for the deprecated `GEMINI_*` settings |
 | `llmprompt` | Prompt and response parsing shared by both providers |
 | `llmerr` | Turns provider failures into short reason codes |
@@ -118,6 +119,10 @@ Starting a translation returns at once. The work continues in the background, an
 A failing model is not an HTTP error: the result lists the failed lines with a reason code, and the user can retry just those. Results are kept in memory for an hour, one per track ([ADR-021](decisions.md#adr-021-translate-in-the-background)).
 
 Models must return a JSON array with exactly one entry per line. A different count is rejected, because there is no safe way to guess which line is missing. A user's style instructions are quoted in the prompt and rank below this format.
+
+### Revise
+
+The revision assistant sends the user's request with three tools: read lines, search lines, and propose a change ([ADR-027](decisions.md#adr-027-the-revision-assistant-proposes-a-person-saves)). The model's proposals stay in memory until the user accepts or rejects each line. Accepting writes the line only if it has not changed since the model read it.
 
 ### Scrape and align
 

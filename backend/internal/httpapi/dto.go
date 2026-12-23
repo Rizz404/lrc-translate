@@ -228,6 +228,39 @@ type TranslateRunDTO struct {
 	Review string `json:"review,omitempty"`
 }
 
+// RevisionRequest is the body of POST /api/tracks/:id/revise.
+type RevisionRequest struct {
+	Instruction string `json:"instruction" binding:"required"`
+}
+
+// DecisionRequest accepts or rejects one proposal of a revision run.
+type DecisionRequest struct {
+	RunID string `json:"run_id" binding:"required"`
+}
+
+// RevisionRunDTO is a running or finished revision with the proposals nobody
+// has decided on. Error is a reason code (internal/llmerr).
+type RevisionRunDTO struct {
+	ID          string        `json:"id"`
+	Status      string        `json:"status"` // "running" or "finished"
+	Model       string        `json:"model"`
+	Instruction string        `json:"instruction"`
+	Proposals   []ProposalDTO `json:"proposals"`
+	Error       string        `json:"error,omitempty"`
+	// Cut means a limit stopped the model before it was done.
+	Cut bool `json:"cut,omitempty"`
+}
+
+// ProposalDTO is one proposed line. Current is the translation the model read.
+type ProposalDTO struct {
+	LineID      uint   `json:"line_id"`
+	Timestamp   string `json:"timestamp"`
+	Original    string `json:"original"`
+	Current     string `json:"current"`
+	Translation string `json:"translation"`
+	Reason      string `json:"reason"`
+}
+
 // TranslationAttempt is one model that failed during a run.
 type TranslationAttempt struct {
 	Model  string `json:"model"`

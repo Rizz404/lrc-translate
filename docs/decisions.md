@@ -284,3 +284,13 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 **Consequences:** Reviewers start with the riskiest lines. Every translation costs one more request and sends the lyrics again. A line without a doubt is not thereby correct. The doubts share the history file, so they are not part of the deployment backup, and the main schema stays unchanged (ADR-020).
 
+## ADR-027: The revision assistant proposes, a person saves
+
+**Status:** Accepted, 2026-12
+
+**Context:** A style note only applies when a song is translated again, which replaces every line. Users want to change part of a finished translation by saying what they want.
+
+**Decision:** A panel in the editor takes one request. The model gets three tools: read lines, search lines, and propose a change. It has no tool that saves. A request is limited to eight turns, 60,000 tokens, and the translation time limit. It runs in the background (ADR-021) and keeps the proposals in memory. A proposal is saved only when the user accepts that line, and only if the line is still as the model read it. An accepted line is stored as `ai` and checked.
+
+**Consequences:** Nothing changes by surprise, and an edit made meanwhile wins. It needs models with tool calling; a model that uses no tool counts as failed and the next one is tried. `go run ./cmd/eval -tools` checks the configured models. Proposals are lost when the server restarts. A request costs several AI requests.
+

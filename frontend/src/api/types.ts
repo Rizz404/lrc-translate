@@ -215,3 +215,25 @@ export interface AIReferenceResponse {
 export interface ResetTrackResponse {
   lines: Line[];
 }
+
+/** A running or finished revision with the proposals nobody has decided on. */
+export interface RevisionRun {
+  id: string;
+  status: "running" | "finished";
+  model: string;
+  instruction: string;
+  proposals: Proposal[];
+  error?: FailureReason;
+  /** A limit stopped the model before it was done. */
+  cut?: boolean;
+}
+
+export interface Proposal {
+  line_id: number;
+  timestamp: string;
+  original: string;
+  /** The translation the model read. */
+  current: string;
+  translation: string;
+  reason: string;
+}

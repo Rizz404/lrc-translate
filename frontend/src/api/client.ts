@@ -6,6 +6,7 @@ import type {
   HealthResponse,
   ImportLrcRequest,
   Line,
+  RevisionRun,
   ResetTrackResponse,
   RomanizeResponse,
   ScrapeTrackResponse,
@@ -137,6 +138,30 @@ export const api = {
   /** The running or most recent AI romanization, or null. */
   aiRomanizeRun(trackId: string): Promise<TranslateRun | null> {
     return request(`/tracks/${trackId}/romanize/ai`);
+  },
+
+  /** Starts the revision assistant; follow it with revision. */
+  startRevision(trackId: string, instruction: string): Promise<RevisionRun> {
+    return request(`/tracks/${trackId}/revise`, { method: "POST", body: JSON.stringify({ instruction }) });
+  },
+
+  revision(trackId: string): Promise<RevisionRun | null> {
+    return request(`/tracks/${trackId}/revise`);
+  },
+
+  /** Saves one proposal; fails with 409 when the line changed since. */
+  acceptProposal(trackId: string, runId: string, lineId: number): Promise<Line> {
+    return request(`/tracks/${trackId}/revise/${lineId}/accept`, {
+      method: "POST",
+      body: JSON.stringify({ run_id: runId }),
+    });
+  },
+
+  rejectProposal(trackId: string, runId: string, lineId: number): Promise<void> {
+    return request(`/tracks/${trackId}/revise/${lineId}/reject`, {
+      method: "POST",
+      body: JSON.stringify({ run_id: runId }),
+    });
   },
 
   /** Omit sourceUrl to try auto-discovering a utatime.com page first. */
