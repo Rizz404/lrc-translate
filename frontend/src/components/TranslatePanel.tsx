@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { api, ApiError } from "../api/client";
 import { useEditorStore } from "../store/editorStore";
 import { errorMessage } from "../utils/errorMessage";
+import { formatResetTime } from "../utils/resetTime";
 import { MAX_INSTRUCTIONS, TARGET_LANGUAGES } from "../utils/languages";
 import { formatElapsed, useElapsedSeconds } from "../hooks/useElapsedSeconds";
 import { BTN_PRIMARY, BTN_QUIET, BTN_TEXT, FIELD } from "../utils/ui";
@@ -155,6 +156,7 @@ export function TranslatePanel({ trackId, hasTranslation, review }: Props) {
     }
     if (wasRunning.current) queryClient.invalidateQueries({ queryKey: ["translation-logs", trackId] });
     wasRunning.current = false;
+    queryClient.invalidateQueries({ queryKey: ["limits"] }); // only asks while shown
     // Only when the run changes state, not on every poll.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [run?.id, run?.status, run?.review, run === null]);
@@ -228,7 +230,7 @@ export function TranslatePanel({ trackId, hasTranslation, review }: Props) {
       result.skipped_manual && t("translate.skippedManual", { count: result.skipped_manual }),
       result.skipped_changed && t("translate.skippedChanged", { count: result.skipped_changed }),
       result.review === "running" && t("translate.reviewRunning"),
-      result.review === "failed" && t("translate.reviewFailed"),
+      result.review === "failed" && t(result.retry_at ? "translate.reviewLimited" : "translate.reviewFailed"),
     ]
       .filter(Boolean)
       .join(" ");
@@ -299,6 +301,7 @@ export function TranslatePanel({ trackId, hasTranslation, review }: Props) {
                 elapsed: formatElapsed(Math.round(result.elapsed_ms / 1000)),
               })}{" "}
               {t(`reason.${failed[0].error}`)}
+              {result.retry_at && failed[0].error.endsWith("_limit") && ` ${t("errors.retryAt", { time: formatResetTime(result.retry_at) })}`}
               {!!result.skipped_manual && ` ${t("translate.skippedManual", { count: result.skipped_manual })}`}
               {!!result.skipped_changed && ` ${t("translate.skippedChanged", { count: result.skipped_changed })}`}
             </p>
@@ -306,7 +309,7 @@ export function TranslatePanel({ trackId, hasTranslation, review }: Props) {
           {interrupted && !isRunning && <p className="text-warning-300">{t("translate.interrupted")}</p>}
           {startFailed && (
             <p className="text-danger-300">
-              {startError instanceof ApiError && startError.status === 429
+              {startError instanceof ApiError && startError.status === 429 && !startError.limit
                 ? t("translate.busy")
                 : errorMessage(startError, t)}
             </p>

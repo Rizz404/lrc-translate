@@ -102,6 +102,10 @@ func (s *Server) handleTranslateTrack(c *gin.Context) {
 		groups[lang] = append(groups[lang], queuedLine{line: line, text: text})
 	}
 
+	if !s.admit(c, run, len(groups) > 0) {
+		return
+	}
+
 	started := toRunDTO(run)
 	switch err := s.startRun(run, func() {
 		s.execute(run, groups)

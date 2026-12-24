@@ -16,6 +16,7 @@ import (
 
 	"lrc-translate/backend/internal/llmerr"
 	"lrc-translate/backend/internal/llmprompt"
+	"lrc-translate/backend/internal/quota"
 )
 
 // defaultBaseURL is the real Gemini API host. Overridden by tests (same
@@ -40,7 +41,7 @@ func New(apiKey, model string) *Client {
 		model:   model,
 		baseURL: defaultBaseURL,
 		// One request covers a whole song, so give it real room.
-		http: &http.Client{Timeout: 2 * time.Minute},
+		http: &http.Client{Timeout: 2 * time.Minute, Transport: quota.Transport},
 	}
 }
 

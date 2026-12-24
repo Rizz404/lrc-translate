@@ -65,6 +65,7 @@ Run these from the GitHub Actions page on `main`.
 | Symptom | Likely cause | Action |
 | --- | --- | --- |
 | History shows the usage limit reason | A model's quota is used up | Wait for the reset, or add another model or provider |
+| Visitors are refused after little use | All of them are counted as one, or the limits are low | Check [the visitor's address](#usage-limits), then the limits |
 | A provider is always skipped | Its server is unreachable from the app, or its key is rejected | Check the reason in the history, then the server log. In a container, `127.0.0.1` is the container itself |
 | A model always fails with "can't be reached" while its server works | The model ID is wrong | Compare it with `GET <URL>/models` |
 | A model fails with the "took too long" reason | It used up its share of `TRANSLATE_TIMEOUT` | List fewer models, use a faster one, or raise the limit |
@@ -76,6 +77,37 @@ Run these from the GitHub Actions page on `main`.
 The users' translation history holds only a reason code. The server log has the provider, model, duration, and HTTP status of each attempt, never lyrics or keys.
 
 AI providers are set with `AI_n_*` and need a restart. In managed environments, change them through the host configuration. The Compose file on the host must pass them on, and a deployment does not update that file.
+
+## Usage limits
+
+AI requests are limited per visitor and for the whole server per UTC day ([ADR-028](decisions.md#adr-028-limit-ai-requests-where-they-are-sent)). Set `AI_LIMIT_PER_VISITOR`, `AI_LIMIT_PER_DAY`, `CLIENT_IP_HEADER`, `CLIENT_IP_HOPS`, and `OWNER_KEY` in the host configuration. In production, the Compose file on the host must pass them on:
+
+```yaml
+      AI_LIMIT_PER_VISITOR: ${AI_LIMIT_PER_VISITOR:-}
+      AI_LIMIT_PER_DAY: ${AI_LIMIT_PER_DAY:-}
+      CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
+      CLIENT_IP_HOPS: ${CLIENT_IP_HOPS:-}
+      OWNER_KEY: ${OWNER_KEY:-}
+```
+
+Without `CLIENT_IP_HEADER`, the app sees the proxy's address, so all visitors share one visitor limit.
+
+### Read the visitor's address
+
+Name only a header that your proxy **sets or appends to** on every request. A header it merely passes through can be typed by any visitor.
+
+1. Find out what is in front of the app (CDN, nginx, Apache) and which header carries the address. With Cloudflare in front, `CF-Connecting-IP` is such a header only if the server refuses connections that bypass Cloudflare. A proxy that was told the real address can instead send `X-Real-IP`. For `X-Forwarded-For`, set `CLIENT_IP_HOPS` to the number of proxies that append to it. A value above 1 is safe only if no request can skip the outer proxies, or a visitor who does can choose the address.
+2. Restart with that setting and a long random `OWNER_KEY`.
+3. Open a song, then **More tools**, **Daily AI limit**, and enter the key. The address shown must be your public address, and change when you use another network.
+4. Try to fake it from outside. The answer must still show your own address. With a CDN in front, also repeat it straight to the server, by adding `--resolve <domain>:443:<server ip>`:
+
+   ```sh
+   curl -H "X-Owner-Key: $OWNER_KEY" -H "X-Forwarded-For: 203.0.113.9" -H "X-Real-IP: 203.0.113.9" -H "CF-Connecting-IP: 203.0.113.9" https://<domain>/api/limits
+   ```
+
+Without the key, `GET /api/limits` still says which header was read (`client.source`, or `connection`) and whether the address is a public one (`client.public`). `connection` or `false` behind a proxy means the setting is wrong. The app never logs or stores the address; your proxies have their own logs.
+
+Five wrong keys from one address close owner access to it for an hour.
 
 ## Approved corrections
 

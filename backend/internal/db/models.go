@@ -176,6 +176,21 @@ type ApprovedCorrection struct {
 	CreatedAt  time.Time
 }
 
+// AIQuota counts the AI requests of one day, see docs/decisions.md (ADR-028).
+// Visitor is a keyed hash, never an address, or "server" for the total. It
+// lives in the second database file, as does AIQuotaSalt.
+type AIQuota struct {
+	Day      string `gorm:"primaryKey"` // UTC, "2006-01-02"
+	Visitor  string `gorm:"primaryKey"`
+	Requests int
+}
+
+// AIQuotaSalt is the secret the visitors of one day are hashed with.
+type AIQuotaSalt struct {
+	Day  string `gorm:"primaryKey"`
+	Salt []byte
+}
+
 // ScrapeSource stores raw scraped text for a track, prior to alignment.
 // RawText is translation content; RawRomanized is populated only for
 // sources that also expose a romanization (currently just utatime.com,

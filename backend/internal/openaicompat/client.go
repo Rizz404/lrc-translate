@@ -16,6 +16,7 @@ import (
 
 	"lrc-translate/backend/internal/llmerr"
 	"lrc-translate/backend/internal/llmprompt"
+	"lrc-translate/backend/internal/quota"
 )
 
 // Client talks to one model on one server.
@@ -46,8 +47,9 @@ func New(baseURL, apiKey, model string) *Client {
 		// maxTokens below) can take a good while to work through its hidden
 		// reasoning before ever emitting the actual translated line. Give it
 		// real room before giving up.
-		http:      &http.Client{Timeout: 120 * time.Second},
-		httpBatch: &http.Client{Timeout: 15 * time.Minute},
+		// Both count against the daily limits, see internal/quota.
+		http:      &http.Client{Timeout: 120 * time.Second, Transport: quota.Transport},
+		httpBatch: &http.Client{Timeout: 15 * time.Minute, Transport: quota.Transport},
 	}
 }
 
