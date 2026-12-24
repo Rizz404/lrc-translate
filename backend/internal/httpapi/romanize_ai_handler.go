@@ -62,6 +62,10 @@ func (s *Server) handleStartAIRomanize(c *gin.Context) {
 		}
 	}
 
+	if !s.admit(c, run, run.skippedManual < len(lines)) {
+		return
+	}
+
 	started := toRunDTO(run)
 	switch err := s.startRun(run, func() { s.executeRomanize(run, lines) }); {
 	case errors.Is(err, errTrackBusy):

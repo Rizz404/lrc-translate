@@ -211,6 +211,7 @@ One centered column with 24px side gutters. It is 42rem wide at most. The editor
 - **Verses:** 4px between lines, 32px between verses. Empty timed lines mark the breaks.
 - **Row bleed:** clickable rows extend 14px past the text column, so the hover fill has padding while the text stays aligned with the page.
 - **Editor order:** pinned top bar, title, artist and line count with Original/Romaji beside them, verses, less-used tools, pinned bottom bar. Put rare or destructive tools in the tools section, not in a bar.
+- **Daily AI limit:** a closed row in the tools section, like the history. A used-up limit is told where the action was tried, with when to try again.
 - **Forms:** one column on phones, two columns or a row from 640px.
 - **Touch:** every control is at least 44px high. Icon buttons are 44px square, even with a 16px or 20px icon.
 - **Between the bars:** wrap content in `.between-bars` (in `index.css`). Its scroll margins keep a focused control clear of both bars: 80px at the top, and the bottom bar's measured height plus 12px at the bottom. Do not use scroll padding on the page, because it also moves the page when a control inside a bar gets focus.

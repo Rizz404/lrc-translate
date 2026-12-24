@@ -25,6 +25,10 @@ const (
 	BadResponse   Code = "bad_response"
 	Canceled      Code = "canceled"
 	Other         Code = "other"
+	// VisitorLimit and ServerLimit are this app's own daily limits, see
+	// internal/quota. RateLimited is the provider's.
+	VisitorLimit Code = "visitor_limit"
+	ServerLimit  Code = "server_limit"
 )
 
 type codedError struct {

@@ -284,3 +284,12 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 **Consequences:** Reviewers start with the riskiest lines. Every translation costs one more request and sends the lyrics again. A line without a doubt is not thereby correct. The doubts share the history file, so they are not part of the deployment backup, and the main schema stays unchanged (ADR-020).
 
+## ADR-028: Limit AI requests where they are sent
+
+**Status:** Accepted, 2026-12
+
+**Context:** Anyone can open the app and start AI work, and one click can mean many requests: retries, fallback models, and the reviewer. There are no accounts, and the proxies in front of production are not part of this repository.
+
+**Decision:** Count each request as it leaves, in the HTTP transport of the AI clients, against 60 per visitor and 300 for the server per UTC day. A request to a server that was never reached is given back. Starting an action is refused when nothing is left; a run that reaches a limit on the way stops there. The counts live in memory and are written to the second database file; when that file cannot be opened, they do not survive a restart. A visitor is told apart by address, read from one configured header or else from the connection, and stored only as a hash keyed with a secret of that day; earlier days are deleted. The addresses of one IPv6 `/64` count as one. An optional owner key, sent in a request header, lifts the limit per visitor only.
+
+**Consequences:** Retries and fallbacks cannot pass a limit, and new AI features are counted without extra code once they name who pays. Without the header setting, everyone behind a proxy shares one visitor limit. Someone who can read the file could work out today's addresses from the secret stored beside the counts. People on one network can share a limit, and many addresses can still use up the server's. The counts are not part of the deployment backup, so a restore can give a day's requests back. It relies on a single server process, and the main schema stays unchanged (ADR-020).
