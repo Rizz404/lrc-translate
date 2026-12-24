@@ -206,11 +206,16 @@ func (s *Server) handleAcceptProposal(c *gin.Context) {
 		return
 	}
 
+	// AI wording that a person has now read and chosen. A line written by hand
+	// stays theirs, so translating again does not replace it.
+	method := appdb.MethodAI
+	if base.Method == appdb.MethodManual {
+		method = appdb.MethodManual
+	}
 	res := s.db.Model(&appdb.Line{}).
 		Where("id = ? AND track_id = ? AND original = ? AND COALESCE(translation, '') = ? AND COALESCE(method, '') = ?",
 			lineID, trackID, base.Original, base.Translation, base.Method).
-		// AI wording that a person has now read and chosen.
-		Updates(map[string]any{"translation": p.Translation, "translation_lang": "", "method": appdb.MethodAI, "needs_review": false})
+		Updates(map[string]any{"translation": p.Translation, "translation_lang": "", "method": method, "needs_review": false})
 	if res.Error != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": res.Error.Error()})
 		return

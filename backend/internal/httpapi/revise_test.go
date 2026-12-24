@@ -106,6 +106,25 @@ func TestRevisionSavesOnlyWhatIsAccepted(t *testing.T) {
 	call[map[string]string](t, h, "POST", path(0, "accept"), `{"run_id":"other"}`, 404)
 }
 
+func TestAcceptingARevisionKeepsAManualLineManual(t *testing.T) {
+	_, h := newTestServer(t, []Provider{{"a", "m", &toolAI{}}}, revisionLines()...)
+	first := call[TrackDTO](t, h, "GET", "/api/tracks/t1", "", 200).Lines[0]
+	call[LineDTO](t, h, "PUT", fmt.Sprintf("/api/tracks/t1/lines/%d", first.ID), `{"translation":"mine"}`, 200)
+
+	// One proposal for the line edited by hand, one for an AI line.
+	run := revise_(t, h)
+	body := fmt.Sprintf(`{"run_id":%q}`, run.ID)
+	for _, p := range run.Proposals[:2] {
+		call[LineDTO](t, h, "POST", fmt.Sprintf("/api/tracks/t1/revise/%d/accept", p.LineID), body, 200)
+	}
+
+	translate(t, h, `{"target_lang":"id"}`)
+	want := []string{"new 1/manual/false", "AI two/ai/true", "AI three/ai/true", "AI four/ai/true"}
+	if got := stored(t, h); !slices.Equal(got, want) {
+		t.Errorf("stored %v, want %v", got, want)
+	}
+}
+
 func statusOf(h http.Handler, method, path, body string) int {
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(method, path, strings.NewReader(body)))
