@@ -72,7 +72,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | T10 | Accept optional style instructions for the AI. | Done |
 | T11 | Support several AI providers, each with its own URL and fallback models, tried in a configured order. | Done |
 | T12 | Keep translating when the page is closed or reloaded, and show the result on return. | Done |
-| T13 | Give the AI the song title and artist as context. | Planned ([RM-38](roadmap.md#next)) |
+| T13 | Give the AI the song title and artist as context. | Done |
 | T14 | Use earlier corrections of similar lines, approved by the owner, as examples for new translations. | Planned ([RM-42](roadmap.md#ai-quality)) |
 | T15 | Ask the AI to revise the translation in plain words, then accept or reject each proposed line. | Planned ([RM-43](roadmap.md#ai-quality)) |
 

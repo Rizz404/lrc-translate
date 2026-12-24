@@ -104,11 +104,11 @@ func (c *Client) Translate(ctx context.Context, text, sourceLang, targetLang str
 // TranslateBatch sends every targeted line of a song in one request, letting
 // the model use the whole song as context — see llmprompt.BuildBatch. It asks
 // once; the caller decides about retries and other models.
-func (c *Client) TranslateBatch(ctx context.Context, lines []string, sourceLang, targetLang, instructions string) ([]string, error) {
+func (c *Client) TranslateBatch(ctx context.Context, lines []string, sourceLang, targetLang string, hints llmprompt.Hints) ([]string, error) {
 	if len(lines) == 0 {
 		return nil, nil
 	}
-	prompt := llmprompt.BuildBatch(lines, sourceLang, targetLang, instructions)
+	prompt := llmprompt.BuildBatch(lines, sourceLang, targetLang, hints)
 
 	body, err := json.Marshal(map[string]any{
 		"contents": []map[string]any{

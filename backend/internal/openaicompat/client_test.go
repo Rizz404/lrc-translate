@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"lrc-translate/backend/internal/llmerr"
+	"lrc-translate/backend/internal/llmprompt"
 )
 
 func chatResponse(content, finishReason string) map[string]any {
@@ -188,7 +189,7 @@ func TestTranslateBatch_ErrorLeavesOutTheResponseBody(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	_, err := New(srv.URL, "", "test-model").TranslateBatch(context.Background(), []string{"a private lyric"}, "en", "id", "")
+	_, err := New(srv.URL, "", "test-model").TranslateBatch(context.Background(), []string{"a private lyric"}, "en", "id", llmprompt.Hints{})
 	if err == nil || !strings.Contains(err.Error(), "model_not_found") || strings.Contains(err.Error(), "a private lyric") {
 		t.Errorf("unexpected error: %v", err)
 	}
@@ -217,7 +218,7 @@ func TestTranslateBatch_AsksOnceAndLeavesTheLimitToTheModel(t *testing.T) {
 			}))
 			defer srv.Close()
 
-			got, err := New(srv.URL+"/v1/", "", "test-model").TranslateBatch(context.Background(), []string{"one", "two"}, "en", "id", "")
+			got, err := New(srv.URL+"/v1/", "", "test-model").TranslateBatch(context.Background(), []string{"one", "two"}, "en", "id", llmprompt.Hints{})
 			if strings.Join(got, "|") != strings.Join(tc.want, "|") || (err == nil) != (tc.want != nil) {
 				t.Fatalf("got %v, %v", got, err)
 			}
@@ -258,7 +259,7 @@ func TestTranslateBatch_DropsATemperatureTheModelRejects(t *testing.T) {
 			}))
 			defer srv.Close()
 
-			got, err := New(srv.URL, "", "test-model").TranslateBatch(context.Background(), []string{"one"}, "en", "id", "")
+			got, err := New(srv.URL, "", "test-model").TranslateBatch(context.Background(), []string{"one"}, "en", "id", llmprompt.Hints{})
 			if len(sent) != tc.wantCalls {
 				t.Fatalf("asked %d times, want %d", len(sent), tc.wantCalls)
 			}

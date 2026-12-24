@@ -14,6 +14,7 @@ import (
 
 	appdb "lrc-translate/backend/internal/db"
 	"lrc-translate/backend/internal/llmerr"
+	"lrc-translate/backend/internal/llmprompt"
 )
 
 // Translations run in the background, so neither a proxy timeout nor a closed
@@ -47,6 +48,7 @@ type translateRun struct {
 	id        string
 	trackID   string
 	req       TranslateRequest
+	hints     llmprompt.Hints
 	startedAt time.Time
 
 	model          string // being tried right now
@@ -212,7 +214,7 @@ func (s *Server) translateWithFallback(ctx context.Context, run *translateRun, i
 		deadline, _ := ctx.Deadline()
 		attemptCtx, cancel := context.WithTimeout(ctx, time.Until(deadline)/time.Duration(len(left)))
 		start := time.Now()
-		lines, err := p.Client.TranslateBatch(attemptCtx, texts, sourceLang, run.req.TargetLang, run.req.Instructions)
+		lines, err := p.Client.TranslateBatch(attemptCtx, texts, sourceLang, run.req.TargetLang, run.hints)
 		// However the client worded it, running out of time is a timeout.
 		timedOut := errors.Is(attemptCtx.Err(), context.DeadlineExceeded)
 		cancel()

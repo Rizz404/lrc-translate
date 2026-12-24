@@ -62,8 +62,8 @@ AI_2_MODELS=gemini-3.5-flash-lite
 ```
 
 A failing model moves on to the next model of the same provider, and an
-unreachable server or rejected key to the next provider. Lyrics may be sent to
-every provider listed. With none configured, search, editing, and export still
+unreachable server or rejected key to the next provider. Lyrics, song titles, and
+artists may be sent to every provider listed. With none configured, search, editing, and export still
 work.
 
 Translations run on the server in the background, so they continue when the

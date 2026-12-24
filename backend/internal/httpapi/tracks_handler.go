@@ -58,6 +58,9 @@ const (
 	maxLRCLines = 500
 )
 
+// untitled stands in for a title nobody gave.
+const untitled = "Untitled"
+
 // POST /api/tracks/import-lrc { lrc, title?, artist? }
 // Creates a track from LRC text the user already has.
 func (s *Server) handleImportLRC(c *gin.Context) {
@@ -101,7 +104,7 @@ func (s *Server) handleImportLRC(c *gin.Context) {
 		track.Title = meta.Title
 	}
 	if track.Title == "" {
-		track.Title = "Untitled"
+		track.Title = untitled
 	}
 	if track.Artist == "" {
 		track.Artist = meta.Artist

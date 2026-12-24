@@ -16,6 +16,7 @@ import (
 
 	appdb "lrc-translate/backend/internal/db"
 	"lrc-translate/backend/internal/llmerr"
+	"lrc-translate/backend/internal/llmprompt"
 )
 
 // maxInstructionRunes keeps the user's style note a note, not a second prompt.
@@ -67,6 +68,10 @@ func (s *Server) handleTranslateTrack(c *gin.Context) {
 	}
 
 	run := &translateRun{id: uuid.NewString(), trackID: track.ID, req: req, startedAt: time.Now()}
+	run.hints = llmprompt.Hints{Title: track.Title, Artist: track.Artist, Instructions: req.Instructions}
+	if run.hints.Title == untitled {
+		run.hints.Title = ""
+	}
 
 	// Grouped by source language rather than one call for the whole track,
 	// since TranslateSourceScrape lines can each carry their own language —

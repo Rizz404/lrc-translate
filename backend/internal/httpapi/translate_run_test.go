@@ -10,6 +10,7 @@ import (
 
 	appdb "lrc-translate/backend/internal/db"
 	"lrc-translate/backend/internal/llmerr"
+	"lrc-translate/backend/internal/llmprompt"
 )
 
 func status(code int) error {
@@ -74,7 +75,7 @@ type blockingAI struct {
 	started, release chan struct{}
 }
 
-func (f *blockingAI) TranslateBatch(_ context.Context, lines []string, _, _, _ string) ([]string, error) {
+func (f *blockingAI) TranslateBatch(_ context.Context, lines []string, _, _ string, _ llmprompt.Hints) ([]string, error) {
 	f.started <- struct{}{}
 	<-f.release
 	return make([]string, len(lines)), nil
