@@ -68,7 +68,28 @@ A server with an OpenAI-compatible API needs configuration only, see the [README
 
 ### Change the translation prompt
 
-Edit `llmprompt/prompt.go`. The single-line and whole-song prompts share their rules, so change both. Compare the result on a few real songs; unit tests cannot judge quality.
+Edit `llmprompt/prompt.go`. The single-line and whole-song prompts share their rules, so change both. Unit tests cannot judge quality, so [compare the results](#compare-translation-quality) before and after, and look at a few real songs.
+
+### Compare translation quality
+
+`cmd/eval` translates the songs in `backend/internal/evalset/songs`, scores them, and saves a report in `backend/eval-runs/` (not committed). It reads the `AI_n_*` settings, also from `backend/.env`. Every song costs one request per model, and one more with a judge.
+
+```sh
+cd backend
+go run ./cmd/eval -models model-a,model-b -judge model-c   # two models side by side
+go run ./cmd/eval -compare eval-runs/<earlier>.json        # after changing the prompt
+```
+
+Other flags: `-songs`, `-instructions`, `-out`, `-timeout`. A model that no provider lists is asked at the first provider.
+
+| Column | Meaning |
+| --- | --- |
+| CHRF | Character n-gram overlap with the reference translation, 0 to 100. No model is involved |
+| JUDGE | Average line score from the judge model, 1 to 5. Pick a judge other than the model being tested |
+| TIME | How long the translation took |
+| FAILURE | Why the song could not be translated or judged |
+
+One run per song is noisy: treat small differences as noise. The lyrics are original text written for this set; never add copyrighted lyrics. A song's references count only once a person has read them and changed `reference_status` from `draft` to `approved`.
 
 ## Windows notes
 

@@ -6,6 +6,7 @@ npm-debug.log*
 # Go
 backend/tmp/
 backend/data/
+backend/eval-runs/
 *.exe
 *.exe~
 *.test

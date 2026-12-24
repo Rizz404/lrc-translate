@@ -1,0 +1,21 @@
+{
+  "id": "en-porch-light",
+  "title": "Porch Light",
+  "artist": "LRC Translate evaluation set",
+  "source_lang": "en",
+  "target_lang": "id",
+  "reference_status": "draft",
+  "lines": [
+    { "text": "You left the porch light on for me", "reference": "Kamu biarkan lampu teras menyala untukku" },
+    { "text": "I saw it from the end of the road", "reference": "Aku melihatnya dari ujung jalan" },
+    { "text": "Half a year of not calling", "reference": "Setengah tahun tanpa kabar" },
+    { "text": "And you never changed the key", "reference": "Dan kuncinya tak pernah kamu ganti" },
+    { "text": "I'm not the kid who slammed that door", "reference": "Aku bukan lagi bocah yang membanting pintu itu" },
+    { "text": "I just don't know how to say so", "reference": "Aku hanya tak tahu cara mengatakannya" },
+    { "text": "Keep it burning, keep it burning", "reference": "Biarkan tetap menyala, tetap menyala" },
+    { "text": "I'm dragging my feet but I'm coming", "reference": "Langkahku berat, tapi aku datang" },
+    { "text": "The kettle's on, I hear it sing", "reference": "Ketel sudah di atas api, kudengar siulnya" },
+    { "text": "You don't ask where I have been", "reference": "Kamu tak bertanya ke mana saja aku" },
+    { "text": "You only ask if I have eaten", "reference": "Kamu hanya bertanya apa aku sudah makan" }
+  ]
+}

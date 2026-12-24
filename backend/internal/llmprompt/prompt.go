@@ -225,6 +225,16 @@ func BuildRomaji(lines []string, hints Hints) string {
 	)
 }
 
+// StripFence removes a markdown code fence around an answer, which some models
+// add even when told not to.
+func StripFence(raw string) string {
+	s := strings.TrimSpace(raw)
+	s = strings.TrimPrefix(s, "```json")
+	s = strings.TrimPrefix(s, "```")
+	s = strings.TrimSuffix(s, "```")
+	return strings.TrimSpace(s)
+}
+
 // ParseBatch decodes the JSON array of translated lines an LLM returned for
 // a BuildBatch prompt, tolerating a markdown code fence around it (some
 // backends/chat templates wrap an answer in ```json ... ``` even when told
@@ -233,14 +243,8 @@ func BuildRomaji(lines []string, hints Hints) string {
 // which output goes with which input, so that's reported as an error rather
 // than silently misaligning the rest of the song.
 func ParseBatch(raw string, want int) ([]string, error) {
-	s := strings.TrimSpace(raw)
-	s = strings.TrimPrefix(s, "```json")
-	s = strings.TrimPrefix(s, "```")
-	s = strings.TrimSuffix(s, "```")
-	s = strings.TrimSpace(s)
-
 	var out []string
-	if err := json.Unmarshal([]byte(s), &out); err != nil {
+	if err := json.Unmarshal([]byte(StripFence(raw)), &out); err != nil {
 		return nil, fmt.Errorf("llmprompt: decode batch response as JSON array: %w", err)
 	}
 	if len(out) != want {
