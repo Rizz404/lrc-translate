@@ -54,7 +54,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | R1 | Romanize Japanese lyrics on request. | Partial ([RM-13](roadmap.md#next)) |
 | R2 | Never overwrite scraped or manually edited romanization with automatic output. | Done |
 | R3 | Switch the editor between original and romanized lyrics. | Done |
-| R4 | Optionally romanize with AI, which can choose readings from context. The automatic romaji stays the default. | Planned ([RM-39](roadmap.md#next)) |
+| R4 | Optionally romanize with AI, which can choose readings from context. The automatic romaji stays the default. | Done |
 
 ### Translate
 

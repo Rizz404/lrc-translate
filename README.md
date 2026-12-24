@@ -200,6 +200,8 @@ All endpoints are under `/api`.
 | `POST` | `/tracks/:id/translate/clear` | Remove translations |
 | `GET` | `/tracks/:id/translation-logs` | Recent AI translation runs |
 | `POST` | `/tracks/:id/romanize` | Romanize lines |
+| `POST` | `/tracks/:id/romanize/ai` | Start romanizing the song with AI |
+| `GET` | `/tracks/:id/romanize/ai` | Running or most recent AI romanization |
 | `POST` | `/tracks/:id/scrape` | Fetch a translation from a lyric page |
 | `POST` | `/tracks/:id/align` | Align scraped lines to the track |
 

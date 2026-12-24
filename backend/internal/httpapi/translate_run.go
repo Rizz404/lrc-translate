@@ -42,11 +42,14 @@ type queuedLine struct {
 	text string
 }
 
-// translateRun is one translation of a track. Fields below model are guarded
-// by Server.runsMu.
+// translateRun is one AI job on a track: a translation, or a romanization.
+// Fields below model are guarded by Server.runsMu.
 type translateRun struct {
-	id        string
-	trackID   string
+	id      string
+	trackID string
+	// key is what only one job may run on at a time: the track ID for a
+	// translation, so both kinds can run side by side.
+	key       string
 	req       TranslateRequest
 	hints     llmprompt.Hints
 	startedAt time.Time
@@ -59,26 +62,26 @@ type translateRun struct {
 	skippedChanged int
 }
 
-func (s *Server) startRun(run *translateRun, groups map[string][]queuedLine) error {
+func (s *Server) startRun(run *translateRun, work func()) error {
 	s.runsMu.Lock()
 	defer s.runsMu.Unlock()
 
 	active := 0
-	for trackID, r := range s.runs {
+	for key, r := range s.runs {
 		if r.finishedAt.IsZero() {
 			active++
 		} else if time.Since(r.finishedAt) > runRetention {
-			delete(s.runs, trackID)
+			delete(s.runs, key)
 		}
 	}
-	if r := s.runs[run.trackID]; r != nil && r.finishedAt.IsZero() {
+	if r := s.runs[run.key]; r != nil && r.finishedAt.IsZero() {
 		return errTrackBusy
 	}
 	if active >= maxActiveRuns {
 		return errTooManyRuns
 	}
-	s.runs[run.trackID] = run
-	go s.execute(run, groups)
+	s.runs[run.key] = run
+	go work()
 	return nil
 }
 
@@ -202,7 +205,14 @@ func (s *Server) translateWithFallback(ctx context.Context, run *translateRun, i
 	for i, it := range items {
 		texts[i] = it.text
 	}
+	return s.withFallback(ctx, run, len(texts), func(ctx context.Context, ai Translator) ([]string, error) {
+		return ai.TranslateBatch(ctx, texts, sourceLang, run.req.TargetLang, run.hints)
+	})
+}
 
+// withFallback asks each model in turn, see translateWithFallback.
+func (s *Server) withFallback(ctx context.Context, run *translateRun, lineCount int,
+	ask func(context.Context, Translator) ([]string, error)) batchResult {
 	result := batchResult{reason: llmerr.NotConfigured}
 	left := s.providers
 	for attempt := 1; len(left) > 0; {
@@ -214,14 +224,14 @@ func (s *Server) translateWithFallback(ctx context.Context, run *translateRun, i
 		deadline, _ := ctx.Deadline()
 		attemptCtx, cancel := context.WithTimeout(ctx, time.Until(deadline)/time.Duration(len(left)))
 		start := time.Now()
-		lines, err := p.Client.TranslateBatch(attemptCtx, texts, sourceLang, run.req.TargetLang, run.hints)
+		lines, err := ask(attemptCtx, p.Client)
 		// However the client worded it, running out of time is a timeout.
 		timedOut := errors.Is(attemptCtx.Err(), context.DeadlineExceeded)
 		cancel()
 		took := time.Since(start).Round(time.Millisecond)
 		if err == nil {
 			log.Printf("translate ok track=%s provider=%q model=%q target=%s lines=%d took=%s",
-				run.trackID, p.ID, p.Model, run.req.TargetLang, len(texts), took)
+				run.trackID, p.ID, p.Model, run.req.TargetLang, lineCount, took)
 			result.lines = lines
 			return result
 		}
@@ -231,7 +241,7 @@ func (s *Server) translateWithFallback(ctx context.Context, run *translateRun, i
 			result.reason = llmerr.Timeout
 		}
 		log.Printf("translate failed track=%s provider=%q model=%q target=%s lines=%d took=%s reason=%s err=%.500q",
-			run.trackID, p.ID, p.Model, run.req.TargetLang, len(texts), took, result.reason, err.Error())
+			run.trackID, p.ID, p.Model, run.req.TargetLang, lineCount, took, result.reason, err.Error())
 		if a := (TranslationAttempt{Model: p.Model, Reason: string(result.reason)}); !slices.Contains(result.attempts, a) {
 			result.attempts = append(result.attempts, a)
 		}
@@ -267,8 +277,13 @@ func (s *Server) translateWithFallback(ctx context.Context, run *translateRun, i
 // The running or most recent translation of a track, or null. Results live in
 // memory: a restart loses them, but translations already saved stay.
 func (s *Server) handleGetTranslateRun(c *gin.Context) {
+	s.respondRun(c, c.Param("id"))
+}
+
+// respondRun writes the job stored under key, or null.
+func (s *Server) respondRun(c *gin.Context, key string) {
 	s.runsMu.Lock()
-	run := s.runs[c.Param("id")]
+	run := s.runs[key]
 	if run == nil {
 		s.runsMu.Unlock()
 		c.JSON(http.StatusOK, nil)

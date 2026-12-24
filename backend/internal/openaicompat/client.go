@@ -110,8 +110,20 @@ func (c *Client) TranslateBatch(ctx context.Context, lines []string, sourceLang,
 	if len(lines) == 0 {
 		return nil, nil
 	}
-	prompt := llmprompt.BuildBatch(lines, sourceLang, targetLang, hints)
+	answer, err := c.Complete(ctx, llmprompt.BuildBatch(lines, sourceLang, targetLang, hints))
+	if err != nil {
+		return nil, err
+	}
+	out, err := llmprompt.ParseBatch(answer, len(lines))
+	if err != nil {
+		return nil, llmerr.WrapRetryable(llmerr.BadResponse, fmt.Errorf("openaicompat: %w", err))
+	}
+	return out, nil
+}
 
+// Complete sends one prompt about a whole song and returns the answer's text.
+// It asks once.
+func (c *Client) Complete(ctx context.Context, prompt string) (string, error) {
 	// No max_tokens: servers reject a value above the model's own limit, and a
 	// smaller one cuts long songs off (reasoning counts against it).
 	body, err := json.Marshal(map[string]any{
@@ -122,22 +134,18 @@ func (c *Client) TranslateBatch(ctx context.Context, lines []string, sourceLang,
 		"temperature": 0.3,
 	})
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 
 	content, finishReason, _, err := c.doRequest(ctx, c.httpBatch, body)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	if finishReason == "length" {
 		// Asking again would be cut off at the same place.
-		return nil, llmerr.Wrap(llmerr.BadResponse, fmt.Errorf("openaicompat: answer cut off at the output token limit"))
+		return "", llmerr.Wrap(llmerr.BadResponse, fmt.Errorf("openaicompat: answer cut off at the output token limit"))
 	}
-	out, err := llmprompt.ParseBatch(stripThinking(content), len(lines))
-	if err != nil {
-		return nil, llmerr.WrapRetryable(llmerr.BadResponse, fmt.Errorf("openaicompat: %w (finishReason=%s)", err, finishReason))
-	}
-	return out, nil
+	return stripThinking(content), nil
 }
 
 func (c *Client) doTranslate(ctx context.Context, body []byte) (result string, retryable bool, err error) {

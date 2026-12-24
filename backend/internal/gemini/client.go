@@ -108,8 +108,20 @@ func (c *Client) TranslateBatch(ctx context.Context, lines []string, sourceLang,
 	if len(lines) == 0 {
 		return nil, nil
 	}
-	prompt := llmprompt.BuildBatch(lines, sourceLang, targetLang, hints)
+	answer, err := c.Complete(ctx, llmprompt.BuildBatch(lines, sourceLang, targetLang, hints))
+	if err != nil {
+		return nil, err
+	}
+	out, err := llmprompt.ParseBatch(answer, len(lines))
+	if err != nil {
+		return nil, llmerr.WrapRetryable(llmerr.BadResponse, err)
+	}
+	return out, nil
+}
 
+// Complete sends one prompt about a whole song and returns the answer's text.
+// It asks once.
+func (c *Client) Complete(ctx context.Context, prompt string) (string, error) {
 	body, err := json.Marshal(map[string]any{
 		"contents": []map[string]any{
 			{"parts": []map[string]string{{"text": prompt}}},
@@ -119,18 +131,10 @@ func (c *Client) TranslateBatch(ctx context.Context, lines []string, sourceLang,
 		"generationConfig": map[string]any{"temperature": 0.3},
 	})
 	if err != nil {
-		return nil, err
+		return "", err
 	}
-
 	text, _, err := c.doRequest(ctx, body)
-	if err != nil {
-		return nil, err
-	}
-	out, err := llmprompt.ParseBatch(text, len(lines))
-	if err != nil {
-		return nil, llmerr.WrapRetryable(llmerr.BadResponse, err)
-	}
-	return out, nil
+	return text, err
 }
 
 // exponentialBackoff doubles each attempt (1s, 2s, 4s for attempts 1-3, ~7s

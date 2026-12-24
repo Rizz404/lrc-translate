@@ -67,11 +67,9 @@ func (s *Server) handleTranslateTrack(c *gin.Context) {
 		trackLang = "auto"
 	}
 
-	run := &translateRun{id: uuid.NewString(), trackID: track.ID, req: req, startedAt: time.Now()}
-	run.hints = llmprompt.Hints{Title: track.Title, Artist: track.Artist, Instructions: req.Instructions}
-	if run.hints.Title == untitled {
-		run.hints.Title = ""
-	}
+	run := &translateRun{id: uuid.NewString(), trackID: track.ID, key: track.ID, req: req, startedAt: time.Now()}
+	run.hints = songHints(*track)
+	run.hints.Instructions = req.Instructions
 
 	// Grouped by source language rather than one call for the whole track,
 	// since TranslateSourceScrape lines can each carry their own language —
@@ -105,7 +103,7 @@ func (s *Server) handleTranslateTrack(c *gin.Context) {
 	}
 
 	started := toRunDTO(run)
-	switch err := s.startRun(run, groups); {
+	switch err := s.startRun(run, func() { s.execute(run, groups) }); {
 	case errors.Is(err, errTrackBusy):
 		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 	case errors.Is(err, errTooManyRuns):
@@ -113,6 +111,15 @@ func (s *Server) handleTranslateTrack(c *gin.Context) {
 	default:
 		c.JSON(http.StatusAccepted, started)
 	}
+}
+
+// songHints is what a prompt may say about the song.
+func songHints(track appdb.Track) llmprompt.Hints {
+	hints := llmprompt.Hints{Title: track.Title, Artist: track.Artist}
+	if hints.Title == untitled {
+		hints.Title = ""
+	}
+	return hints
 }
 
 // isManualTranslation reports whether a line holds text the user wrote, which

@@ -89,6 +89,14 @@ export const en = {
       "{{count}} lines use official romaji or your edits, and won't be overwritten.",
     done_one: "Romaji created for {{count}} line.",
     done_other: "Romaji created for {{count}} lines.",
+    aiButton: "Create romaji with AI",
+    aiHint: "AI reads the whole song to choose readings. Official romaji and your edits are kept.",
+    aiRunning: "Creating romaji…",
+    aiRunningModel: "Creating romaji with {{model}}…",
+    aiDone_one: "AI romaji created for {{count}} line.",
+    aiDone_other: "AI romaji created for {{count}} lines.",
+    aiFailed: "No romaji was changed.",
+    aiInterrupted: "Stopped by a server restart. Try again.",
   },
 
   translate: {

@@ -129,6 +129,16 @@ export const api = {
     return request(`/tracks/${trackId}/romanize`, { method: "POST" });
   },
 
+  /** Starts an AI romanization of the whole song; follow it with aiRomanizeRun. */
+  startAiRomanization(trackId: string): Promise<TranslateRun> {
+    return request(`/tracks/${trackId}/romanize/ai`, { method: "POST" });
+  },
+
+  /** The running or most recent AI romanization, or null. */
+  aiRomanizeRun(trackId: string): Promise<TranslateRun | null> {
+    return request(`/tracks/${trackId}/romanize/ai`);
+  },
+
   /** Omit sourceUrl to try auto-discovering a utatime.com page first. */
   scrapeTrack(trackId: string, sourceUrl?: string): Promise<ScrapeTrackResponse> {
     return request(`/tracks/${trackId}/scrape`, {
