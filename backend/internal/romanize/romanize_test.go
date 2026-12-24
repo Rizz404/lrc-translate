@@ -73,6 +73,10 @@ func TestToRomaji_Spelling(t *testing.T) {
 		"東京へ": "toukyou e", "愛を": "ai o",
 		"あっ":    "a",
 		"居なければ": "inakereba", "見ていた": "miteita", "許されなくて": "yurusarenakute",
+		// the conditional ば ends the word, also before a dependent verb
+		"拗らせてしまえばしまうほど": "nejiraseteshimaeba shimau hodo",
+		"行かなければならない":    "ikanakereba naranai",
+		"見ればみるほど":       "mireba miru hodo",
 		"さぁ 出発だ": "saa shuppatsu da",
 		// small vowels, ん before a vowel or y, and っ before ch
 		"ファンタジー": "fantajii", "パーティー": "paatii", "ウィンドウ": "windou", "ヴァイオリン": "vaiorin",
