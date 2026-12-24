@@ -13,11 +13,13 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"lrc-translate/backend/internal/aiusage"
 	"lrc-translate/backend/internal/llmerr"
 	"lrc-translate/backend/internal/llmprompt"
+	"lrc-translate/backend/internal/quota"
 )
 
 // Client talks to one model on one server.
@@ -25,7 +27,10 @@ type Client struct {
 	baseURL string
 	apiKey  string
 	model   string
-	http    *http.Client
+	// noTemperature is set once the model has refused temperature, so later
+	// requests leave it out until the server restarts.
+	noTemperature atomic.Bool
+	http          *http.Client
 	// httpBatch is used for TranslateBatch instead of http's 120s timeout.
 	// A batch request runs the reasoning-model overhead described below
 	// once for the whole song instead of once per line (see TranslateBatch's
@@ -48,8 +53,9 @@ func New(baseURL, apiKey, model string) *Client {
 		// maxTokens below) can take a good while to work through its hidden
 		// reasoning before ever emitting the actual translated line. Give it
 		// real room before giving up.
-		http:      &http.Client{Timeout: 120 * time.Second},
-		httpBatch: &http.Client{Timeout: 15 * time.Minute},
+		// Both count against the daily limits, see internal/quota.
+		http:      &http.Client{Timeout: 120 * time.Second, Transport: quota.Transport},
+		httpBatch: &http.Client{Timeout: 15 * time.Minute, Transport: quota.Transport},
 	}
 }
 
@@ -193,8 +199,14 @@ func (c *Client) doRequest(ctx context.Context, httpClient *http.Client, body []
 }
 
 // post sends body and returns the body of a successful answer. Some models only
-// accept their own temperature; for those it asks again without one.
+// accept their own temperature; for those it asks again without one, and leaves
+// it out from then on.
 func (c *Client) post(ctx context.Context, httpClient *http.Client, body []byte) (respBody []byte, retryable bool, err error) {
+	if c.noTemperature.Load() {
+		if without, ok := withoutTemperature(body); ok {
+			body = without
+		}
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/chat/completions", bytes.NewReader(body))
 	if err != nil {
 		return nil, false, err
@@ -204,8 +216,10 @@ func (c *Client) post(ctx context.Context, httpClient *http.Client, body []byte)
 		req.Header.Set("Authorization", "Bearer "+c.apiKey)
 	}
 
-	aiusage.Sent(ctx)
 	resp, err := httpClient.Do(req)
+	if !quota.Refused(err) {
+		aiusage.Sent(ctx)
+	}
 	if err != nil {
 		err, retryable = llmerr.FromTransport(fmt.Errorf("openaicompat: request failed: %w", err))
 		return nil, retryable, err
@@ -217,7 +231,12 @@ func (c *Client) post(ctx context.Context, httpClient *http.Client, body []byte)
 	if resp.StatusCode != http.StatusOK {
 		if resp.StatusCode == http.StatusBadRequest && bytes.Contains(respBody, []byte("temperature")) {
 			if without, ok := withoutTemperature(body); ok {
-				return c.post(ctx, httpClient, without)
+				respBody, retryable, err = c.post(ctx, httpClient, without)
+				// Refused without it as well: temperature was not the problem.
+				if llmerr.CodeOf(err) != llmerr.Rejected {
+					c.noTemperature.Store(true)
+				}
+				return respBody, retryable, err
 			}
 		}
 		err, retryable = llmerr.FromStatus(resp.StatusCode, fmt.Errorf("openaicompat: status %d %s", resp.StatusCode, llmerr.ErrorLabel(respBody)))

@@ -7,6 +7,8 @@ import type {
   ClearTranslationResponse,
   HealthResponse,
   ImportLrcRequest,
+  LimitReason,
+  Limits,
   Line,
   RevisionRun,
   ResetTrackResponse,
@@ -20,6 +22,7 @@ import type {
   TranslationLog,
   UpdateLineRequest,
 } from "./types";
+import { getOwnerKey } from "../utils/ownerKey";
 
 // Relative by default so requests go through Vite's dev proxy (see vite.config.ts) —
 // this keeps everything on one origin/port, handy when tunneling (ngrok, etc.).
@@ -28,21 +31,30 @@ const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "/api";
 /** Non-2xx response; status lets the UI pick a translated message (utils/errorMessage.ts). */
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  /** Set when a daily limit refused the request, with when it resets. */
+  limit?: { reason: LimitReason; retryAt: string };
+  constructor(message: string, status: number, limit?: ApiError["limit"]) {
     super(message);
     this.status = status;
+    this.limit = limit;
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+// The owner key goes only where it matters: actions, and the limits.
+async function request<T>(
+  path: string,
+  init?: RequestInit,
+  ownerKey = init?.method === "POST" || path === "/limits" ? getOwnerKey() : "",
+): Promise<T> {
   const res = await fetch(`${BASE_URL}${path}`, {
-    headers: { "Content-Type": "application/json" },
     ...init,
+    headers: { "Content-Type": "application/json", ...(ownerKey && { "X-Owner-Key": ownerKey }) },
   });
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new ApiError(body.error ?? `Request failed with status ${res.status}`, res.status);
+    const limit = body.retry_at ? { reason: body.reason, retryAt: body.retry_at } : undefined;
+    throw new ApiError(body.error ?? `Request failed with status ${res.status}`, res.status, limit);
   }
 
   if (res.status === 204) {
@@ -60,6 +72,11 @@ export const api = {
   /** Public totals of the AI requests. */
   aiStats(days: StatsPeriod): Promise<AIStats> {
     return request(`/ai-stats?days=${days}`);
+  },
+
+  /** What is left of today's AI limits. ownerKey tries a key before it is stored. */
+  limits(ownerKey?: string): Promise<Limits> {
+    return request("/limits", undefined, ownerKey);
   },
 
   search(title: string): Promise<SearchResult[]> {

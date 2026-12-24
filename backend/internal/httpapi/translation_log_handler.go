@@ -40,6 +40,8 @@ func (s *Server) handleListTranslationLogs(c *gin.Context) {
 			LinesTranslated: l.LinesTranslated,
 			LinesFailed:     l.LinesFailed,
 			DurationMs:      l.DurationMs,
+			Review:          l.Review,
+			Doubts:          l.Doubts,
 		}
 	}
 	c.JSON(http.StatusOK, out)
@@ -62,13 +64,14 @@ func failedAttempts(l appdb.TranslationLog) []TranslationAttempt {
 
 // recordTranslation stores a run and trims old ones. Best effort: the
 // translation itself is already saved, so a failure here is only logged.
-func (s *Server) recordTranslation(entry appdb.TranslationLog) {
+// It returns the ID of the entry, or 0 when there is none.
+func (s *Server) recordTranslation(entry appdb.TranslationLog) uint {
 	if s.logs == nil {
-		return
+		return 0
 	}
 	if err := s.logs.Create(&entry).Error; err != nil {
 		log.Printf("translate track=%s: failed to record run: %v", entry.TrackID, err)
-		return
+		return 0
 	}
 	var keep []uint
 	s.logs.Model(&appdb.TranslationLog{}).Where("track_id = ?", entry.TrackID).
@@ -77,6 +80,7 @@ func (s *Server) recordTranslation(entry appdb.TranslationLog) {
 		s.logs.Where("track_id = ? AND id < ?", entry.TrackID, keep[len(keep)-1]).
 			Delete(&appdb.TranslationLog{})
 	}
+	return entry.ID
 }
 
 // deleteTranslationLogs removes the history of a deleted track, best effort.

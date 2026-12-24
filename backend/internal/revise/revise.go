@@ -126,7 +126,8 @@ const systemPrompt = "You revise the translation of one song's lyrics, following
 	"This is not a chat. When you are done, answer with one short sentence."
 
 // Run asks the model to carry out the request, giving it the tools until it
-// stops using them or reaches a limit.
+// stops using them or reaches a limit. When the model fails on the way, it
+// returns the error together with what was proposed so far, marked as cut.
 func Run(ctx context.Context, model Model, req Request) (Result, error) {
 	var about strings.Builder
 	if req.Title != "" {
@@ -145,7 +146,8 @@ func Run(ctx context.Context, model Model, req Request) (Result, error) {
 	for step := range maxSteps {
 		reply, err := model.Chat(ctx, messages, tools)
 		if err != nil {
-			return Result{}, err
+			result.Cut = true
+			return result, err
 		}
 		if len(reply.ToolCalls) == 0 {
 			if step == 0 {
@@ -174,6 +176,10 @@ func Run(ctx context.Context, model Model, req Request) (Result, error) {
 	result.Cut = true
 	return result, nil
 }
+
+// unescapeQuotes removes the backslash left by a model that escaped a quote
+// twice in its arguments.
+func unescapeQuotes(s string) string { return strings.ReplaceAll(s, `\"`, `"`) }
 
 // use carries out one tool call and returns what to tell the model.
 func use(call ToolCall, lines []Line, result *Result) any {
@@ -215,7 +221,7 @@ func use(call ToolCall, lines []Line, result *Result) any {
 		if i < 0 {
 			return map[string]string{"error": "there is no line with that number"}
 		}
-		text := strings.Join(strings.Fields(args.Translation), " ")
+		text := strings.Join(strings.Fields(unescapeQuotes(args.Translation)), " ")
 		switch {
 		case lines[i].Translation == "":
 			return map[string]string{"error": "that line has no translation to revise"}
@@ -227,7 +233,7 @@ func use(call ToolCall, lines []Line, result *Result) any {
 		if text == lines[i].Translation {
 			return map[string]string{"status": "that is the current translation, nothing to change"}
 		}
-		reason := []rune(strings.TrimSpace(args.Reason))
+		reason := []rune(strings.TrimSpace(unescapeQuotes(args.Reason)))
 		result.Proposals = append(result.Proposals, Proposal{
 			LineID: lines[i].ID, Number: args.Line, Translation: text,
 			Reason: string(reason[:min(len(reason), maxReasonRunes)]),

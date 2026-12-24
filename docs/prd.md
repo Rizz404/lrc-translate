@@ -93,7 +93,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | V2 | Unconfirmed lines are flagged with text and an icon, not color alone. | Done |
 | V3 | Jump to the next or previous flagged line. | Done |
 | V4 | Confirm a line as it is, without changing its recorded source. | Done |
-| V5 | After a translation, a second AI pass points out doubtful lines and says why. | Done |
+| V5 | After a translation, a second AI pass points out doubtful lines and says why. The editor says how many it found, none, or that it did not run, also later. | Done |
 
 ### Export
 
@@ -116,6 +116,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | Errors | Messages say what happened and what to do next, in the user's language. |
 | AI quality | Changes to models, prompts, or retrieval are compared on a fixed set of songs with [`cmd/eval`](development.md#compare-translation-quality). The reference translations are still drafts. |
 | AI monitoring | A public page shows duration, failures, fallbacks, tokens, and cost per model, as totals only ([ADR-024](decisions.md#adr-024-ai-monitoring-is-public-and-shows-totals-only)). |
+| Usage limits | AI requests are limited per visitor and for the whole server per day, so strangers cannot use up the quota. A refused action says when to try again, and reading, editing, and exporting keep working. |
 | Security | Untrusted input is validated on the server. Secrets never reach the browser, logs, or Git. |
 | Portability | Runs as one container with its data in SQLite files, without requiring a paid service. Translation needs at least one OpenAI-compatible AI server. |
 

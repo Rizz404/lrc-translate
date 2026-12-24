@@ -10,6 +10,7 @@ import (
 
 	"lrc-translate/backend/internal/aiusage"
 	"lrc-translate/backend/internal/llmerr"
+	"lrc-translate/backend/internal/quota"
 )
 
 // embedBatch is how many inputs one request carries; some servers reject more.
@@ -42,8 +43,10 @@ func (c *Client) embedOnce(ctx context.Context, inputs []string) ([][]float32, e
 	if c.apiKey != "" {
 		req.Header.Set("Authorization", "Bearer "+c.apiKey)
 	}
-	aiusage.Sent(ctx)
 	resp, err := c.http.Do(req)
+	if !quota.Refused(err) {
+		aiusage.Sent(ctx)
+	}
 	if err != nil {
 		err, _ = llmerr.FromTransport(fmt.Errorf("openaicompat: embeddings request failed: %w", err))
 		return nil, err

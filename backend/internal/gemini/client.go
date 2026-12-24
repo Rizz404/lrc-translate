@@ -17,6 +17,7 @@ import (
 	"lrc-translate/backend/internal/aiusage"
 	"lrc-translate/backend/internal/llmerr"
 	"lrc-translate/backend/internal/llmprompt"
+	"lrc-translate/backend/internal/quota"
 )
 
 // defaultBaseURL is the real Gemini API host. Overridden by tests (same
@@ -41,7 +42,7 @@ func New(apiKey, model string) *Client {
 		model:   model,
 		baseURL: defaultBaseURL,
 		// One request covers a whole song, so give it real room.
-		http: &http.Client{Timeout: 2 * time.Minute},
+		http: &http.Client{Timeout: 2 * time.Minute, Transport: quota.Transport},
 	}
 }
 
@@ -162,8 +163,10 @@ func (c *Client) doRequest(ctx context.Context, body []byte) (text string, retry
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("x-goog-api-key", c.apiKey)
 
-	aiusage.Sent(ctx)
 	resp, err := c.http.Do(req)
+	if !quota.Refused(err) {
+		aiusage.Sent(ctx)
+	}
 	if err != nil {
 		err, retryable = llmerr.FromTransport(fmt.Errorf("gemini: request failed: %w", err))
 		return "", retryable, err

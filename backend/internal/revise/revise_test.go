@@ -72,6 +72,17 @@ func TestRunCollectsValidProposalsOnly(t *testing.T) {
 	}
 }
 
+// Some models escape the quotes in their arguments twice.
+func TestRunRemovesEscapedQuotes(t *testing.T) {
+	model := &script{replies: []Reply{{ToolCalls: []ToolCall{
+		{Name: "propose_change", Arguments: `{"line":1,"translation":"kata \\\"ya\\\"","reason":"\\\"ya\\\" lebih santai"}`},
+	}}, {}}}
+	got, err := Run(context.Background(), model, song)
+	if err != nil || len(got.Proposals) != 1 || got.Proposals[0].Translation != `kata "ya"` || got.Proposals[0].Reason != `"ya" lebih santai` {
+		t.Errorf("got %+v, %v", got, err)
+	}
+}
+
 func TestRunProposingTheCurrentTextWithdraws(t *testing.T) {
 	model := &script{replies: []Reply{calls(propose(1, "other")), calls(propose(1, "hujan")), {}}}
 	got, err := Run(context.Background(), model, song)
@@ -106,6 +117,30 @@ type failing struct{}
 
 func (failing) Chat(context.Context, []json.RawMessage, []Tool) (Reply, error) {
 	return Reply{}, errors.New("down")
+}
+
+func TestRunReturnsWhatWasProposedBeforeAFailure(t *testing.T) {
+	model := &failsLater{script: script{replies: []Reply{{ToolCalls: []ToolCall{
+		{Name: "propose_change", Arguments: `{"line":1,"translation":"baru","reason":"r"}`},
+	}}}}}
+	got, err := Run(context.Background(), model, song)
+	if err == nil || !got.Cut || len(got.Proposals) != 1 || got.Proposals[0].Translation != "baru" {
+		t.Errorf("got %+v, %v", got, err)
+	}
+}
+
+// failsLater answers from its script once, then fails.
+type failsLater struct {
+	script
+	asked bool
+}
+
+func (f *failsLater) Chat(ctx context.Context, messages []json.RawMessage, tools []Tool) (Reply, error) {
+	if f.asked {
+		return Reply{}, errors.New("gone")
+	}
+	f.asked = true
+	return f.script.Chat(ctx, messages, tools)
 }
 
 func TestRunReportsAFailure(t *testing.T) {

@@ -200,7 +200,7 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 **Decision:** Configure providers as numbered entries, each with a URL, a key, and an ordered list of models. Try the models of one provider first, then move to the next provider. Skip the remaining models when the provider itself is unreachable or rejects the key. Call them "AI providers" regardless of where they run. The owner's intended first entry is OmniRoute. Numbered variables were chosen over a JSON setting or free-form names because they are easy to edit and Compose files can list them explicitly.
 
-**Consequences:** Any compatible server works without new code, and one client replaces two. All models share one time limit, so a slow model in a long list gets less time. Only the last model is retried, because moving on is faster. A 404 or 403 counts as a problem with the model, since it can mean either. The older `LOCAL_LLM_*` and `GEMINI_*` settings still work when no `AI_n_*` setting is present, so an existing server keeps running after an upgrade. Lyrics may be sent to every configured provider. Provider-specific features are not available. A model that rejects `temperature`, as some Claude models do, is asked again without it.
+**Consequences:** Any compatible server works without new code, and one client replaces two. All models share one time limit, so a slow model in a long list gets less time. Only the last model is retried, because moving on is faster. A 404 or 403 counts as a problem with the model, since it can mean either. The older `LOCAL_LLM_*` and `GEMINI_*` settings still work when no `AI_n_*` setting is present, so an existing server keeps running after an upgrade. Lyrics may be sent to every configured provider. Provider-specific features are not available. A model that rejects `temperature`, as some Claude models do, is asked again without it, and is not sent it again until the server restarts.
 
 ## ADR-019: Redesign the layout, keep the identity
 
@@ -238,7 +238,7 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 **Context:** Romaji is for singing along. The automatic output mixes spelling systems, writes particles as spelled instead of as pronounced, and separates verb endings from their verbs.
 
-**Decision:** Use Hepburn spelling (`shi`, `fu`, `ja`). Particles follow their pronunciation: `wa`, `e`, `o`. Long vowels are written out as in kana (`toukyou`, `nyuusu`), without macrons or hyphens, and ん is `n'` before a vowel or `y`. Verb endings are joined to the verb. Our own table replaces `gojp/kana`; Kagome stays, as in ADR-003.
+**Decision:** Use Hepburn spelling (`shi`, `fu`, `ja`). Particles follow their pronunciation: `wa`, `e`, `o`. Long vowels are written out as in kana (`toukyou`, `nyuusu`), without macrons or hyphens, and ん is `n'` before a vowel or `y`. Verb endings are joined to the verb, and the conditional ば ends the word. Our own table replaces `gojp/kana`; Kagome stays, as in ADR-003.
 
 **Consequences:** One dependency less, and a table to maintain. Scraped romaji may follow other conventions, so a song can mix styles. Readings can still be wrong. Stored romaji changes only when the user runs Romanize again.
 
@@ -260,7 +260,7 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 **Context:** The figures should be easy to show to others, and the app has no login.
 
-**Decision:** Publish one read-only page with totals per model and period. It never contains song titles, track IDs or links, lyrics, user instructions, server addresses, keys, or raw error messages.
+**Decision:** Publish one read-only page with totals per model and period. A request a daily limit refused (ADR-028) was never sent, so it is neither counted nor shown as a failure of the model. It never contains song titles, track IDs or links, lyrics, user instructions, server addresses, keys, or raw error messages.
 
 **Consequences:** Anyone can see usage and cost. Problems with a single song still need that song's history or the server log.
 
@@ -282,7 +282,7 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 **Context:** A translated song starts fully unchecked (ADR-011), so a real mistake looks like every other line. A second model pass can point at the likely ones, but it is wrong sometimes too.
 
-**Decision:** After a translation, one more request reads the originals and the results, and names doubtful lines with a short reason in the target language. It never changes text and never marks a line as checked. It runs after the translation is reported, with its own limit of four at a time, and its failure affects nothing else. The doubts are kept in the second database file, tied to the text that was reviewed, so they disappear once the line changes.
+**Decision:** After a translation, one more request reads the originals and the results, and names doubtful lines with a short reason in the target language. It never changes text and never marks a line as checked. It runs after the translation is reported, with its own limit of four at a time, and its failure affects nothing else. The doubts are kept in the second database file, tied to the text that was reviewed, so they disappear once the line changes. How each check ended is kept there too, with its run in the history; a check that could not start, or that a restart cut off, counts as not run, and one a daily limit stopped says so.
 
 **Consequences:** Reviewers start with the riskiest lines. Every translation costs one more request and sends the lyrics again. A line without a doubt is not thereby correct. The doubts share the history file, so they are not part of the deployment backup, and the main schema stays unchanged (ADR-020).
 
@@ -294,5 +294,14 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 **Decision:** A panel in the editor takes one request. The model gets three tools: read lines, search lines, and propose a change. It has no tool that saves. A request is limited to eight turns, 60,000 tokens, and the translation time limit. It runs in the background (ADR-021) and keeps the proposals in memory. A proposal is saved only when the user accepts that line, and only if the line is still as the model read it. An accepted line is checked, and stored as `ai`, except that a line written by hand stays `manual`, so translating again does not replace it.
 
-**Consequences:** Nothing changes by surprise, and an edit made meanwhile wins. A `manual` line can therefore hold wording the AI proposed: the editor still calls it edited by hand, Revert restores the suggestion from before the first edit by hand, and `server corrections list` can show it as a correction for the owner to judge. It needs models with tool calling; a model that uses no tool counts as failed and the next one is tried. `go run ./cmd/eval -tools` checks the configured models. Proposals are lost when the server restarts. A request costs several AI requests.
+**Consequences:** Nothing changes by surprise, and an edit made meanwhile wins. A `manual` line can therefore hold wording the AI proposed: the editor still calls it edited by hand, Revert restores the suggestion from before the first edit by hand, and `server corrections list` can show it as a correction for the owner to judge. It needs models with tool calling; a model that uses no tool counts as failed and the next one is tried. `go run ./cmd/eval -tools` checks the configured models. Proposals are lost when the server restarts. A request costs several AI requests, and each one counts against the daily limits (ADR-028); when a limit is reached on the way, what was proposed stays and is shown as cut short.
 
+## ADR-028: Limit AI requests where they are sent
+
+**Status:** Accepted, 2026-12
+
+**Context:** Anyone can open the app and start AI work, and one click can mean many requests: retries, fallback models, and the reviewer. There are no accounts, and the proxies in front of production are not part of this repository.
+
+**Decision:** Count each request as it leaves, in the HTTP transport of the AI clients, against 60 per visitor and 300 for the server per UTC day. A request to a server that was never reached is given back. Starting an action is refused when nothing is left; a run that reaches a limit on the way stops there. The counts live in memory and are written to the second database file; when that file cannot be opened, they do not survive a restart. A visitor is told apart by address, read from one configured header or else from the connection, and stored only as a hash keyed with a secret of that day; earlier days are deleted. The addresses of one IPv6 `/64` count as one. An optional owner key, sent in a request header, lifts the limit per visitor only.
+
+**Consequences:** Retries and fallbacks cannot pass a limit, and new AI features are counted without extra code once they name who pays. Without the header setting, everyone behind a proxy shares one visitor limit. Someone who can read the file could work out today's addresses from the secret stored beside the counts. People on one network can share a limit, and many addresses can still use up the server's. The counts are not part of the deployment backup, so a restore can give a day's requests back. It relies on a single server process, and the main schema stays unchanged (ADR-020).

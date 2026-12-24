@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,7 @@ import type { Proposal } from "../api/types";
 import { useEditorStore } from "../store/editorStore";
 import { errorMessage } from "../utils/errorMessage";
 import { MAX_INSTRUCTIONS } from "../utils/languages";
+import { formatResetTime } from "../utils/resetTime";
 import { BTN_QUIET, BTN_TEXT, FIELD } from "../utils/ui";
 
 const POLL_MS = 2000;
@@ -31,6 +32,10 @@ export function RevisePanel({ trackId }: { trackId: string }) {
     refetchInterval: (query) => (query.state.data?.status === "running" ? POLL_MS : false),
   });
   const run = runQuery.data;
+  // A run sends AI requests until it ends; the limits shown elsewhere follow.
+  useEffect(() => {
+    queryClient.invalidateQueries({ queryKey: ["limits"] });
+  }, [queryClient, run?.id, run?.status]);
 
   const startMutation = useMutation({
     mutationFn: () => api.startRevision(trackId, instruction.trim()),
@@ -53,14 +58,20 @@ export function RevisePanel({ trackId }: { trackId: string }) {
     status = run?.status === "running" && run.model ? t("revise.runningModel", { model: run.model }) : t("revise.running");
   } else if (startFailed) {
     status =
-      startError instanceof ApiError && startError.status === 429 ? t("translate.busy") : errorMessage(startError, t);
+      startError instanceof ApiError && startError.status === 429 && !startError.limit
+        ? t("translate.busy")
+        : errorMessage(startError, t);
     tone = "text-danger-300";
   } else if (run?.error) {
     status = `${t("revise.failed")} ${t(`reason.${run.error}`)}`;
+    if (run.retry_at) status += ` ${t("errors.retryAt", { time: formatResetTime(run.retry_at) })}`;
     tone = "text-warning-300";
   } else if (run) {
     status = run.proposals.length > 0 ? t("revise.proposals", { count: run.proposals.length }) : t("revise.none");
-    if (run.cut) status += ` ${t("revise.cut")}`;
+    if (run.retry_at) {
+      status += ` ${t("revise.cutDaily", { time: formatResetTime(run.retry_at) })}`;
+      tone = "text-warning-300";
+    } else if (run.cut) status += ` ${t("revise.cut")}`;
   }
 
   function submit(e: FormEvent) {

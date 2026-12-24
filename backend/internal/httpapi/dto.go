@@ -223,9 +223,40 @@ type TranslateRunDTO struct {
 	SkippedManual int `json:"skipped_manual,omitempty"`
 	// SkippedChanged counts lines edited while the AI was still working.
 	SkippedChanged int `json:"skipped_changed,omitempty"`
-	// Review is "running", "done", or "failed": the second AI request that
-	// marks doubtful lines, made after Status is "finished".
+	// Review is "running", "done", "failed", or "limited": the second AI request
+	// that marks doubtful lines, made after Status is "finished".
 	Review string `json:"review,omitempty"`
+	// RetryAt is when a daily limit that stopped the run resets.
+	RetryAt *time.Time `json:"retry_at,omitempty"`
+	// Doubts counts the lines a finished review doubted.
+	Doubts int `json:"doubts,omitempty"`
+}
+
+// QuotaDTO is how much of a daily limit is used.
+type QuotaDTO struct {
+	Used  int `json:"used"`
+	Limit int `json:"limit"`
+}
+
+// ClientDTO is where the server read the request's address. Address is only
+// filled in for the owner: with a wrong proxy setting it could be a proxy's.
+type ClientDTO struct {
+	Source  string `json:"source"` // a header name, or "connection"
+	Address string `json:"address"`
+	Public  bool   `json:"public"`
+}
+
+// LimitsDTO is the response of GET /api/limits.
+type LimitsDTO struct {
+	Visitor QuotaDTO  `json:"visitor"`
+	Server  QuotaDTO  `json:"server"`
+	ResetAt time.Time `json:"reset_at"`
+	// OwnerAccess is whether this server has an owner key, Owner whether the
+	// request's key is it, and KeyLocked that too many wrong ones were sent.
+	OwnerAccess bool      `json:"owner_access"`
+	Owner       bool      `json:"owner"`
+	KeyLocked   bool      `json:"key_locked"`
+	Client      ClientDTO `json:"client"`
 }
 
 // RevisionRequest is the body of POST /api/tracks/:id/revise.
@@ -249,6 +280,8 @@ type RevisionRunDTO struct {
 	Error       string        `json:"error,omitempty"`
 	// Cut means a limit stopped the model before it was done.
 	Cut bool `json:"cut,omitempty"`
+	// RetryAt is set when that was a daily limit, and says when it resets.
+	RetryAt *time.Time `json:"retry_at,omitempty"`
 }
 
 // ProposalDTO is one proposed line. Current is the translation the model read.
@@ -303,6 +336,10 @@ type TranslationLogDTO struct {
 	LinesTranslated int                  `json:"lines_translated"`
 	LinesFailed     int                  `json:"lines_failed"`
 	DurationMs      int64                `json:"duration_ms"`
+	// Review and Doubts say how the check for doubtful lines ended, see
+	// db.TranslationLog.
+	Review string `json:"review,omitempty"`
+	Doubts int    `json:"doubts"`
 }
 
 // ClearTranslationRequest is the body of POST /api/tracks/:id/translate/clear.
