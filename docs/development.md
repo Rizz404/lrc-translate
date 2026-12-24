@@ -84,6 +84,8 @@ go run ./cmd/eval -compare eval-runs/<earlier>.json        # after changing the 
 
 `-retrieval` sends the approved corrections of the database at `DB_DSN` as examples, using `EMBED_*`. Run once without it and once with `-retrieval -compare <first report>`. The lines of these songs are never used as examples.
 
+`-tools` checks which configured models, or `-models`, can call tools, which the revision assistant needs. About three requests per model.
+
 Other flags: `-songs`, `-instructions`, `-out`, `-timeout`. A model that no provider lists is asked at the first provider.
 
 | Column | Meaning |

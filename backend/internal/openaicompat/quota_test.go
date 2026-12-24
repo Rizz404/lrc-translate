@@ -29,6 +29,7 @@ func TestEveryRequestIsLimited(t *testing.T) {
 		},
 		"completion": func() error { _, err := c.Complete(ctx, "x"); return err },
 		"embedding":  func() error { _, err := c.Embed(ctx, []string{"x"}); return err },
+		"tool call":  func() error { _, err := c.Chat(ctx, nil, nil); return err },
 	} {
 		var refused *quota.Refusal
 		if err := send(); !errors.As(err, &refused) {

@@ -179,6 +179,25 @@ export const id = {
     hint: "Hanya tersimpan di browser ini. Menghapus dari daftar tidak menghapus lagunya.",
   },
 
+  revise: {
+    title: "Revisi terjemahan dengan AI",
+    label: "Apa yang perlu diubah?",
+    placeholder: "mis. buat reffnya lebih puitis",
+    button: "Usulkan perubahan",
+    running: "Membaca lagu…",
+    runningModel: "Membaca lagu pakai {{model}}…",
+    proposals_other: "{{count}} usulan perubahan. Tidak ada yang disimpan sebelum kamu terima.",
+    none: "Tidak ada usulan yang perlu diputuskan.",
+    cut: "AI berhenti di batasnya, jadi mungkin masih ada yang perlu diubah.",
+    cutDaily: "Prosesnya terpotong karena batas harian AI habis. Coba lagi setelah {{time}}.",
+    failed: "Tidak ada perubahan yang diusulkan.",
+    now: "Sekarang:",
+    proposed: "Usulan:",
+    accept: "Terima",
+    reject: "Tolak",
+    changed: "Baris ini sudah kamu ubah, jadi teksmu dipertahankan.",
+  },
+
   history: {
     title: "Riwayat terjemahan AI",
     success: "Berhasil",
@@ -211,7 +230,7 @@ export const id = {
     server: "Semua pengunjung: {{used}} dari {{limit}}.",
     reset: "Mulai lagi {{time}}.",
     explain:
-      "Setiap permintaan yang dikirim ke AI dihitung, termasuk percobaan ulang. Satu terjemahan biasanya memakai dua: terjemahan dan pemeriksaan baris meragukan.",
+      "Setiap permintaan yang dikirim ke AI dihitung, termasuk percobaan ulang. Satu terjemahan biasanya memakai dua: terjemahan dan pemeriksaan baris meragukan. Satu revisi memakai beberapa.",
     keyLabel: "Kunci pemilik",
     save: "Simpan kunci",
     remove: "Hapus kunci dari browser ini",

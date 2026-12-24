@@ -81,7 +81,7 @@ func (s *Server) review(run *translateRun) {
 		return []string{}, nil // non-nil marks success
 	})
 	if result.lines == nil {
-		if result.reason == llmerr.VisitorLimit || result.reason == llmerr.ServerLimit {
+		if isDailyLimit(result.reason) {
 			outcome = reviewLimited
 		}
 		return

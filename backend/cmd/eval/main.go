@@ -4,6 +4,7 @@
 //	go run ./cmd/eval -models model-a,model-b -judge model-c
 //	go run ./cmd/eval -compare eval-runs/earlier.json
 //	go run ./cmd/eval -review model-a
+//	go run ./cmd/eval -tools
 //	go run ./cmd/eval -retrieval -compare eval-runs/without.json
 package main
 
@@ -66,7 +67,7 @@ type Result struct {
 type options struct {
 	models, judge, songs, instructions, compare, out, review string
 	timeout                                                  time.Duration
-	retrieval                                                bool
+	retrieval, tools                                         bool
 	examples                                                 exampleFinder // nil without -retrieval
 	embedModel                                               string
 }
@@ -79,6 +80,7 @@ func main() {
 	var o options
 	flag.StringVar(&o.models, "models", "", "comma-separated model IDs to compare (default: the first configured one)")
 	flag.StringVar(&o.review, "review", "", "measure the AI reviewer of this model instead of translating")
+	flag.BoolVar(&o.tools, "tools", false, "check which configured models, or -models, can call tools")
 	flag.BoolVar(&o.retrieval, "retrieval", false, "send approved corrections as examples, from DB_DSN, using EMBED_*")
 	flag.StringVar(&o.judge, "judge", "", "model that scores each line from 1 to 5 (default: no judge)")
 	flag.StringVar(&o.songs, "songs", "", "comma-separated song IDs (default: all)")
@@ -113,6 +115,9 @@ func run(ctx context.Context, o options, providers []config.AIProvider, stdout i
 		return err
 	}
 
+	if o.tools {
+		return checkTools(ctx, o, providers, stdout)
+	}
 	if o.review != "" {
 		return measureReview(ctx, o, client(providers, o.review), songs, stdout)
 	}

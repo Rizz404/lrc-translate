@@ -14,6 +14,8 @@ exports the result as an LRC file.
 - Translate a whole song with a local OpenAI-compatible LLM, with Google Gemini
   as the fallback. Add optional style instructions, retry failed lines, and see
   the history of each run. Lines you edited are never overwritten.
+- Ask the AI to revise the translation in plain words, then accept or reject
+  each proposed line. The models need tool calling.
 - A second AI pass marks doubtful lines, so you can check those first. It never
   changes text.
 - Romanize Japanese lyrics with the Kagome tokenizer.
@@ -215,6 +217,10 @@ All endpoints are under `/api`.
 | `GET` | `/tracks/:id/translate` | Running or most recent translation |
 | `POST` | `/tracks/:id/translate/clear` | Remove translations |
 | `GET` | `/tracks/:id/translation-logs` | Recent AI translation runs |
+| `POST` | `/tracks/:id/revise` | Start a revision from a request |
+| `GET` | `/tracks/:id/revise` | Running or most recent revision, with undecided proposals |
+| `POST` | `/tracks/:id/revise/:lineId/accept` | Save one proposed line |
+| `POST` | `/tracks/:id/revise/:lineId/reject` | Discard one proposed line |
 | `POST` | `/tracks/:id/romanize` | Romanize lines |
 | `POST` | `/tracks/:id/romanize/ai` | Start romanizing the song with AI |
 | `GET` | `/tracks/:id/romanize/ai` | Running or most recent AI romanization |

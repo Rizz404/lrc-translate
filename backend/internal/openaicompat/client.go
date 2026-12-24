@@ -172,50 +172,13 @@ func (c *Client) doTranslate(ctx context.Context, body []byte) (result string, r
 	return translated, false, nil
 }
 
-// doRequest posts body to the chat completions endpoint using the given
-// http.Client (c.http for a single line, c.httpBatch for a whole-song batch
-// — see httpBatch's doc comment) and returns the first choice's raw message
-// content and finish reason. Some models only accept their own temperature; for
-// those it asks again without one, and leaves it out from then on.
+// doRequest posts body to the chat completions endpoint and returns the first
+// choice's raw message content and finish reason.
 func (c *Client) doRequest(ctx context.Context, httpClient *http.Client, body []byte) (content, finishReason string, retryable bool, err error) {
-	if c.noTemperature.Load() {
-		if without, ok := withoutTemperature(body); ok {
-			body = without
-		}
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/chat/completions", bytes.NewReader(body))
+	respBody, retryable, err := c.post(ctx, httpClient, body)
 	if err != nil {
-		return "", "", false, err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	if c.apiKey != "" {
-		req.Header.Set("Authorization", "Bearer "+c.apiKey)
-	}
-
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		err, retryable = llmerr.FromTransport(fmt.Errorf("openaicompat: request failed: %w", err))
 		return "", "", retryable, err
 	}
-	defer resp.Body.Close()
-
-	respBody, _ := io.ReadAll(resp.Body)
-
-	if resp.StatusCode != http.StatusOK {
-		if resp.StatusCode == http.StatusBadRequest && bytes.Contains(respBody, []byte("temperature")) {
-			if without, ok := withoutTemperature(body); ok {
-				content, finishReason, retryable, err = c.doRequest(ctx, httpClient, without)
-				// Refused without it as well: temperature was not the problem.
-				if llmerr.CodeOf(err) != llmerr.Rejected {
-					c.noTemperature.Store(true)
-				}
-				return content, finishReason, retryable, err
-			}
-		}
-		err, retryable = llmerr.FromStatus(resp.StatusCode, fmt.Errorf("openaicompat: status %d %s", resp.StatusCode, llmerr.ErrorLabel(respBody)))
-		return "", "", retryable, err
-	}
-
 	var parsed struct {
 		Choices []struct {
 			Message struct {
@@ -231,6 +194,50 @@ func (c *Client) doRequest(ctx context.Context, httpClient *http.Client, body []
 		return "", "", false, llmerr.Wrap(llmerr.BadResponse, fmt.Errorf("openaicompat: no choices returned"))
 	}
 	return parsed.Choices[0].Message.Content, parsed.Choices[0].FinishReason, false, nil
+}
+
+// post sends body and returns the body of a successful answer. Some models only
+// accept their own temperature; for those it asks again without one, and leaves
+// it out from then on.
+func (c *Client) post(ctx context.Context, httpClient *http.Client, body []byte) (respBody []byte, retryable bool, err error) {
+	if c.noTemperature.Load() {
+		if without, ok := withoutTemperature(body); ok {
+			body = without
+		}
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/chat/completions", bytes.NewReader(body))
+	if err != nil {
+		return nil, false, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if c.apiKey != "" {
+		req.Header.Set("Authorization", "Bearer "+c.apiKey)
+	}
+
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		err, retryable = llmerr.FromTransport(fmt.Errorf("openaicompat: request failed: %w", err))
+		return nil, retryable, err
+	}
+	defer resp.Body.Close()
+
+	respBody, _ = io.ReadAll(resp.Body)
+
+	if resp.StatusCode != http.StatusOK {
+		if resp.StatusCode == http.StatusBadRequest && bytes.Contains(respBody, []byte("temperature")) {
+			if without, ok := withoutTemperature(body); ok {
+				respBody, retryable, err = c.post(ctx, httpClient, without)
+				// Refused without it as well: temperature was not the problem.
+				if llmerr.CodeOf(err) != llmerr.Rejected {
+					c.noTemperature.Store(true)
+				}
+				return respBody, retryable, err
+			}
+		}
+		err, retryable = llmerr.FromStatus(resp.StatusCode, fmt.Errorf("openaicompat: status %d %s", resp.StatusCode, llmerr.ErrorLabel(respBody)))
+		return nil, retryable, err
+	}
+	return respBody, false, nil
 }
 
 // withoutTemperature reports false when body has no temperature to remove.

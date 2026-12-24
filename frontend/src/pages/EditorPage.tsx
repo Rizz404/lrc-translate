@@ -12,6 +12,7 @@ import { ExportActions } from "../components/ExportActions";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { LineRow } from "../components/LineRow";
 import { AiRomanize, RomajiToggle, RomanizeAgain } from "../components/Romanize";
+import { RevisePanel } from "../components/RevisePanel";
 import { ScrapePanel } from "../components/ScrapePanel";
 import { TranslatePanel } from "../components/TranslatePanel";
 import { TranslationHistory } from "../components/TranslationHistory";
@@ -245,6 +246,7 @@ export function EditorPage() {
             <p className="mt-2 max-w-prose text-sm text-neutral-300">{t("editor.reviewExplain")}</p>
           )}
           <div className="mt-2 divide-y divide-neutral-800">
+            {hasTranslation && <RevisePanel trackId={track.id} />}
             <TranslationHistory trackId={track.id} />
             <AiLimits />
             {track.language === "ja" && <RomanizeAgain trackId={track.id} />}

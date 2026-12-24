@@ -14,6 +14,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"lrc-translate/backend/internal/llmerr"
 	"lrc-translate/backend/internal/quota"
 )
 
@@ -123,6 +124,11 @@ func (o *ownerAccess) check(visitor, key string) (ok, locked bool) {
 	}
 	o.failures[visitor] = f
 	return false, false
+}
+
+// isDailyLimit reports whether this app's own limit stopped the work.
+func isDailyLimit(code llmerr.Code) bool {
+	return code == llmerr.VisitorLimit || code == llmerr.ServerLimit
 }
 
 // visitorOf names who sent the request.

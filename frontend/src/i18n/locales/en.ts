@@ -195,6 +195,26 @@ export const en = {
     hint: "Saved only in this browser. Removing a song here does not delete it.",
   },
 
+  revise: {
+    title: "Revise the translation with AI",
+    label: "What should change?",
+    placeholder: "e.g. make the chorus more poetic",
+    button: "Propose changes",
+    running: "Reading the song…",
+    runningModel: "Reading the song with {{model}}…",
+    proposals_one: "{{count}} proposed change. Nothing is saved until you accept it.",
+    proposals_other: "{{count}} proposed changes. Nothing is saved until you accept them.",
+    none: "No changes left to decide.",
+    cut: "The AI stopped at its limit, so there may be more to change.",
+    cutDaily: "It was cut short: the daily AI limit is used up. Try again after {{time}}.",
+    failed: "No changes were proposed.",
+    now: "Now:",
+    proposed: "Proposed:",
+    accept: "Accept",
+    reject: "Reject",
+    changed: "You changed this line since, so your text is kept.",
+  },
+
   history: {
     title: "AI translation history",
     success: "Succeeded",
@@ -227,7 +247,7 @@ export const en = {
     server: "Everyone together: {{used}} of {{limit}}.",
     reset: "Starts again {{time}}.",
     explain:
-      "Each request sent to the AI counts, including retries. One translation usually takes two: the translation and the check for doubtful lines.",
+      "Each request sent to the AI counts, including retries. One translation usually takes two: the translation and the check for doubtful lines. A revision takes several.",
     keyLabel: "Owner key",
     save: "Save key",
     remove: "Remove key from this browser",

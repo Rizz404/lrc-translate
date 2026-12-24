@@ -71,6 +71,8 @@ type translateRun struct {
 	retryAt        *time.Time
 	// visitor pays for every AI request of the run, see Server.admit.
 	visitor quota.Visitor
+
+	revision revision // only for a revision run
 }
 
 func (s *Server) startRun(run *translateRun, work func()) error {
