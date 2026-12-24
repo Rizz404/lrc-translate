@@ -6,6 +6,8 @@ export interface Review {
   total: number;
   /** 1-based place of the open line among the unchecked ones, 0 when it is not one. */
   position: number;
+  /** How many of them the AI reviewer doubts; those are stepped through first. */
+  doubtful: number;
   onStep: (step: 1 | -1) => void;
 }
 
@@ -15,7 +17,7 @@ interface Props extends Review {
 }
 
 /** Count of unchecked lines, underlined the way they are, and buttons to jump between them. */
-export function ReviewNavigator({ total, position, onStep, note }: Props) {
+export function ReviewNavigator({ total, position, doubtful, onStep, note }: Props) {
   const { t } = useTranslation();
   const btn =
     "inline-flex size-11 items-center justify-center rounded-xl text-neutral-200 transition-colors hover:bg-neutral-800 hover:text-white";
@@ -28,6 +30,7 @@ export function ReviewNavigator({ total, position, onStep, note }: Props) {
             {position > 0
               ? t("editor.reviewPosition", { current: position, total })
               : t("editor.reviewSummary", { count: total })}
+            {position === 0 && doubtful > 0 && `, ${t("editor.reviewDoubtful", { count: doubtful })}`}
           </span>
         )}
       </p>

@@ -34,6 +34,8 @@ export const en = {
       "Remove every translation and romanization in this song? This cannot be undone.",
     reviewSummary_one: "{{count}} line needs a check",
     reviewSummary_other: "{{count}} lines need a check",
+    reviewDoubtful_one: "{{count}} doubtful first",
+    reviewDoubtful_other: "{{count}} doubtful first",
     reviewDone: "Every translation is checked",
     reviewPosition: "{{current}} of {{total}} to check",
     reviewExplain:
@@ -50,6 +52,7 @@ export const en = {
     lyricLabel: "Lyric",
     translationLabel: "Translation",
     needsReview: "Needs a check",
+    doubtful: "Doubtful",
     unchecked: "not checked",
     markChecked: "Looks right",
     edit: "Edit",
@@ -126,6 +129,8 @@ export const en = {
     busy: "The server is busy with other translations. Try again in a moment.",
     interrupted: "The translation was interrupted by a server restart. Try again.",
     captionDefault: "Translating…",
+    reviewRunning: "Looking for doubtful lines…",
+    reviewFailed: "The check for doubtful lines didn't run.",
     result_one: "{{count}} line translated · done in {{elapsed}}.",
     result_other: "{{count}} lines translated · done in {{elapsed}}.",
     resultWithFailed_one:

@@ -107,7 +107,8 @@ export function TranslatePanel({ trackId, hasTranslation, review }: Props) {
     queryKey: runKey,
     queryFn: () => api.translateRun(trackId),
     gcTime: 0,
-    refetchInterval: (query) => (query.state.data?.status === "running" ? POLL_MS : false),
+    refetchInterval: (query) =>
+      query.state.data?.status === "running" || query.state.data?.review === "running" ? POLL_MS : false,
   });
   const run = runQuery.data;
 
@@ -135,6 +136,7 @@ export function TranslatePanel({ trackId, hasTranslation, review }: Props) {
   // A run that disappears was lost to a server restart.
   const [interrupted, setInterrupted] = useState(false);
   const wasRunning = useRef(false);
+  const wasReviewing = useRef(false);
   useEffect(() => {
     if (run?.status === "running") {
       wasRunning.current = true;
@@ -144,7 +146,9 @@ export function TranslatePanel({ trackId, hasTranslation, review }: Props) {
     }
     if (run?.status === "finished") {
       for (const line of run.lines) patchLine(line.id, line);
-      if (wasRunning.current) setShowResult(true);
+      // Again once the review is in, so its outcome is seen.
+      if (wasRunning.current || wasReviewing.current) setShowResult(true);
+      wasReviewing.current = run.review === "running" && (wasRunning.current || wasReviewing.current);
     } else if (run === null && wasRunning.current) {
       setInterrupted(true);
       queryClient.invalidateQueries({ queryKey: ["track", trackId] }); // part of it may be saved
@@ -153,7 +157,7 @@ export function TranslatePanel({ trackId, hasTranslation, review }: Props) {
     wasRunning.current = false;
     // Only when the run changes state, not on every poll.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [run?.id, run?.status, run === null]);
+  }, [run?.id, run?.status, run?.review, run === null]);
 
   function translate() {
     setSettingsOpen(false);
@@ -223,6 +227,8 @@ export function TranslatePanel({ trackId, hasTranslation, review }: Props) {
       }),
       result.skipped_manual && t("translate.skippedManual", { count: result.skipped_manual }),
       result.skipped_changed && t("translate.skippedChanged", { count: result.skipped_changed }),
+      result.review === "running" && t("translate.reviewRunning"),
+      result.review === "failed" && t("translate.reviewFailed"),
     ]
       .filter(Boolean)
       .join(" ");

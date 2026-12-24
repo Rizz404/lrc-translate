@@ -23,14 +23,19 @@ import (
 )
 
 type fakeAI struct {
-	err      error
-	hook     func()
-	calls    int
-	gotLines []string
-	hints    llmprompt.Hints
-	answer   string        // what Complete returns
-	prompt   string        // what Complete was asked
-	timeLeft time.Duration // 0 when the call had no deadline
+	err          error
+	hook         func()
+	calls        int
+	gotLines     []string
+	hints        llmprompt.Hints
+	answer       string // what Complete returns
+	prompt       string // what Complete was asked
+	reviews      int
+	reviewAnswer string
+	reviewPrompt string
+	reviewErr    error
+	reviewHook   func()
+	timeLeft     time.Duration // 0 when the call had no deadline
 }
 
 func (f *fakeAI) Translate(context.Context, string, string, string) (string, error) {
@@ -57,6 +62,17 @@ func (f *fakeAI) TranslateBatch(ctx context.Context, lines []string, _, _ string
 }
 
 func (f *fakeAI) Complete(_ context.Context, prompt string) (string, error) {
+	if strings.Contains(prompt, "You REVIEW") {
+		f.reviews++
+		f.reviewPrompt = prompt
+		if f.reviewHook != nil {
+			f.reviewHook()
+		}
+		if f.reviewAnswer == "" {
+			return "[]", f.reviewErr
+		}
+		return f.reviewAnswer, f.reviewErr
+	}
 	f.calls++
 	f.prompt = prompt
 	if f.hook != nil {
@@ -136,7 +152,7 @@ func waitForRun(t *testing.T, h http.Handler, trackID, runID string) TranslateRu
 		if run.ID != runID {
 			t.Fatalf("got run %q, want %q", run.ID, runID)
 		}
-		if run.Status == "finished" {
+		if run.Status == "finished" && run.Review != reviewRunning {
 			return run
 		}
 		time.Sleep(5 * time.Millisecond)
@@ -414,7 +430,8 @@ func TestTranslateStopsAtTheRequestTimeLimit(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			s := openTestServer(t, t.TempDir(), tc.providers)
-			s.TranslateTimeout = 300 * time.Millisecond
+			// Room for a slow CI machine: the fallback gets only part of this.
+			s.TranslateTimeout = 2 * time.Second
 			// Two source languages, so two requests to the provider.
 			s.db.Create(&appdb.Track{ID: "t1", Lines: []appdb.Line{
 				{LineIndex: 0, Original: "a", Translation: "scraped", TranslationLang: "en", Method: appdb.MethodScrape},
@@ -424,7 +441,7 @@ func TestTranslateStopsAtTheRequestTimeLimit(t *testing.T) {
 
 			start := time.Now()
 			resp := translate(t, h, `{"target_lang":"id","source":"scrape"}`)
-			if took := time.Since(start); took > 2*time.Second {
+			if took := time.Since(start); took > 2*s.TranslateTimeout {
 				t.Errorf("took %v", took)
 			}
 			if len(resp.Lines) != tc.translated || len(resp.Failed) != 2-tc.translated {

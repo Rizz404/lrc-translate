@@ -84,7 +84,9 @@ func (s *Server) deleteTranslationLogs(trackID string) {
 	if s.logs == nil {
 		return
 	}
-	if err := s.logs.Where("track_id = ?", trackID).Delete(&appdb.TranslationLog{}).Error; err != nil {
-		log.Printf("delete track=%s: failed to remove history: %v", trackID, err)
+	for _, model := range []any{&appdb.TranslationLog{}, &appdb.LineReview{}} {
+		if err := s.logs.Where("track_id = ?", trackID).Delete(model).Error; err != nil {
+			log.Printf("delete track=%s: failed to remove history: %v", trackID, err)
+		}
 	}
 }

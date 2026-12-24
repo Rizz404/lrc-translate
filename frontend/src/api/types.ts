@@ -65,6 +65,8 @@ export interface Line {
   translation_lang?: string;
   method: Method;
   needs_review: boolean;
+  /** Why the AI reviewer doubts the line; applies only while it still has `translation`. */
+  review?: { reason: string; translation: string };
   /** Raw scraped neighborhood this line's scrape-derived text was matched from — undefined until scrape+align has touched this line at least once. */
   scrape_context?: LineScrapeContexts;
 }
@@ -127,6 +129,8 @@ export type FailureReason =
 
 /** A translation running on the server, or its result. It keeps running when the page is closed. */
 export interface TranslateRun {
+  /** The second AI request that marks doubtful lines, made after `status` is "finished". */
+  review?: "running" | "done" | "failed";
   id: string;
   status: "running" | "finished";
   /** The model being tried, or the last one tried. */

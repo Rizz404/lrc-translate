@@ -146,6 +146,18 @@ type TranslationLog struct {
 	CreatedAt       time.Time
 }
 
+// LineReview is the AI reviewer's doubt about one translated line. It lives in
+// the second database file, see docs/decisions.md (ADR-026).
+type LineReview struct {
+	LineID  uint   `gorm:"primaryKey;autoIncrement:false"`
+	TrackID string `gorm:"index;not null"`
+	// TextHash is of the original and translation that were reviewed, so the
+	// doubt disappears once either changes.
+	TextHash  string
+	Reason    string `gorm:"type:text"`
+	CreatedAt time.Time
+}
+
 // ScrapeSource stores raw scraped text for a track, prior to alignment.
 // RawText is translation content; RawRomanized is populated only for
 // sources that also expose a romanization (currently just utatime.com,

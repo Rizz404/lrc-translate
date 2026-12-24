@@ -29,6 +29,9 @@ type Song struct {
 type Line struct {
 	Text      string `json:"text"`
 	Reference string `json:"reference"`
+	// Mistake is a deliberately wrong translation, used to measure the AI
+	// reviewer. Empty on most lines.
+	Mistake string `json:"mistake,omitempty"`
 }
 
 // Load returns every song, ordered by file name.

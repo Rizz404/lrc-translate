@@ -3,6 +3,7 @@
 //
 //	go run ./cmd/eval -models model-a,model-b -judge model-c
 //	go run ./cmd/eval -compare eval-runs/earlier.json
+//	go run ./cmd/eval -review model-a
 package main
 
 import (
@@ -58,13 +59,14 @@ type Result struct {
 }
 
 type options struct {
-	models, judge, songs, instructions, compare, out string
-	timeout                                          time.Duration
+	models, judge, songs, instructions, compare, out, review string
+	timeout                                                  time.Duration
 }
 
 func main() {
 	var o options
 	flag.StringVar(&o.models, "models", "", "comma-separated model IDs to compare (default: the first configured one)")
+	flag.StringVar(&o.review, "review", "", "measure the AI reviewer of this model instead of translating")
 	flag.StringVar(&o.judge, "judge", "", "model that scores each line from 1 to 5 (default: no judge)")
 	flag.StringVar(&o.songs, "songs", "", "comma-separated song IDs (default: all)")
 	flag.StringVar(&o.instructions, "instructions", "", "style note to add to the prompt")
@@ -90,6 +92,10 @@ func run(ctx context.Context, o options, providers []config.AIProvider, stdout i
 	songs, err := selectSongs(o.songs)
 	if err != nil {
 		return err
+	}
+
+	if o.review != "" {
+		return measureReview(ctx, o, client(providers, o.review), songs, stdout)
 	}
 
 	var earlier Report

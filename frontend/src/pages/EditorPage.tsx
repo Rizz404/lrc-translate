@@ -15,6 +15,7 @@ import { ScrapePanel } from "../components/ScrapePanel";
 import { TranslatePanel } from "../components/TranslatePanel";
 import { TranslationHistory } from "../components/TranslationHistory";
 import { errorMessage } from "../utils/errorMessage";
+import { isDoubtful } from "../utils/review";
 import { addRecentTrack, removeRecentTrack } from "../utils/recentTracks";
 import { BTN_QUIET, BTN_TEXT } from "../utils/ui";
 
@@ -160,21 +161,37 @@ export function EditorPage() {
 
   const { lines } = track;
   const unchecked = lines.filter((l) => l.needs_review);
+  const doubtful = unchecked.filter(isDoubtful);
+  // The order of review: what the AI doubts, then the rest.
+  const queue = [...doubtful, ...unchecked.filter((l) => !isDoubtful(l))];
   const hasTranslation = lines.some((l) => l.translation);
 
-  /** Opens the next or previous unchecked line, counted from the open one. */
+  function reviewLine(id: number) {
+    if (id === openId) {
+      showLine(document.getElementById(`line-${id}`)!); // the only one left
+    } else {
+      pending.current = { id, top: null };
+      setOpenId(id);
+    }
+  }
+
+  /**
+   * Opens the next or previous unchecked line. With doubtful lines it follows
+   * the queue; without, it counts from the open line.
+   */
   function stepReview(step: 1 | -1) {
+    if (doubtful.length > 0) {
+      const at = queue.findIndex((l) => l.id === openId);
+      const from = at < 0 && step < 0 ? 0 : at;
+      reviewLine(queue[(from + step + queue.length) % queue.length].id);
+      return;
+    }
     const from = lines.findIndex((l) => l.id === openId);
     const start = from < 0 && step < 0 ? 0 : from;
     for (let i = 1; i <= lines.length; i++) {
       const line = lines[(start + step * i + lines.length * 2) % lines.length];
       if (!line.needs_review) continue;
-      if (line.id === openId) {
-        showLine(document.getElementById(`line-${line.id}`)!); // the only one left
-      } else {
-        pending.current = { id: line.id, top: null };
-        setOpenId(line.id);
-      }
+      reviewLine(line.id);
       return;
     }
   }
@@ -291,7 +308,8 @@ export function EditorPage() {
         hasTranslation={hasTranslation}
         review={{
           total: unchecked.length,
-          position: unchecked.findIndex((l) => l.id === openId) + 1,
+          position: queue.findIndex((l) => l.id === openId) + 1,
+          doubtful: doubtful.length,
           onStep: stepReview,
         }}
       />

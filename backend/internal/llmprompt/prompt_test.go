@@ -86,3 +86,18 @@ func TestBuildBatch_LeavesOutEmptyTitleAndArtist(t *testing.T) {
 		t.Errorf("unexpected context:\n%s", p)
 	}
 }
+
+func TestParseReview(t *testing.T) {
+	got, err := ParseReview("```json\n[{\"line\":2,\"reason\":\" wrong \"},{\"line\":2,\"reason\":\"again\"},{\"line\":1,\"reason\":\"\"}]\n```", 3)
+	if err != nil || len(got) != 1 || got[0] != (Doubt{Line: 2, Reason: "wrong"}) {
+		t.Errorf("got %+v, %v", got, err)
+	}
+	if got, err := ParseReview("[]", 3); err != nil || len(got) != 0 {
+		t.Errorf("got %+v, %v", got, err)
+	}
+	for _, bad := range []string{"none", `[{"line":4,"reason":"x"}]`, `[{"line":0,"reason":"x"}]`, `{"line":1}`} {
+		if _, err := ParseReview(bad, 3); err == nil {
+			t.Errorf("ParseReview(%q) gave no error", bad)
+		}
+	}
+}

@@ -103,7 +103,10 @@ func (s *Server) handleTranslateTrack(c *gin.Context) {
 	}
 
 	started := toRunDTO(run)
-	switch err := s.startRun(run, func() { s.execute(run, groups) }); {
+	switch err := s.startRun(run, func() {
+		s.execute(run, groups)
+		s.review(run)
+	}); {
 	case errors.Is(err, errTrackBusy):
 		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 	case errors.Is(err, errTooManyRuns):

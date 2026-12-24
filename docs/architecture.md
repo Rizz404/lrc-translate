@@ -64,6 +64,7 @@ TanStack Query loads data and runs mutations. Once loaded, the track lives in th
 | `lines` | One row per timestamp: original, romanized, translation, and review state |
 | `scrape_sources` | Raw text fetched from a lyric page |
 | `translation_caches` | Single-line translation results; only used by the disabled AI-reference feature |
+| `line_reviews` | The AI reviewer's doubts, in the same file as `translation_logs` |
 | `translation_logs` | The last 20 AI translation runs of each track, with a reason code, never the raw error. Lives in its own file, `translation-logs.sqlite` ([ADR-020](decisions.md#adr-020-keep-the-translation-history-in-its-own-sqlite-file)) |
 
 Both files are migrated automatically at startup with GORM `AutoMigrate`. Changing the schema of the main file needs operator work in production, see [Operations](operations.md#release).
@@ -109,6 +110,7 @@ Starting a translation returns at once. The work continues in the background, an
 4. If a model fails, send the same request to the next one. An unreachable server or rejected key skips that server's other models.
 5. Save each result as `ai` and flag it for review, but only if the line has not changed since step 1.
 6. Record the run in the history file, with every model that failed. A failure here is only logged.
+7. Report the translation as finished, then ask which of the saved lines are doubtful ([ADR-026](decisions.md#adr-026-the-ai-reviewer-only-marks-lines)).
 
 A failing model is not an HTTP error: the result lists the failed lines with a reason code, and the user can retry just those. Results are kept in memory for an hour, one per track ([ADR-021](decisions.md#adr-021-translate-in-the-background)).
 
