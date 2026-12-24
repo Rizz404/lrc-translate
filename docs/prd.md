@@ -116,6 +116,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | Errors | Messages say what happened and what to do next, in the user's language. |
 | AI quality | Changes to models, prompts, or retrieval are compared on a fixed set of songs with [`cmd/eval`](development.md#compare-translation-quality). The reference translations are still drafts. |
 | AI monitoring | A public page shows duration, failures, tokens, and cost per model, as totals only. Planned ([RM-44](roadmap.md#ai-quality)). |
+| Usage limits | AI work is limited per visitor and per day, so strangers cannot use up the quota. Planned ([RM-09](roadmap.md#rm-09-usage-limits)). |
 | Security | Untrusted input is validated on the server. Secrets never reach the browser, logs, or Git. |
 | Portability | Runs as one container with its data in SQLite files, without requiring a paid service. Translation needs at least one OpenAI-compatible AI server. |
 
