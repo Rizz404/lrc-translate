@@ -223,11 +223,13 @@ type TranslateRunDTO struct {
 	SkippedManual int `json:"skipped_manual,omitempty"`
 	// SkippedChanged counts lines edited while the AI was still working.
 	SkippedChanged int `json:"skipped_changed,omitempty"`
-	// Review is "running", "done", or "failed": the second AI request that
-	// marks doubtful lines, made after Status is "finished".
+	// Review is "running", "done", "failed", or "limited": the second AI request
+	// that marks doubtful lines, made after Status is "finished".
 	Review string `json:"review,omitempty"`
 	// RetryAt is when a daily limit that stopped the run resets.
 	RetryAt *time.Time `json:"retry_at,omitempty"`
+	// Doubts counts the lines a finished review doubted.
+	Doubts int `json:"doubts,omitempty"`
 }
 
 // QuotaDTO is how much of a daily limit is used.
@@ -277,6 +279,10 @@ type TranslationLogDTO struct {
 	LinesTranslated int                  `json:"lines_translated"`
 	LinesFailed     int                  `json:"lines_failed"`
 	DurationMs      int64                `json:"duration_ms"`
+	// Review and Doubts say how the check for doubtful lines ended, see
+	// db.TranslationLog.
+	Review string `json:"review,omitempty"`
+	Doubts int    `json:"doubts"`
 }
 
 // ClearTranslationRequest is the body of POST /api/tracks/:id/translate/clear.

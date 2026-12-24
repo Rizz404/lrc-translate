@@ -36,7 +36,7 @@ export const id = {
     resetAllConfirm:
       "Hapus semua terjemahan dan romaji di lagu ini? Aksi ini tidak bisa dibatalkan.",
     reviewSummary_other: "{{count}} baris perlu dicek",
-    reviewDoubtful_other: "{{count}} meragukan lebih dulu",
+    reviewSummaryDoubtful_other: "{{count}} perlu dicek, {{doubtful}} meragukan",
     reviewDone: "Semua terjemahan sudah dicek",
     reviewPosition: "{{current}} dari {{total}} perlu dicek",
     reviewExplain:
@@ -123,9 +123,11 @@ export const id = {
     busy: "Server sedang sibuk dengan terjemahan lain. Coba lagi sebentar lagi.",
     interrupted: "Terjemahan terhenti karena server dimulai ulang. Coba lagi.",
     captionDefault: "Menerjemahkan…",
+    reviewNone: "Tidak ada baris yang meragukan.",
+    reviewFound_other: "{{count}} baris meragukan ditemukan.",
     reviewRunning: "Mencari baris yang meragukan…",
     reviewFailed: "Pemeriksaan baris meragukan tidak berjalan.",
-    reviewLimited: "Pemeriksaan baris meragukan tidak berjalan: batas AI hari ini sudah habis.",
+    reviewLimited: "Pemeriksaan baris meragukan tidak berjalan karena batas harian AI habis.",
     result_other: "{{count}} baris diterjemahkan · selesai dalam {{elapsed}}.",
     resultWithFailed_other:
       "{{count}} baris diterjemahkan, {{failed}} gagal · selesai dalam {{elapsed}}.",

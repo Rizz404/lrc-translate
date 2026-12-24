@@ -66,6 +66,8 @@ type translateRun struct {
 	skippedChanged int
 	sourceLang     string // of the translated lines, for the review
 	review         string // see reviewRunning
+	doubts         int    // lines the review doubted
+	logID          uint   // of the history entry, 0 when there is none
 	retryAt        *time.Time
 	// visitor pays for every AI request of the run, see Server.admit.
 	visitor quota.Visitor
@@ -125,9 +127,13 @@ func (s *Server) execute(run *translateRun, groups map[string][]queuedLine) {
 			run.skippedChanged = changed
 			run.finishedAt = time.Now()
 			// Reviews have their own limit, so they never block a translation.
-			if len(translated) > 0 && s.logs != nil && s.reviews < maxActiveRuns {
-				s.reviews++
-				run.review = reviewRunning
+			if len(translated) > 0 {
+				run.review = reviewFailed
+				// Doubts are kept with the history, so without it there is no check.
+				if s.logs != nil && s.reviews < maxActiveRuns {
+					s.reviews++
+					run.review = reviewRunning
+				}
 			}
 		})
 	}()
@@ -205,7 +211,10 @@ func (s *Server) execute(run *translateRun, groups map[string][]queuedLine) {
 			entry.Attempts = string(encoded)
 		}
 	}
-	s.recordTranslation(entry)
+	if len(translated) > 0 {
+		entry.Review = reviewRunning
+	}
+	run.logID = s.recordTranslation(entry)
 }
 
 type batchResult struct {
@@ -378,6 +387,7 @@ func toRunDTO(run *translateRun) TranslateRunDTO {
 		SkippedManual:  run.skippedManual,
 		SkippedChanged: run.skippedChanged,
 		Review:         run.review,
+		Doubts:         run.doubts,
 		RetryAt:        run.retryAt,
 	}
 	if !run.finishedAt.IsZero() {

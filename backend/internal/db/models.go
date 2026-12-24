@@ -144,6 +144,11 @@ type TranslationLog struct {
 	LinesFailed     int
 	DurationMs      int64
 	CreatedAt       time.Time
+	// Review is how the check for doubtful lines ended: "running", "done",
+	// "failed" when it did not run, or "limited" when a daily limit stopped it.
+	// Empty when there was nothing to check.
+	Review string
+	Doubts int // lines it doubted
 }
 
 // LineReview is the AI reviewer's doubt about one translated line. It lives in

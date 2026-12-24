@@ -81,6 +81,7 @@ const DefaultTranslateTimeout = 10 * time.Minute
 
 // NewServer builds a Server with its dependencies.
 func NewServer(db, logs *gorm.DB, lrclibClient *lrclib.Client, providers []Provider, romanizer *romanize.Romanizer) *Server {
+	closeStaleReviews(logs)
 	return &Server{
 		db: db, logs: logs, lrclib: lrclibClient, providers: providers, romanizer: romanizer,
 		TranslateTimeout: DefaultTranslateTimeout,

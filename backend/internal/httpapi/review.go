@@ -19,6 +19,8 @@ const (
 	reviewRunning = "running"
 	reviewDone    = "done"
 	reviewFailed  = "failed"
+	// reviewLimited is a review a daily limit stopped (ADR-028).
+	reviewLimited = "limited"
 )
 
 func reviewHash(original, translation string) string {
@@ -32,16 +34,21 @@ func reviewHash(original, translation string) string {
 // nobody waits for this.
 func (s *Server) review(run *translateRun) {
 	if run.review != reviewRunning {
+		if run.review == reviewFailed { // too many reviews to start this one
+			s.recordReview(run.logID, reviewFailed, 0)
+		}
 		return
 	}
-	outcome := reviewFailed
+	outcome, found := reviewFailed, 0
 	defer func() {
 		// Gin's recovery does not cover this goroutine.
 		if r := recover(); r != nil {
 			log.Printf("review track=%s: panic: %v\n%s", run.trackID, r, debug.Stack())
 		}
+		// Recorded first, so the history is right once the run says so.
+		s.recordReview(run.logID, outcome, found)
 		s.updateRun(func() {
-			run.review = outcome
+			run.review, run.doubts = outcome, found
 			s.reviews--
 		})
 	}()
@@ -74,21 +81,48 @@ func (s *Server) review(run *translateRun) {
 		return []string{}, nil // non-nil marks success
 	})
 	if result.lines == nil {
+		if result.reason == llmerr.VisitorLimit || result.reason == llmerr.ServerLimit {
+			outcome = reviewLimited
+		}
 		return
 	}
-	if err := s.saveReviews(run.trackID, lines, doubts); err != nil {
+	saved, err := s.saveReviews(run.trackID, lines, doubts)
+	if err != nil {
 		log.Printf("review track=%s: save failed: %v", run.trackID, err)
 		return
 	}
-	outcome = reviewDone
+	outcome, found = reviewDone, saved
+}
+
+// recordReview adds the outcome to the run in the history, best effort.
+func (s *Server) recordReview(logID uint, outcome string, doubts int) {
+	if s.logs == nil || logID == 0 {
+		return
+	}
+	if err := s.logs.Model(&appdb.TranslationLog{}).Where("id = ?", logID).
+		Updates(map[string]any{"review": outcome, "doubts": doubts}).Error; err != nil {
+		log.Printf("review: failed to record the outcome: %v", err)
+	}
+}
+
+// closeStaleReviews marks the checks a restart cut off as not run.
+func closeStaleReviews(logs *gorm.DB) {
+	if logs == nil {
+		return
+	}
+	if err := logs.Model(&appdb.TranslationLog{}).Where("review = ?", reviewRunning).
+		Update("review", reviewFailed).Error; err != nil {
+		log.Printf("review: failed to close unfinished checks: %v", err)
+	}
 }
 
 // saveReviews replaces the doubts about the reviewed lines. A line that has
-// changed since is left alone: a later review may already have covered it.
-func (s *Server) saveReviews(trackID string, lines []appdb.Line, doubts []llmprompt.Doubt) error {
+// changed since is left alone: a later review may already have covered it. It
+// returns how many doubts were kept.
+func (s *Server) saveReviews(trackID string, lines []appdb.Line, doubts []llmprompt.Doubt) (saved int, err error) {
 	var now []appdb.Line
 	if err := s.db.Where("track_id = ?", trackID).Find(&now).Error; err != nil {
-		return err
+		return 0, err
 	}
 	current := make(map[uint]string, len(now))
 	for _, l := range now {
@@ -101,7 +135,7 @@ func (s *Server) saveReviews(trackID string, lines []appdb.Line, doubts []llmpro
 			ids = append(ids, l.ID)
 		}
 	}
-	return s.logs.Transaction(func(tx *gorm.DB) error {
+	err = s.logs.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("line_id IN ?", ids).Delete(&appdb.LineReview{}).Error; err != nil {
 			return err
 		}
@@ -114,9 +148,11 @@ func (s *Server) saveReviews(trackID string, lines []appdb.Line, doubts []llmpro
 				TextHash: reviewHash(l.Original, l.Translation), Reason: d.Reason}).Error; err != nil {
 				return err
 			}
+			saved++
 		}
 		return nil
 	})
+	return saved, err
 }
 
 // attachReviews adds the doubts that still match each line's text. Best effort,

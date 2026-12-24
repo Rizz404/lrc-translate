@@ -115,7 +115,7 @@ Starting a translation returns at once, or is refused when a daily limit is used
 4. If a model fails, send the same request to the next one. An unreachable server or rejected key skips that server's other models.
 5. Save each result as `ai` and flag it for review, but only if the line has not changed since step 1.
 6. Record the run in the history file, with every model that failed. A failure here is only logged.
-7. Report the translation as finished, then ask which of the saved lines are doubtful ([ADR-026](decisions.md#adr-026-the-ai-reviewer-only-marks-lines)).
+7. Report the translation as finished, then ask which of the saved lines are doubtful ([ADR-026](decisions.md#adr-026-the-ai-reviewer-only-marks-lines)), and add the outcome to the run in the history.
 
 A failing model is not an HTTP error: the result lists the failed lines with a reason code, and the user can retry just those. Results are kept in memory for an hour, one per track ([ADR-021](decisions.md#adr-021-translate-in-the-background)).
 

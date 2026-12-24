@@ -93,7 +93,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | V2 | Unconfirmed lines are flagged with text and an icon, not color alone. | Done |
 | V3 | Jump to the next or previous flagged line. | Done |
 | V4 | Confirm a line as it is, without changing its recorded source. | Done |
-| V5 | After a translation, a second AI pass points out doubtful lines and says why. | Done |
+| V5 | After a translation, a second AI pass points out doubtful lines and says why. The editor says how many it found, none, or that it did not run, also later. | Done |
 
 ### Export
 

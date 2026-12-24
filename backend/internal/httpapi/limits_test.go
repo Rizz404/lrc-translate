@@ -118,12 +118,18 @@ func TestRetriesStopAtTheLimit(t *testing.T) {
 }
 
 func TestOnlyTheReviewIsStoppedByTheLimit(t *testing.T) {
-	_, h, received := limited(t, 1, 20, "good")
+	s, h, received := limited(t, 1, 20, "good")
 
 	run := translate(t, h, `{"target_lang":"id"}`)
 	if len(run.Lines) != 1 || run.Lines[0].Translation != "satu" || len(run.Failed) != 0 ||
-		run.Review != reviewFailed || run.RetryAt == nil || received.Load() != 1 {
+		run.Review != reviewLimited || run.RetryAt == nil || received.Load() != 1 {
 		t.Errorf("received %d, run %+v", received.Load(), run)
+	}
+	// The history still says a limit stopped it once the run is forgotten.
+	h = NewRouter(NewServer(s.db, s.logs, nil, nil, nil), "", "")
+	logs := call[[]TranslationLogDTO](t, h, "GET", "/api/tracks/t1/translation-logs", "", 200)
+	if len(logs) != 1 || logs[0].Review != reviewLimited || logs[0].Status != "success" {
+		t.Errorf("unexpected history: %+v", logs)
 	}
 }
 
