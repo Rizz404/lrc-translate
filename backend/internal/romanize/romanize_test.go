@@ -77,7 +77,7 @@ func TestToRomaji_Spelling(t *testing.T) {
 		"拗らせてしまえばしまうほど": "nejiraseteshimaeba shimau hodo",
 		"行かなければならない":    "ikanakereba naranai",
 		"見ればみるほど":       "mireba miru hodo",
-		"さぁ 出発だ": "saa shuppatsu da",
+		"さぁ 出発だ":        "saa shuppatsu da",
 		// small vowels, ん before a vowel or y, and っ before ch
 		"ファンタジー": "fantajii", "パーティー": "paatii", "ウィンドウ": "windou", "ヴァイオリン": "vaiorin",
 		"今夜": "kon'ya", "恋愛": "ren'ai", "まっちゃ": "matcha",
