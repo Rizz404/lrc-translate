@@ -31,6 +31,7 @@ Entry point: [`cmd/server/main.go`](../backend/cmd/server/main.go). It loads set
 | `lrclib` | LRCLIB search and fetch |
 | `lrc` | Parsing and formatting LRC text |
 | `openaicompat` | Client for any OpenAI-compatible AI server |
+| `retrieval` | Finds approved corrections of similar lines |
 | `gemini` | Gemini's own API, only for the deprecated `GEMINI_*` settings |
 | `llmprompt` | Prompt and response parsing shared by both providers |
 | `llmerr` | Turns provider failures into short reason codes |
@@ -64,6 +65,7 @@ TanStack Query loads data and runs mutations. Once loaded, the track lives in th
 | `lines` | One row per timestamp: original, romanized, translation, and review state |
 | `scrape_sources` | Raw text fetched from a lyric page |
 | `translation_caches` | Single-line translation results; only used by the disabled AI-reference feature |
+| `approved_corrections` | Corrections the owner approved, with their vectors, in the same file as `translation_logs` |
 | `line_reviews` | The AI reviewer's doubts, in the same file as `translation_logs` |
 | `translation_logs` | The last 20 AI translation runs of each track, with a reason code, never the raw error. Lives in its own file, `translation-logs.sqlite` ([ADR-020](decisions.md#adr-020-keep-the-translation-history-in-its-own-sqlite-file)) |
 
@@ -107,6 +109,7 @@ Starting a translation returns at once. The work continues in the background, an
 1. Load the track and pick the source text: the original lyric, or an imported translation where one exists.
 2. Skip lines the user translated by hand, and lines already in the target language.
 3. Group lines by source language, usually one group, and send each group as a single request. The song title and artist go along, quoted as context; an unknown one is left out.
+   When retrieval is on, approved corrections of similar lines are added as examples; if that fails, translate without them.
 4. If a model fails, send the same request to the next one. An unreachable server or rejected key skips that server's other models.
 5. Save each result as `ai` and flag it for review, but only if the line has not changed since step 1.
 6. Record the run in the history file, with every model that failed. A failure here is only logged.

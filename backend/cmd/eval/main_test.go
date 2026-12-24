@@ -13,6 +13,7 @@ import (
 
 	"lrc-translate/backend/internal/config"
 	"lrc-translate/backend/internal/evalset"
+	"lrc-translate/backend/internal/llmprompt"
 )
 
 func TestSongsAreComplete(t *testing.T) {
@@ -133,5 +134,28 @@ func TestRunMeasuresTheReviewer(t *testing.T) {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("report is missing %q:\n%s", want, out.String())
 		}
+	}
+}
+
+type oneExample struct{}
+
+func (oneExample) Examples(context.Context, string, string, []string) ([]llmprompt.Example, error) {
+	return []llmprompt.Example{{Original: "o", Translation: "t"}}, nil
+}
+
+func TestRunComparesWithAndWithoutRetrieval(t *testing.T) {
+	providers := fakeServer(t)
+	without := filepath.Join(t.TempDir(), "without.json")
+	o := options{songs: "ja-station", out: without, timeout: time.Minute}
+	if err := run(context.Background(), o, providers, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	o = options{songs: "ja-station", compare: without, out: without + ".2", timeout: time.Minute, examples: oneExample{}, embedModel: "embed-1"}
+	if err := run(context.Background(), o, providers, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "retrieval embed-1 (1 examples sent)") {
+		t.Errorf("unexpected report:\n%s", out.String())
 	}
 }

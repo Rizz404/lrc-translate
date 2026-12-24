@@ -244,13 +244,15 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 ## ADR-023: Retrieval uses only corrections the owner approved
 
-**Status:** Proposed, 2026-12. Not implemented yet ([RM-42](roadmap.md#ai-quality)).
+**Status:** Accepted, 2026-12
 
 **Context:** Corrections show the wording the owner prefers, but the app has no accounts, so anyone can edit a line.
 
 **Decision:** Only corrections the owner approved on the server are used as examples. Embeddings come from an OpenAI-compatible provider with its own optional settings; without them, retrieval is off. Vectors are stored in SQLite with the name of the model that made them, and vectors from different models are never compared.
 
 **Consequences:** Visitors cannot influence other people's translations. Approving takes a manual step, so examples grow slowly. Lyrics are also sent to the embedding provider, and changing its model means creating the vectors again.
+
+**Details:** Approving copies the text into the second database file, which the deployment backup does not include. The server embeds a correction when a translation first needs it. At most five examples are sent, only for the same language pair and above a fixed similarity. The app only tells Japanese apart, so every other lyric shares one source language, `auto`. Lines of the evaluation songs are never used.
 
 ## ADR-024: AI monitoring is public and shows totals only
 

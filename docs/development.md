@@ -82,6 +82,8 @@ go run ./cmd/eval -compare eval-runs/<earlier>.json        # after changing the 
 
 `-review model` measures the AI reviewer instead: it shows the reviewer the reference translations with the deliberate mistakes of each song (`mistake` in its file) put in, and counts the mistakes found and the good lines marked. One request per song.
 
+`-retrieval` sends the approved corrections of the database at `DB_DSN` as examples, using `EMBED_*`. Run once without it and once with `-retrieval -compare <first report>`. The lines of these songs are never used as examples.
+
 Other flags: `-songs`, `-instructions`, `-out`, `-timeout`. A model that no provider lists is asked at the first provider.
 
 | Column | Meaning |

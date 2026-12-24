@@ -26,6 +26,9 @@ const (
 	runRetention = time.Hour
 	// maxAttempts applies to the last model only; the others are not retried.
 	maxAttempts = 3
+	// exampleTimeout bounds the search for examples, which translating does
+	// not depend on.
+	exampleTimeout = 30 * time.Second
 )
 
 // retryDelay grows with each attempt. A variable so tests need not wait.
@@ -139,7 +142,9 @@ func (s *Server) execute(run *translateRun, groups map[string][]queuedLine) {
 	// see docs/decisions.md (ADR-009).
 	for lang, items := range groups {
 		entry.LinesTotal += len(items)
-		result := s.translateWithFallback(ctx, run, items, lang)
+		hints := run.hints
+		hints.Examples = s.findExamples(ctx, run, items, lang)
+		result := s.translateWithFallback(ctx, run, items, lang, hints)
 		// Once any group needed a fallback, the run reports the fallback model.
 		if len(result.attempts) > 0 || len(attempts) == 0 {
 			entry.Provider, entry.Model = result.provider.ID, result.provider.Model
@@ -204,17 +209,40 @@ type batchResult struct {
 	reason   llmerr.Code // of the last failure
 }
 
+// findExamples returns none when retrieval is off or fails: the translation
+// goes on without them.
+func (s *Server) findExamples(ctx context.Context, run *translateRun, items []queuedLine, sourceLang string) []llmprompt.Example {
+	if s.Examples == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, exampleTimeout)
+	defer cancel()
+	texts := make([]string, len(items))
+	for i, it := range items {
+		texts[i] = it.text
+	}
+	found, err := s.Examples.Examples(ctx, sourceLang, run.req.TargetLang, texts)
+	if err != nil {
+		log.Printf("translate track=%s: translating without examples: %.500q", run.trackID, err.Error())
+		return nil
+	}
+	if len(found) > 0 {
+		log.Printf("translate track=%s: using %d approved corrections as examples", run.trackID, len(found))
+	}
+	return found
+}
+
 // translateWithFallback tries each model in order until one succeeds. A
 // failure of the server itself skips its other models. Only the last model
 // left is retried. Details go to the server log; callers get reason codes,
 // because raw errors can contain private URLs. Lyrics are never logged.
-func (s *Server) translateWithFallback(ctx context.Context, run *translateRun, items []queuedLine, sourceLang string) batchResult {
+func (s *Server) translateWithFallback(ctx context.Context, run *translateRun, items []queuedLine, sourceLang string, hints llmprompt.Hints) batchResult {
 	texts := make([]string, len(items))
 	for i, it := range items {
 		texts[i] = it.text
 	}
 	return s.withFallback(ctx, run, len(texts), func(ctx context.Context, ai Translator) ([]string, error) {
-		return ai.TranslateBatch(ctx, texts, sourceLang, run.req.TargetLang, run.hints)
+		return ai.TranslateBatch(ctx, texts, sourceLang, run.req.TargetLang, hints)
 	})
 }
 

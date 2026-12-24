@@ -39,6 +39,12 @@ type Provider struct {
 	Client Translator
 }
 
+// ExampleFinder returns approved corrections of similar lines
+// (internal/retrieval).
+type ExampleFinder interface {
+	Examples(ctx context.Context, sourceLang, targetLang string, lines []string) ([]llmprompt.Example, error)
+}
+
 // Server holds the dependencies shared by all HTTP handlers.
 type Server struct {
 	db *gorm.DB
@@ -49,6 +55,8 @@ type Server struct {
 	// providers are tried in order until one succeeds. May be empty.
 	providers []Provider
 	romanizer *romanize.Romanizer
+	// Examples is nil when retrieval is off.
+	Examples ExampleFinder
 	// TranslateTimeout caps one translation run as a whole.
 	TranslateTimeout time.Duration
 

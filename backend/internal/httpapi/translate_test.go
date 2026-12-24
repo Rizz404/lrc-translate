@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -172,7 +173,7 @@ func TestTranslateFallsBackAndLogsTheRun(t *testing.T) {
 	if len(resp.Lines) != 1 || resp.Lines[0].Translation != "AI hello" || resp.Lines[0].Method != "ai" || !resp.Lines[0].NeedsReview {
 		t.Fatalf("unexpected response: %+v", resp)
 	}
-	if want := (llmprompt.Hints{Title: "Song", Instructions: "more poetic"}); cloud.hints != want {
+	if want := (llmprompt.Hints{Title: "Song", Instructions: "more poetic"}); !reflect.DeepEqual(cloud.hints, want) {
 		t.Errorf("hints = %+v, want %+v", cloud.hints, want)
 	}
 	if local.timeLeft > DefaultTranslateTimeout/2 || cloud.timeLeft <= DefaultTranslateTimeout/2 {

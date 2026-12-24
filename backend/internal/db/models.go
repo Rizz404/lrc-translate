@@ -158,6 +158,24 @@ type LineReview struct {
 	CreatedAt time.Time
 }
 
+// ApprovedCorrection is a correction the owner approved as an example for new
+// translations (docs/decisions.md, ADR-023). It is a copy, so later edits of
+// the line do not change it. It lives in the second database file.
+type ApprovedCorrection struct {
+	ID          uint   `gorm:"primaryKey"`
+	LineID      uint   `gorm:"uniqueIndex;not null"`
+	TrackID     string `gorm:"index;not null"`
+	SourceLang  string `gorm:"index:idx_correction_pair"`
+	TargetLang  string `gorm:"index:idx_correction_pair"`
+	Original    string `gorm:"type:text"`
+	Suggestion  string `gorm:"type:text"` // what the AI had written
+	Translation string `gorm:"type:text"` // what a person changed it to
+	// EmbedModel made Vector. Empty until the first translation that needs it.
+	EmbedModel string
+	Vector     []byte
+	CreatedAt  time.Time
+}
+
 // ScrapeSource stores raw scraped text for a track, prior to alignment.
 // RawText is translation content; RawRomanized is populated only for
 // sources that also expose a romanization (currently just utatime.com,
