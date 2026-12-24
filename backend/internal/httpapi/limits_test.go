@@ -95,8 +95,10 @@ func TestEveryRequestSentToTheAIIsCounted(t *testing.T) {
 	if len(run.Lines) != 1 || run.Review != reviewDone {
 		t.Fatalf("unexpected run: %+v", run)
 	}
-	// Translation and review each try the broken model, then the other twice.
-	if got := limits(t, h); received.Load() != 6 || got.Server.Used != 6 || got.Visitor.Used != 6 {
+	// Translation and review each try the broken model, then the other one,
+	// which also refuses temperature at least once.
+	sent := int(received.Load())
+	if got := limits(t, h); sent < 5 || got.Server.Used != sent || got.Visitor.Used != sent {
 		t.Errorf("received %d, counted %+v %+v", received.Load(), got.Visitor, got.Server)
 	}
 }
