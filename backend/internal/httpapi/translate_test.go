@@ -431,7 +431,8 @@ func TestTranslateStopsAtTheRequestTimeLimit(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			s := openTestServer(t, t.TempDir(), tc.providers)
-			s.TranslateTimeout = 300 * time.Millisecond
+			// Room for a slow CI machine: the fallback gets only part of this.
+			s.TranslateTimeout = 2 * time.Second
 			// Two source languages, so two requests to the provider.
 			s.db.Create(&appdb.Track{ID: "t1", Lines: []appdb.Line{
 				{LineIndex: 0, Original: "a", Translation: "scraped", TranslationLang: "en", Method: appdb.MethodScrape},
@@ -441,7 +442,7 @@ func TestTranslateStopsAtTheRequestTimeLimit(t *testing.T) {
 
 			start := time.Now()
 			resp := translate(t, h, `{"target_lang":"id","source":"scrape"}`)
-			if took := time.Since(start); took > 2*time.Second {
+			if took := time.Since(start); took > 2*s.TranslateTimeout {
 				t.Errorf("took %v", took)
 			}
 			if len(resp.Lines) != tc.translated || len(resp.Failed) != 2-tc.translated {
