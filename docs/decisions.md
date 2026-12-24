@@ -280,7 +280,7 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 **Context:** A translated song starts fully unchecked (ADR-011), so a real mistake looks like every other line. A second model pass can point at the likely ones, but it is wrong sometimes too.
 
-**Decision:** After a translation, one more request reads the originals and the results, and names doubtful lines with a short reason in the target language. It never changes text and never marks a line as checked. It runs after the translation is reported, with its own limit of four at a time, and its failure affects nothing else. The doubts are kept in the second database file, tied to the text that was reviewed, so they disappear once the line changes.
+**Decision:** After a translation, one more request reads the originals and the results, and names doubtful lines with a short reason in the target language. It never changes text and never marks a line as checked. It runs after the translation is reported, with its own limit of four at a time, and its failure affects nothing else. The doubts are kept in the second database file, tied to the text that was reviewed, so they disappear once the line changes. How each check ended is kept there too, with its run in the history; a check that could not start, or that a restart cut off, counts as not run.
 
 **Consequences:** Reviewers start with the riskiest lines. Every translation costs one more request and sends the lyrics again. A line without a doubt is not thereby correct. The doubts share the history file, so they are not part of the deployment backup, and the main schema stays unchanged (ADR-020).
 

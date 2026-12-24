@@ -6,6 +6,7 @@ import { api, ApiError } from "../api/client";
 import { useEditorStore } from "../store/editorStore";
 import { errorMessage } from "../utils/errorMessage";
 import { MAX_INSTRUCTIONS, TARGET_LANGUAGES } from "../utils/languages";
+import { reviewOutcome } from "../utils/review";
 import { formatElapsed, useElapsedSeconds } from "../hooks/useElapsedSeconds";
 import { BTN_PRIMARY, BTN_QUIET, BTN_TEXT, FIELD } from "../utils/ui";
 import { ReviewNavigator, type Review } from "./ReviewNavigator";
@@ -132,7 +133,8 @@ export function TranslatePanel({ trackId, hasTranslation, review }: Props) {
     if (!showResult) return;
     const id = setTimeout(() => setShowResult(false), RESULT_MS);
     return () => clearTimeout(id);
-  }, [showResult]);
+    // The review's outcome gets its full time too.
+  }, [showResult, run?.review]);
   // A run that disappears was lost to a server restart.
   const [interrupted, setInterrupted] = useState(false);
   const wasRunning = useRef(false);
@@ -153,7 +155,8 @@ export function TranslatePanel({ trackId, hasTranslation, review }: Props) {
       setInterrupted(true);
       queryClient.invalidateQueries({ queryKey: ["track", trackId] }); // part of it may be saved
     }
-    if (wasRunning.current) queryClient.invalidateQueries({ queryKey: ["translation-logs", trackId] });
+    // The history also carries the outcome of the review.
+    if (run !== undefined) queryClient.invalidateQueries({ queryKey: ["translation-logs", trackId] });
     wasRunning.current = false;
     // Only when the run changes state, not on every poll.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -221,14 +224,16 @@ export function TranslatePanel({ trackId, hasTranslation, review }: Props) {
       : t("translate.captionDefault");
   } else if (showsResult && result) {
     note = [
-      t("translate.result", {
-        count: result.lines.length,
-        elapsed: formatElapsed(Math.round(result.elapsed_ms / 1000)),
-      }),
+      // One sentence about the run keeps the bar at one row on phones; the
+      // history has the counts and the time.
+      result.review
+        ? reviewOutcome(t, result.review, result.doubts)
+        : t("translate.result", {
+            count: result.lines.length,
+            elapsed: formatElapsed(Math.round(result.elapsed_ms / 1000)),
+          }),
       result.skipped_manual && t("translate.skippedManual", { count: result.skipped_manual }),
       result.skipped_changed && t("translate.skippedChanged", { count: result.skipped_changed }),
-      result.review === "running" && t("translate.reviewRunning"),
-      result.review === "failed" && t("translate.reviewFailed"),
     ]
       .filter(Boolean)
       .join(" ");
@@ -301,6 +306,7 @@ export function TranslatePanel({ trackId, hasTranslation, review }: Props) {
               {t(`reason.${failed[0].error}`)}
               {!!result.skipped_manual && ` ${t("translate.skippedManual", { count: result.skipped_manual })}`}
               {!!result.skipped_changed && ` ${t("translate.skippedChanged", { count: result.skipped_changed })}`}
+              {result.review && ` ${reviewOutcome(t, result.review, result.doubts)}`}
             </p>
           )}
           {interrupted && !isRunning && <p className="text-warning-300">{t("translate.interrupted")}</p>}

@@ -84,6 +84,53 @@ func TestReviewFailureLeavesTheTranslation(t *testing.T) {
 	}
 }
 
+func TestReviewOutcomeCanBeReadLater(t *testing.T) {
+	for name, tt := range map[string]struct {
+		ai     *fakeAI
+		review string
+		doubts int
+	}{
+		"doubts found": {&fakeAI{reviewAnswer: `[{"line":1,"reason":"odd"}]`}, reviewDone, 1},
+		"none found":   {&fakeAI{}, reviewDone, 0},
+		"did not run":  {&fakeAI{reviewErr: llmerr.Wrap(llmerr.Rejected, errors.New("no"))}, reviewFailed, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			s := openTestServer(t, dir, []Provider{{"a", "m", tt.ai}})
+			s.db.Create(&appdb.Track{ID: "t1", Lines: []appdb.Line{{Original: "one"}}})
+			h := NewRouter(s, "", "")
+			if run := translate(t, h, `{"target_lang":"id"}`); run.Review != tt.review || run.Doubts != tt.doubts {
+				t.Errorf("run: review=%q doubts=%d", run.Review, run.Doubts)
+			}
+			// A restart forgets the runs, not what the checks found.
+			h = NewRouter(openTestServer(t, dir, nil), "", "")
+			logs := call[[]TranslationLogDTO](t, h, "GET", "/api/tracks/t1/translation-logs", "", 200)
+			if len(logs) != 1 || logs[0].Review != tt.review || logs[0].Doubts != tt.doubts {
+				t.Errorf("history: %+v", logs)
+			}
+		})
+	}
+}
+
+func TestReviewThatCannotStartOrWasCutOffDidNotRun(t *testing.T) {
+	dir := t.TempDir()
+	ai := &fakeAI{}
+	s := openTestServer(t, dir, []Provider{{"a", "m", ai}})
+	s.db.Create(&appdb.Track{ID: "t1", Lines: []appdb.Line{{Original: "one"}}})
+	s.reviews = maxActiveRuns // no room for another
+	h := NewRouter(s, "", "")
+	if run := translate(t, h, `{"target_lang":"id"}`); run.Review != reviewFailed || ai.reviews != 0 {
+		t.Errorf("review=%q calls=%d", run.Review, ai.reviews)
+	}
+	// A check still running when the server stops never finishes.
+	s.logs.Create(&appdb.TranslationLog{TrackID: "t1", Review: reviewRunning})
+	h = NewRouter(openTestServer(t, dir, nil), "", "")
+	logs := call[[]TranslationLogDTO](t, h, "GET", "/api/tracks/t1/translation-logs", "", 200)
+	if len(logs) != 2 || logs[0].Review != reviewFailed || logs[1].Review != reviewFailed {
+		t.Errorf("history: %+v", logs)
+	}
+}
+
 func TestNoReviewWhenNothingWasTranslated(t *testing.T) {
 	ai := &fakeAI{err: llmerr.Wrap(llmerr.Rejected, errors.New("no"))}
 	_, h := newTestServer(t, []Provider{{"a", "m", ai}}, appdb.Line{Original: "one"})

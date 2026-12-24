@@ -30,7 +30,6 @@ Better results, lower risk, and clearer feedback.
 | RM-45 | Remember which models reject `temperature`, so they are not asked twice every time. Today each request to such a model is refused once and then repeated. | After the first refusal, later requests to that model leave it out until the server restarts. Other models still receive it. |
 | RM-46 | Include `translation-logs.sqlite` in the deployment backup, before retrieval is switched on. It will hold approved corrections and usage totals. The deployment runtime needs the change, not only this repository. | A restore on a test copy brings back both database files, and a missing file does not stop a deployment. |
 | RM-47 | Start a new word after the conditional ば in automatic romaji. A dependent verb that follows it is attached today. | 拗らせてしまえばしまうほど becomes `nejiraseteshimaeba shimau hodo`, and the existing romaji tests still pass. |
-| RM-48 | Show the outcome of the AI reviewer. Its message disappears after a few seconds, and nothing says that it finished without finding a doubtful line. | After a review, the editor says that it found none, how many it found, or that it did not run, and this can still be read later. |
 | RM-15 | Confirm before clearing all translations, as track reset already does. | Clearing asks first. |
 
 ### RM-09, usage limits

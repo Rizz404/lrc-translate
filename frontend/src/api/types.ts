@@ -127,10 +127,15 @@ export type FailureReason =
   | "other"
   | "same_language";
 
+/** "failed" means the check for doubtful lines did not run. */
+export type ReviewState = "running" | "done" | "failed";
+
 /** A translation running on the server, or its result. It keeps running when the page is closed. */
 export interface TranslateRun {
   /** The second AI request that marks doubtful lines, made after `status` is "finished". */
-  review?: "running" | "done" | "failed";
+  review?: ReviewState;
+  /** Lines a finished review doubted. */
+  doubts?: number;
   id: string;
   status: "running" | "finished";
   /** The model being tried, or the last one tried. */
@@ -160,6 +165,9 @@ export interface TranslationLog {
   lines_translated: number;
   lines_failed: number;
   duration_ms: number;
+  /** How the check for doubtful lines ended; unset when there was nothing to check. */
+  review?: ReviewState;
+  doubts: number;
 }
 
 export interface ImportLrcRequest {
