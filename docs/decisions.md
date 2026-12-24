@@ -200,7 +200,7 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 **Decision:** Configure providers as numbered entries, each with a URL, a key, and an ordered list of models. Try the models of one provider first, then move to the next provider. Skip the remaining models when the provider itself is unreachable or rejects the key. Call them "AI providers" regardless of where they run. The owner's intended first entry is OmniRoute. Numbered variables were chosen over a JSON setting or free-form names because they are easy to edit and Compose files can list them explicitly.
 
-**Consequences:** Any compatible server works without new code, and one client replaces two. All models share one time limit, so a slow model in a long list gets less time. Only the last model is retried, because moving on is faster. A 404 or 403 counts as a problem with the model, since it can mean either. The older `LOCAL_LLM_*` and `GEMINI_*` settings still work when no `AI_n_*` setting is present, so an existing server keeps running after an upgrade. Lyrics may be sent to every configured provider. Provider-specific features are not available. A model that rejects `temperature`, as some Claude models do, is asked again without it.
+**Consequences:** Any compatible server works without new code, and one client replaces two. All models share one time limit, so a slow model in a long list gets less time. Only the last model is retried, because moving on is faster. A 404 or 403 counts as a problem with the model, since it can mean either. The older `LOCAL_LLM_*` and `GEMINI_*` settings still work when no `AI_n_*` setting is present, so an existing server keeps running after an upgrade. Lyrics may be sent to every configured provider. Provider-specific features are not available. A model that rejects `temperature`, as some Claude models do, is asked again without it, and is not sent it again until the server restarts.
 
 ## ADR-019: Redesign the layout, keep the identity
 
@@ -238,7 +238,7 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 **Context:** Romaji is for singing along. The automatic output mixes spelling systems, writes particles as spelled instead of as pronounced, and separates verb endings from their verbs.
 
-**Decision:** Use Hepburn spelling (`shi`, `fu`, `ja`). Particles follow their pronunciation: `wa`, `e`, `o`. Long vowels are written out as in kana (`toukyou`, `nyuusu`), without macrons or hyphens, and ん is `n'` before a vowel or `y`. Verb endings are joined to the verb. Our own table replaces `gojp/kana`; Kagome stays, as in ADR-003.
+**Decision:** Use Hepburn spelling (`shi`, `fu`, `ja`). Particles follow their pronunciation: `wa`, `e`, `o`. Long vowels are written out as in kana (`toukyou`, `nyuusu`), without macrons or hyphens, and ん is `n'` before a vowel or `y`. Verb endings are joined to the verb, and the conditional ば ends the word. Our own table replaces `gojp/kana`; Kagome stays, as in ADR-003.
 
 **Consequences:** One dependency less, and a table to maintain. Scraped romaji may follow other conventions, so a song can mix styles. Readings can still be wrong. Stored romaji changes only when the user runs Romanize again.
 

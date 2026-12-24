@@ -77,7 +77,8 @@ func (r *Romanizer) ToRomaji(text string) string {
 		} else {
 			words = append(words, word{reading: reading, space: len(words) > 0})
 		}
-		verbal = (join && ending) || slices.Contains([]string{"動詞", "形容詞", "助動詞"}, pos[0])
+		// The conditional ば ends the word: a verb after it stands on its own.
+		verbal = (join && ending && t.Surface != "ば") || slices.Contains([]string{"動詞", "形容詞", "助動詞"}, pos[0])
 		plain, spaced = isPlain, false
 	}
 

@@ -12,6 +12,7 @@ import (
 	"math/rand"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"lrc-translate/backend/internal/llmerr"
@@ -24,7 +25,10 @@ type Client struct {
 	baseURL string
 	apiKey  string
 	model   string
-	http    *http.Client
+	// noTemperature is set once the model has refused temperature, so later
+	// requests leave it out until the server restarts.
+	noTemperature atomic.Bool
+	http          *http.Client
 	// httpBatch is used for TranslateBatch instead of http's 120s timeout.
 	// A batch request runs the reasoning-model overhead described below
 	// once for the whole song instead of once per line (see TranslateBatch's
@@ -172,8 +176,13 @@ func (c *Client) doTranslate(ctx context.Context, body []byte) (result string, r
 // http.Client (c.http for a single line, c.httpBatch for a whole-song batch
 // — see httpBatch's doc comment) and returns the first choice's raw message
 // content and finish reason. Some models only accept their own temperature; for
-// those it asks again without one.
+// those it asks again without one, and leaves it out from then on.
 func (c *Client) doRequest(ctx context.Context, httpClient *http.Client, body []byte) (content, finishReason string, retryable bool, err error) {
+	if c.noTemperature.Load() {
+		if without, ok := withoutTemperature(body); ok {
+			body = without
+		}
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/chat/completions", bytes.NewReader(body))
 	if err != nil {
 		return "", "", false, err
@@ -195,7 +204,12 @@ func (c *Client) doRequest(ctx context.Context, httpClient *http.Client, body []
 	if resp.StatusCode != http.StatusOK {
 		if resp.StatusCode == http.StatusBadRequest && bytes.Contains(respBody, []byte("temperature")) {
 			if without, ok := withoutTemperature(body); ok {
-				return c.doRequest(ctx, httpClient, without)
+				content, finishReason, retryable, err = c.doRequest(ctx, httpClient, without)
+				// Refused without it as well: temperature was not the problem.
+				if llmerr.CodeOf(err) != llmerr.Rejected {
+					c.noTemperature.Store(true)
+				}
+				return content, finishReason, retryable, err
 			}
 		}
 		err, retryable = llmerr.FromStatus(resp.StatusCode, fmt.Errorf("openaicompat: status %d %s", resp.StatusCode, llmerr.ErrorLabel(respBody)))
