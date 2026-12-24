@@ -238,7 +238,7 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 **Context:** Romaji is for singing along. The automatic output mixes spelling systems, writes particles as spelled instead of as pronounced, and separates verb endings from their verbs.
 
-**Decision:** Use Hepburn spelling (`shi`, `fu`, `ja`). Particles follow their pronunciation: `wa`, `e`, `o`. Long vowels are written out as in kana (`toukyou`, `nyuusu`), without macrons or hyphens, and ん is `n'` before a vowel or `y`. Verb endings are joined to the verb. Our own table replaces `gojp/kana`; Kagome stays, as in ADR-003.
+**Decision:** Use Hepburn spelling (`shi`, `fu`, `ja`). Particles follow their pronunciation: `wa`, `e`, `o`. Long vowels are written out as in kana (`toukyou`, `nyuusu`), without macrons or hyphens, and ん is `n'` before a vowel or `y`. Verb endings are joined to the verb, and the conditional ば ends the word. Our own table replaces `gojp/kana`; Kagome stays, as in ADR-003.
 
 **Consequences:** One dependency less, and a table to maintain. Scraped romaji may follow other conventions, so a song can mix styles. Readings can still be wrong. Stored romaji changes only when the user runs Romanize again.
 
