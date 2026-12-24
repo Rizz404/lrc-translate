@@ -258,6 +258,10 @@ Merging to `main` publishes an image, deploys it to staging, and promotes it to
 production automatically. See [Operations](docs/operations.md) for the pipeline,
 rollback, monitoring, and troubleshooting.
 
+A change that touches only `*.md` files in the root, `docs/`,
+`frontend/README.md`, or `.github/dependabot.yaml` runs only the secret scan and
+is not released. **Re-run all jobs** on the newest `main` run releases it anyway.
+
 ## Related Repositories
 
 | Repository | Role |
