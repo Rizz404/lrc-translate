@@ -15,6 +15,7 @@ import (
 	appdb "lrc-translate/backend/internal/db"
 	"lrc-translate/backend/internal/llmerr"
 	"lrc-translate/backend/internal/llmprompt"
+	"lrc-translate/backend/internal/quota"
 )
 
 // Translations run in the background, so neither a proxy timeout nor a closed
@@ -65,6 +66,11 @@ type translateRun struct {
 	skippedChanged int
 	sourceLang     string // of the translated lines, for the review
 	review         string // see reviewRunning
+	doubts         int    // lines the review doubted
+	logID          uint   // of the history entry, 0 when there is none
+	retryAt        *time.Time
+	// visitor pays for every AI request of the run, see Server.admit.
+	visitor quota.Visitor
 
 	revision revision // only for a revision run
 }
@@ -123,9 +129,13 @@ func (s *Server) execute(run *translateRun, groups map[string][]queuedLine) {
 			run.skippedChanged = changed
 			run.finishedAt = time.Now()
 			// Reviews have their own limit, so they never block a translation.
-			if len(translated) > 0 && s.logs != nil && s.reviews < maxActiveRuns {
-				s.reviews++
-				run.review = reviewRunning
+			if len(translated) > 0 {
+				run.review = reviewFailed
+				// Doubts are kept with the history, so without it there is no check.
+				if s.logs != nil && s.reviews < maxActiveRuns {
+					s.reviews++
+					run.review = reviewRunning
+				}
 			}
 		})
 	}()
@@ -136,6 +146,7 @@ func (s *Server) execute(run *translateRun, groups map[string][]queuedLine) {
 	// One time limit for every group, model, and retry of this run.
 	ctx, cancel := context.WithTimeout(context.Background(), s.TranslateTimeout)
 	defer cancel()
+	ctx = s.Quota.Context(ctx, run.visitor)
 
 	entry := appdb.TranslationLog{TrackID: run.trackID, TargetLang: run.req.TargetLang}
 	var attempts []TranslationAttempt
@@ -148,7 +159,8 @@ func (s *Server) execute(run *translateRun, groups map[string][]queuedLine) {
 		hints.Examples = s.findExamples(ctx, run, items, lang)
 		result := s.translateWithFallback(ctx, run, items, lang, hints)
 		// Once any group needed a fallback, the run reports the fallback model.
-		if len(result.attempts) > 0 || len(attempts) == 0 {
+		// A group that a limit stopped before any model was asked has none.
+		if result.provider.Model != "" && (len(result.attempts) > 0 || len(attempts) == 0) {
 			entry.Provider, entry.Model = result.provider.ID, result.provider.Model
 		}
 		for _, a := range result.attempts {
@@ -201,7 +213,10 @@ func (s *Server) execute(run *translateRun, groups map[string][]queuedLine) {
 			entry.Attempts = string(encoded)
 		}
 	}
-	s.recordTranslation(entry)
+	if len(translated) > 0 {
+		entry.Review = reviewRunning
+	}
+	run.logID = s.recordTranslation(entry)
 }
 
 type batchResult struct {
@@ -217,7 +232,8 @@ func (s *Server) findExamples(ctx context.Context, run *translateRun, items []qu
 	if s.Examples == nil {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, exampleTimeout)
+	// The last request of a limit is for the translation itself.
+	ctx, cancel := context.WithTimeout(quota.Keep(ctx, 1), exampleTimeout)
 	defer cancel()
 	texts := make([]string, len(items))
 	for i, it := range items {
@@ -252,10 +268,11 @@ func (s *Server) translateWithFallback(ctx context.Context, run *translateRun, i
 func (s *Server) withFallback(ctx context.Context, run *translateRun, lineCount int,
 	ask func(context.Context, Translator) ([]string, error)) batchResult {
 	result := batchResult{reason: llmerr.NotConfigured}
+	// Every request the model is sent is counted, and refused past a limit.
+	ctx = s.Quota.Context(ctx, run.visitor)
 	left := s.providers
 	for attempt := 1; len(left) > 0; {
 		p := left[0]
-		result.provider = p
 		s.updateRun(func() { run.model = p.Model })
 
 		// Each model left gets an equal share of the time left.
@@ -267,6 +284,16 @@ func (s *Server) withFallback(ctx context.Context, run *translateRun, lineCount 
 		timedOut := errors.Is(attemptCtx.Err(), context.DeadlineExceeded)
 		cancel()
 		took := time.Since(start).Round(time.Millisecond)
+		var refused *quota.Refusal
+		if errors.As(err, &refused) {
+			// The model was not asked, and no other one would be either.
+			log.Printf("translate refused track=%s target=%s reason=%s", run.trackID, run.req.TargetLang, refused.Code)
+			s.updateRun(func() { run.retryAt = &refused.RetryAt })
+			result.reason = refused.Code
+			result.attempts = append(result.attempts, TranslationAttempt{Reason: string(refused.Code)})
+			return result
+		}
+		result.provider = p
 		if err == nil {
 			log.Printf("translate ok track=%s provider=%q model=%q target=%s lines=%d took=%s",
 				run.trackID, p.ID, p.Model, run.req.TargetLang, lineCount, took)
@@ -362,6 +389,8 @@ func toRunDTO(run *translateRun) TranslateRunDTO {
 		SkippedManual:  run.skippedManual,
 		SkippedChanged: run.skippedChanged,
 		Review:         run.review,
+		Doubts:         run.doubts,
+		RetryAt:        run.retryAt,
 	}
 	if !run.finishedAt.IsZero() {
 		dto.Status = "finished"

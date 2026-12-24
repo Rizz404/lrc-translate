@@ -29,8 +29,9 @@ export function ReviewNavigator({ total, position, doubtful, onStep, note }: Pro
           <span className={UNCHECKED}>
             {position > 0
               ? t("editor.reviewPosition", { current: position, total })
-              : t("editor.reviewSummary", { count: total })}
-            {position === 0 && doubtful > 0 && `, ${t("editor.reviewDoubtful", { count: doubtful })}`}
+              : doubtful > 0
+                ? t("editor.reviewSummaryDoubtful", { count: total, doubtful })
+                : t("editor.reviewSummary", { count: total })}
           </span>
         )}
       </p>

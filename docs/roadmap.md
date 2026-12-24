@@ -4,7 +4,7 @@ Planned work in priority order. There are no delivery dates: **Now** comes first
 
 IDs are permanent. When an item ships, remove it here and update the [PRD](prd.md); the pull request keeps the record. Each fix comes with a test that fails without it, where a test is practical.
 
-Next free ID: **RM-45**.
+Next free ID: **RM-49**.
 
 ## Now
 
@@ -23,10 +23,10 @@ Better results, lower risk, and clearer feedback.
 | ID | Work | Done when |
 | --- | --- | --- |
 | RM-08 | Fix alignment when the scraped line count happens to equal the track's count including instrumental gaps. | Gaps stay empty and later lines do not shift. |
-| RM-09 | Add usage limits to expensive endpoints. | One client cannot exhaust the translation provider. |
 | RM-11 | Write multi-line changes in one transaction. | A failure midway leaves the track unchanged. |
 | RM-12 | Correct small feedback errors: a failed automatic search says the data was deleted, and reverting to an empty line still flags it for review. | Both cases show the right state. |
 | RM-13 | Stop detecting Chinese lyrics as Japanese. A single Han character is currently enough. | Chinese lyrics do not offer Romanize. |
+| RM-46 | Include `translation-logs.sqlite` in the deployment backup, before retrieval is switched on. It will hold approved corrections and usage totals. The deployment runtime needs the change, not only this repository. | A restore on a test copy brings back both database files, and a missing file does not stop a deployment. |
 | RM-15 | Confirm before clearing all translations, as track reset already does. | Clearing asks first. |
 
 ## AI quality

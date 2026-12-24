@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import { ApiError } from "../api/client";
+import { formatResetTime } from "./resetTime";
 
 /**
  * Turns a failed request into text the user can act on, in their language.
@@ -9,6 +10,9 @@ import { ApiError } from "../api/client";
  */
 export function errorMessage(err: unknown, t: TFunction): string {
   if (err instanceof ApiError) {
+    if (err.limit) {
+      return `${t(`reason.${err.limit.reason}`)} ${t("errors.retryAt", { time: formatResetTime(err.limit.retryAt) })}`;
+    }
     if (err.status === 404) return t("errors.notFound");
     if (err.status >= 500) return t("errors.server", { detail: err.message });
     return err.message;

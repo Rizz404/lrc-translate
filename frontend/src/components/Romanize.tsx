@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { api, ApiError } from "../api/client";
 import { useEditorStore } from "../store/editorStore";
 import { errorMessage } from "../utils/errorMessage";
+import { formatResetTime } from "../utils/resetTime";
 import { BTN_QUIET, toggleOption } from "../utils/ui";
 
 /**
@@ -153,13 +154,16 @@ export function AiRomanize({ trackId }: { trackId: string }) {
         : t("romanize.aiRunning");
   } else if (startFailed) {
     status =
-      startError instanceof ApiError && startError.status === 429 ? t("translate.busy") : errorMessage(startError, t);
+      startError instanceof ApiError && startError.status === 429 && !startError.limit
+        ? t("translate.busy")
+        : errorMessage(startError, t);
     tone = "text-danger-300";
   } else if (interrupted) {
     status = t("romanize.aiInterrupted");
     tone = "text-warning-300";
   } else if (failure) {
     status = `${t("romanize.aiFailed")} ${t(`reason.${failure.error}`)}`;
+    if (run?.retry_at) status += ` ${t("errors.retryAt", { time: formatResetTime(run.retry_at) })}`;
     tone = "text-warning-300";
   } else if (run?.status === "finished") {
     status = t("romanize.aiDone", { count: run.lines.length });

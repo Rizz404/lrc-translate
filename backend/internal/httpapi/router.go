@@ -3,9 +3,12 @@ package httpapi
 
 import (
 	"context"
+	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -16,6 +19,7 @@ import (
 	"lrc-translate/backend/internal/llmprompt"
 	"lrc-translate/backend/internal/lrclib"
 	"lrc-translate/backend/internal/observability"
+	"lrc-translate/backend/internal/quota"
 	"lrc-translate/backend/internal/romanize"
 )
 
@@ -59,6 +63,11 @@ type Server struct {
 	Examples ExampleFinder
 	// TranslateTimeout caps one translation run as a whole.
 	TranslateTimeout time.Duration
+	// Quota limits AI requests per day, and ClientAddress says how visitors
+	// are told apart for it.
+	Quota         *quota.Store
+	ClientAddress ClientAddress
+	owner         ownerAccess
 
 	runsMu sync.Mutex
 	runs   map[string]*translateRun // latest run of each kind by track, see translateRun.key
@@ -72,9 +81,11 @@ const DefaultTranslateTimeout = 10 * time.Minute
 
 // NewServer builds a Server with its dependencies.
 func NewServer(db, logs *gorm.DB, lrclibClient *lrclib.Client, providers []Provider, romanizer *romanize.Romanizer) *Server {
+	closeStaleReviews(logs)
 	return &Server{
 		db: db, logs: logs, lrclib: lrclibClient, providers: providers, romanizer: romanizer,
 		TranslateTimeout: DefaultTranslateTimeout,
+		Quota:            quota.New(logs, quota.DefaultPerVisitor, quota.DefaultPerDay),
 		runs:             map[string]*translateRun{},
 	}
 }
@@ -86,14 +97,21 @@ func NewServer(db, logs *gorm.DB, lrclibClient *lrclib.Client, providers []Provi
 // — this is what lets a single container serve both the API and the UI.
 func NewRouter(s *Server, allowedOrigin, staticDir string) *gin.Engine {
 	r := gin.New()
-	r.Use(gin.Logger())
+	// Forwarding headers are read only as ClientAddress says (ADR-028).
+	_ = r.SetTrustedProxies(nil)
+	r.Use(gin.LoggerWithFormatter(accessLog))
 	r.Use(observability.Middleware())
-	r.Use(gin.Recovery())
+	// Gin's own recovery can log the request's headers, which hold the
+	// visitor's address and the owner key.
+	r.Use(gin.CustomRecoveryWithWriter(nil, func(c *gin.Context, err any) {
+		log.Printf("panic: %v\n%s", err, debug.Stack())
+		c.AbortWithStatus(http.StatusInternalServerError)
+	}))
 
 	r.Use(func(c *gin.Context) {
 		c.Header("Access-Control-Allow-Origin", allowedOrigin)
 		c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-		c.Header("Access-Control-Allow-Headers", "Content-Type")
+		c.Header("Access-Control-Allow-Headers", "Content-Type, "+ownerKeyHeader)
 		if c.Request.Method == "OPTIONS" {
 			c.AbortWithStatus(204)
 			return
@@ -104,6 +122,7 @@ func NewRouter(s *Server, allowedOrigin, staticDir string) *gin.Engine {
 	api := r.Group("/api")
 	{
 		api.GET("/health", s.handleHealth)
+		api.GET("/limits", s.handleLimits)
 		api.GET("/search", s.handleSearch)
 
 		api.GET("/tracks", s.handleListTracks)
@@ -162,4 +181,10 @@ func NewRouter(s *Server, allowedOrigin, staticDir string) *gin.Engine {
 	}
 
 	return r
+}
+
+// accessLog is Gin's log line without the visitor's address (ADR-028).
+func accessLog(p gin.LogFormatterParams) string {
+	return fmt.Sprintf("[GIN] %s | %3d | %13v | %-7s %q\n",
+		p.TimeStamp.Format("2006/01/02 - 15:04:05"), p.StatusCode, p.Latency, p.Method, p.Path)
 }

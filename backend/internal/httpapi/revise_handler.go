@@ -77,6 +77,10 @@ func (s *Server) handleStartRevision(c *gin.Context) {
 		req:       TranslateRequest{TargetLang: revisionKind, Instructions: req.Instruction},
 		startedAt: time.Now(), revision: revision{base: base},
 	}
+	if !s.admit(c, run, true) {
+		return
+	}
+
 	started := toRevisionDTO(run)
 	switch err := s.startRun(run, func() { s.executeRevision(run, request) }); {
 	case errors.Is(err, errTrackBusy):
@@ -89,7 +93,8 @@ func (s *Server) handleStartRevision(c *gin.Context) {
 }
 
 func (s *Server) executeRevision(run *translateRun, request revise.Request) {
-	var result revise.Result
+	// partial is the most an attempt proposed before it failed.
+	var result, partial revise.Result
 	var failed []TranslateFailure
 	defer func() {
 		// Gin's recovery does not cover this goroutine.
@@ -112,12 +117,20 @@ func (s *Server) executeRevision(run *translateRun, request revise.Request) {
 		}
 		r, err := revise.Run(ctx, model, request)
 		if err != nil {
+			if len(r.Proposals) > len(partial.Proposals) {
+				partial = r
+			}
 			return nil, err
 		}
 		result = r
 		return []string{}, nil // non-nil marks success
 	})
-	if outcome.lines == nil {
+	switch {
+	case outcome.lines != nil:
+	// A daily limit reached on the way keeps what was proposed (ADR-028).
+	case isDailyLimit(outcome.reason) && len(partial.Proposals) > 0:
+		result = partial
+	default:
 		failed = []TranslateFailure{{Error: string(outcome.reason)}}
 	}
 }
@@ -126,7 +139,7 @@ func (s *Server) executeRevision(run *translateRun, request revise.Request) {
 func toRevisionDTO(run *translateRun) RevisionRunDTO {
 	dto := RevisionRunDTO{
 		ID: run.id, Status: "running", Model: run.model, Instruction: run.req.Instructions,
-		Proposals: []ProposalDTO{}, Cut: run.revision.cut,
+		Proposals: []ProposalDTO{}, Cut: run.revision.cut, RetryAt: run.retryAt,
 	}
 	if !run.finishedAt.IsZero() {
 		dto.Status = "finished"

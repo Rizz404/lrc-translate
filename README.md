@@ -21,6 +21,8 @@ exports the result as an LRC file.
 - Romanize Japanese lyrics with the Kagome tokenizer.
 - Advanced: import published translations from external lyric pages and align
   them to the track. Imported lines are always marked for review.
+- Daily limits on AI requests, per visitor and for the whole server, with an
+  optional owner key.
 - Copy or download the result as `.lrc`.
 - English and Indonesian user interface.
 
@@ -174,6 +176,11 @@ The backend reads environment variables and, in local development,
 | `EMBED_MODEL` | empty | Embedding model ID |
 | `EMBED_API_KEY` | empty | Bearer token for it, if required |
 | `TRANSLATE_TIMEOUT` | `10m` | Time limit for one translation, shared by all models |
+| `AI_LIMIT_PER_VISITOR` | `60` | AI requests a visitor can send per UTC day |
+| `AI_LIMIT_PER_DAY` | `300` | AI requests the whole server sends per UTC day |
+| `CLIENT_IP_HEADER` | empty (connection) | Header with the visitor's address, set by a trusted proxy, see [Operations](docs/operations.md#usage-limits) |
+| `CLIENT_IP_HOPS` | `1` | Which address from the right of that header |
+| `OWNER_KEY` | empty (off) | Secret of 16+ characters that lifts the limit per visitor |
 | `ALLOWED_ORIGIN` | `http://localhost:5173` | CORS origin for cross-origin API use |
 | `STATIC_DIR` | empty | Directory of the built frontend to serve |
 | `METRICS_ADDR` | empty (disabled) | Metrics listener address, for example `:9091` |
@@ -197,6 +204,7 @@ All endpoints are under `/api`.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/health` | Health status and first AI model |
+| `GET` | `/limits` | What is left of today's AI limits |
 | `GET` | `/search` | Search LRCLIB |
 | `GET` | `/tracks` | List saved tracks |
 | `POST` | `/tracks/import` | Import a track from LRCLIB |

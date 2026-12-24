@@ -16,6 +16,7 @@ import (
 	"lrc-translate/backend/internal/lrclib"
 	"lrc-translate/backend/internal/observability"
 	"lrc-translate/backend/internal/openaicompat"
+	"lrc-translate/backend/internal/quota"
 	"lrc-translate/backend/internal/retrieval"
 	"lrc-translate/backend/internal/romanize"
 )
@@ -79,6 +80,15 @@ func main() {
 	if cfg.TranslateTimeout > 0 {
 		server.TranslateTimeout = cfg.TranslateTimeout
 	}
+	server.Quota = quota.New(logDB, cfg.LimitPerVisitor, cfg.LimitPerDay)
+	server.ClientAddress = httpapi.ClientAddress{Header: cfg.ClientIPHeader, Hops: cfg.ClientIPHops}
+	if !server.SetOwnerKey(cfg.OwnerKey) {
+		log.Println("WARNING: OWNER_KEY is shorter than 16 characters, so owner access is off")
+	}
+	if cfg.ClientIPHeader == "" {
+		log.Println("WARNING: CLIENT_IP_HEADER is not set: behind a proxy, all visitors share one AI limit")
+	}
+	log.Printf("AI requests per day: %d per visitor, %d for the server", cfg.LimitPerVisitor, cfg.LimitPerDay)
 	// Retrieval is optional, so a bad setting only turns it off.
 	switch embedding, err := config.LoadEmbedding(); {
 	case err != nil:

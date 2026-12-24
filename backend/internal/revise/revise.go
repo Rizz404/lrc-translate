@@ -126,7 +126,8 @@ const systemPrompt = "You revise the translation of one song's lyrics, following
 	"This is not a chat. When you are done, answer with one short sentence."
 
 // Run asks the model to carry out the request, giving it the tools until it
-// stops using them or reaches a limit.
+// stops using them or reaches a limit. When the model fails on the way, it
+// returns the error together with what was proposed so far, marked as cut.
 func Run(ctx context.Context, model Model, req Request) (Result, error) {
 	var about strings.Builder
 	if req.Title != "" {
@@ -145,7 +146,8 @@ func Run(ctx context.Context, model Model, req Request) (Result, error) {
 	for step := range maxSteps {
 		reply, err := model.Chat(ctx, messages, tools)
 		if err != nil {
-			return Result{}, err
+			result.Cut = true
+			return result, err
 		}
 		if len(reply.ToolCalls) == 0 {
 			if step == 0 {

@@ -279,6 +279,57 @@ func TestTranslateBatch_DropsATemperatureTheModelRejects(t *testing.T) {
 	}
 }
 
+func TestRemembersWhichModelRejectsTemperature(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		then  int    // status of the request without temperature
+		later string // what the next call sends
+	}{
+		{"it was the temperature", http.StatusOK, "without"},
+		{"the repeat failed for a passing reason", http.StatusTooManyRequests, "without"},
+		{"it was something else", http.StatusBadRequest, "with,without"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var sent []string // "with" or "without" temperature, of model "old"
+			other := 0
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var payload map[string]any
+				json.NewDecoder(r.Body).Decode(&payload)
+				_, has := payload["temperature"]
+				if payload["model"] != "old" {
+					if has {
+						other++
+					}
+				} else if has {
+					sent = append(sent, "with")
+					w.WriteHeader(http.StatusBadRequest)
+					w.Write([]byte(`{"error":{"message":"temperature is not supported"}}`))
+					return
+				} else {
+					sent = append(sent, "without")
+					if tc.then != http.StatusOK {
+						w.WriteHeader(tc.then)
+						return
+					}
+				}
+				json.NewEncoder(w).Encode(chatResponse("ok", "stop"))
+			}))
+			defer srv.Close()
+
+			old := New(srv.URL, "", "old")
+			old.Complete(context.Background(), "hi")
+			sent = nil
+			old.Complete(context.Background(), "hi")
+			if got := strings.Join(sent, ","); got != tc.later {
+				t.Errorf("the second call sent %q, want %q", got, tc.later)
+			}
+			if _, err := New(srv.URL, "", "new").Complete(context.Background(), "hi"); err != nil || other != 1 {
+				t.Errorf("another model lost its temperature: %d, %v", other, err)
+			}
+		})
+	}
+}
+
 func TestTranslate_GivesUpAfterMaxAttempts(t *testing.T) {
 	var attempts int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

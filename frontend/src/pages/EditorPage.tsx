@@ -7,6 +7,7 @@ import { ArrowLeft, Loader2, RotateCcw } from "lucide-react";
 import { api, ApiError } from "../api/client";
 import type { Line } from "../api/types";
 import { useEditorStore } from "../store/editorStore";
+import { AiLimits } from "../components/AiLimits";
 import { ExportActions } from "../components/ExportActions";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { LineRow } from "../components/LineRow";
@@ -247,6 +248,7 @@ export function EditorPage() {
           <div className="mt-2 divide-y divide-neutral-800">
             {hasTranslation && <RevisePanel trackId={track.id} />}
             <TranslationHistory trackId={track.id} />
+            <AiLimits />
             {track.language === "ja" && <RomanizeAgain trackId={track.id} />}
             {track.language === "ja" && <AiRomanize trackId={track.id} />}
             {/* Disabled, see aiReferenceMutation above.

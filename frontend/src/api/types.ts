@@ -125,12 +125,34 @@ export type FailureReason =
   | "bad_response"
   | "canceled"
   | "other"
-  | "same_language";
+  | "same_language"
+  | LimitReason;
+
+/** This app's own daily limits, see GET /api/limits. */
+export type LimitReason = "visitor_limit" | "server_limit";
+
+export interface Limits {
+  visitor: { used: number; limit: number };
+  server: { used: number; limit: number };
+  reset_at: string;
+  /** Whether the server has an owner key, and whether the request's key is it. */
+  owner_access: boolean;
+  owner: boolean;
+  /** Too many wrong keys were sent; none is accepted for a while. */
+  key_locked: boolean;
+  /** Where the server read the address. `address` is only filled in for the owner. */
+  client: { source: string; address: string; public: boolean };
+}
+
+/** "failed" means the check for doubtful lines did not run, "limited" that a daily limit stopped it. */
+export type ReviewState = "running" | "done" | "failed" | "limited";
 
 /** A translation running on the server, or its result. It keeps running when the page is closed. */
 export interface TranslateRun {
   /** The second AI request that marks doubtful lines, made after `status` is "finished". */
-  review?: "running" | "done" | "failed";
+  review?: ReviewState;
+  /** Lines a finished review doubted. */
+  doubts?: number;
   id: string;
   status: "running" | "finished";
   /** The model being tried, or the last one tried. */
@@ -146,6 +168,8 @@ export interface TranslateRun {
   skipped_manual?: number;
   /** Lines edited while the AI was still working. */
   skipped_changed?: number;
+  /** When a daily limit that stopped the run resets. */
+  retry_at?: string;
 }
 
 export interface TranslationLog {
@@ -160,6 +184,9 @@ export interface TranslationLog {
   lines_translated: number;
   lines_failed: number;
   duration_ms: number;
+  /** How the check for doubtful lines ended; unset when there was nothing to check. */
+  review?: ReviewState;
+  doubts: number;
 }
 
 export interface ImportLrcRequest {
@@ -226,6 +253,8 @@ export interface RevisionRun {
   error?: FailureReason;
   /** A limit stopped the model before it was done. */
   cut?: boolean;
+  /** Set when that was a daily limit, with when it resets. */
+  retry_at?: string;
 }
 
 export interface Proposal {

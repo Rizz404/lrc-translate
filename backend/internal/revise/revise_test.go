@@ -108,6 +108,30 @@ func (failing) Chat(context.Context, []json.RawMessage, []Tool) (Reply, error) {
 	return Reply{}, errors.New("down")
 }
 
+func TestRunReturnsWhatWasProposedBeforeAFailure(t *testing.T) {
+	model := &failsLater{script: script{replies: []Reply{{ToolCalls: []ToolCall{
+		{Name: "propose_change", Arguments: `{"line":1,"translation":"baru","reason":"r"}`},
+	}}}}}
+	got, err := Run(context.Background(), model, song)
+	if err == nil || !got.Cut || len(got.Proposals) != 1 || got.Proposals[0].Translation != "baru" {
+		t.Errorf("got %+v, %v", got, err)
+	}
+}
+
+// failsLater answers from its script once, then fails.
+type failsLater struct {
+	script
+	asked bool
+}
+
+func (f *failsLater) Chat(ctx context.Context, messages []json.RawMessage, tools []Tool) (Reply, error) {
+	if f.asked {
+		return Reply{}, errors.New("gone")
+	}
+	f.asked = true
+	return f.script.Chat(ctx, messages, tools)
+}
+
 func TestRunReportsAFailure(t *testing.T) {
 	if _, err := Run(context.Background(), failing{}, song); err == nil {
 		t.Error("no error")
