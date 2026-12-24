@@ -72,6 +72,17 @@ func TestRunCollectsValidProposalsOnly(t *testing.T) {
 	}
 }
 
+// Some models escape the quotes in their arguments twice.
+func TestRunRemovesEscapedQuotes(t *testing.T) {
+	model := &script{replies: []Reply{{ToolCalls: []ToolCall{
+		{Name: "propose_change", Arguments: `{"line":1,"translation":"kata \\\"ya\\\"","reason":"\\\"ya\\\" lebih santai"}`},
+	}}, {}}}
+	got, err := Run(context.Background(), model, song)
+	if err != nil || len(got.Proposals) != 1 || got.Proposals[0].Translation != `kata "ya"` || got.Proposals[0].Reason != `"ya" lebih santai` {
+		t.Errorf("got %+v, %v", got, err)
+	}
+}
+
 func TestRunProposingTheCurrentTextWithdraws(t *testing.T) {
 	model := &script{replies: []Reply{calls(propose(1, "other")), calls(propose(1, "hujan")), {}}}
 	got, err := Run(context.Background(), model, song)

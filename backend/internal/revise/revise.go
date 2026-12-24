@@ -177,6 +177,10 @@ func Run(ctx context.Context, model Model, req Request) (Result, error) {
 	return result, nil
 }
 
+// unescapeQuotes removes the backslash left by a model that escaped a quote
+// twice in its arguments.
+func unescapeQuotes(s string) string { return strings.ReplaceAll(s, `\"`, `"`) }
+
 // use carries out one tool call and returns what to tell the model.
 func use(call ToolCall, lines []Line, result *Result) any {
 	var args struct {
@@ -217,7 +221,7 @@ func use(call ToolCall, lines []Line, result *Result) any {
 		if i < 0 {
 			return map[string]string{"error": "there is no line with that number"}
 		}
-		text := strings.Join(strings.Fields(args.Translation), " ")
+		text := strings.Join(strings.Fields(unescapeQuotes(args.Translation)), " ")
 		switch {
 		case lines[i].Translation == "":
 			return map[string]string{"error": "that line has no translation to revise"}
@@ -229,7 +233,7 @@ func use(call ToolCall, lines []Line, result *Result) any {
 		if text == lines[i].Translation {
 			return map[string]string{"status": "that is the current translation, nothing to change"}
 		}
-		reason := []rune(strings.TrimSpace(args.Reason))
+		reason := []rune(strings.TrimSpace(unescapeQuotes(args.Reason)))
 		result.Proposals = append(result.Proposals, Proposal{
 			LineID: lines[i].ID, Number: args.Line, Translation: text,
 			Reason: string(reason[:min(len(reason), maxReasonRunes)]),
