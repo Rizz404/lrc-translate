@@ -127,6 +127,7 @@ export const id = {
     reviewFound_other: "{{count}} baris meragukan ditemukan.",
     reviewRunning: "Mencari baris yang meragukan…",
     reviewFailed: "Pemeriksaan baris meragukan tidak berjalan.",
+    reviewLimited: "Pemeriksaan baris meragukan tidak berjalan karena batas harian AI habis.",
     result_other: "{{count}} baris diterjemahkan · selesai dalam {{elapsed}}.",
     resultWithFailed_other:
       "{{count}} baris diterjemahkan, {{failed}} gagal · selesai dalam {{elapsed}}.",
@@ -199,9 +200,28 @@ export const id = {
     canceled: "Terjemahan berhenti karena halaman ditutup atau koneksi terputus.",
     other: "Terjadi kesalahan tak terduga. Coba lagi.",
     same_language: "Baris ini sudah dalam bahasa tujuan.",
+    visitor_limit: "Batas permintaan AI per pengunjung hari ini sudah habis.",
+    server_limit: "Batas harian permintaan AI di server ini sudah habis.",
+  },
+
+  limits: {
+    title: "Batas harian AI",
+    visitor: "Kamu: {{used}} dari {{limit}} permintaan AI terpakai hari ini.",
+    owner: "Kunci pemilik aktif: hanya batas seluruh server yang berlaku untukmu.",
+    server: "Semua pengunjung: {{used}} dari {{limit}}.",
+    reset: "Mulai lagi {{time}}.",
+    explain:
+      "Setiap permintaan yang dikirim ke AI dihitung, termasuk percobaan ulang. Satu terjemahan biasanya memakai dua: terjemahan dan pemeriksaan baris meragukan.",
+    keyLabel: "Kunci pemilik",
+    save: "Simpan kunci",
+    remove: "Hapus kunci dari browser ini",
+    rejected: "Kunci itu tidak diterima.",
+    locked: "Terlalu banyak kunci salah. Coba lagi satu jam lagi.",
+    address: "Server membaca alamatmu sebagai {{address}} (dari: {{source}}).",
   },
 
   errors: {
+    retryAt: "Coba lagi setelah {{time}}.",
     network: "Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi.",
     notFound: "Data tidak ditemukan. Mungkin sudah dihapus.",
     server: "Terjadi kesalahan di server. Coba lagi sebentar lagi. ({{detail}})",

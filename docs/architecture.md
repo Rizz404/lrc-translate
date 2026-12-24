@@ -35,6 +35,7 @@ Entry point: [`cmd/server/main.go`](../backend/cmd/server/main.go). It loads set
 | `gemini` | Gemini's own API, only for the deprecated `GEMINI_*` settings |
 | `llmprompt` | Prompt and response parsing shared by both providers |
 | `llmerr` | Turns provider failures into short reason codes |
+| `quota` | Daily limits on AI requests, counted as each request is sent |
 | `romanize` | Japanese to romaji with Kagome |
 | `scrape` | `robots.txt` check, page fetch, text extraction, utatime.com parser |
 | `align` | Matching scraped lines to track lines |
@@ -67,6 +68,7 @@ TanStack Query loads data and runs mutations. Once loaded, the track lives in th
 | `translation_caches` | Single-line translation results; only used by the disabled AI-reference feature |
 | `approved_corrections` | Corrections the owner approved, with their vectors, in the same file as `translation_logs` |
 | `line_reviews` | The AI reviewer's doubts, in the same file as `translation_logs` |
+| `ai_quota`, `ai_quota_salts` | Today's AI request counts by hashed visitor, in the same file as `translation_logs` ([ADR-028](decisions.md#adr-028-limit-ai-requests-where-they-are-sent)) |
 | `translation_logs` | The last 20 AI translation runs of each track, with a reason code, never the raw error. Lives in its own file, `translation-logs.sqlite` ([ADR-020](decisions.md#adr-020-keep-the-translation-history-in-its-own-sqlite-file)) |
 
 Both files are migrated automatically at startup with GORM `AutoMigrate`. Changing the schema of the main file needs operator work in production, see [Operations](operations.md#release).
@@ -104,7 +106,7 @@ The LRC comes from the chosen LRCLIB entry, or from text the user pasted or uplo
 
 ### Translate
 
-Starting a translation returns at once. The work continues in the background, and the editor asks for its state every two seconds.
+Starting a translation returns at once, or is refused when a daily limit is used up. The work continues in the background, and the editor asks for its state every two seconds.
 
 1. Load the track and pick the source text: the original lyric, or an imported translation where one exists.
 2. Skip lines the user translated by hand, and lines already in the target language.

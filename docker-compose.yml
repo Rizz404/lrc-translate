@@ -46,6 +46,12 @@ services:
 
       TRANSLATE_TIMEOUT: ${TRANSLATE_TIMEOUT:-}
 
+      AI_LIMIT_PER_VISITOR: ${AI_LIMIT_PER_VISITOR:-}
+      AI_LIMIT_PER_DAY: ${AI_LIMIT_PER_DAY:-}
+      CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
+      CLIENT_IP_HOPS: ${CLIENT_IP_HOPS:-}
+      OWNER_KEY: ${OWNER_KEY:-}
+
       # Deprecated: only used when no AI_n_* setting is present.
       TRANSLATE_PROVIDER: ${TRANSLATE_PROVIDER:-}
       LOCAL_LLM_URL: ${LOCAL_LLM_URL:-}

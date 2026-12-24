@@ -4,7 +4,11 @@ package config
 import (
 	"log"
 	"os"
+	"strconv"
+	"strings"
 	"time"
+
+	"lrc-translate/backend/internal/quota"
 )
 
 // Config holds all runtime configuration for the backend.
@@ -18,6 +22,13 @@ type Config struct {
 
 	// TranslateTimeout caps one translation run. Zero keeps the default.
 	TranslateTimeout time.Duration
+
+	// Limits on AI requests per day, see docs/decisions.md (ADR-028).
+	LimitPerVisitor int
+	LimitPerDay     int
+	ClientIPHeader  string // set by a trusted proxy, empty uses the connection
+	ClientIPHops    int    // which address from the right of that header
+	OwnerKey        string // empty means no owner access
 
 	// Deprecated: used only when no AI_n_* setting is present, see
 	// LoadAIProviders and docs/decisions.md (ADR-018).
@@ -41,6 +52,11 @@ func Load() Config {
 		StaticDir:         getEnv("STATIC_DIR", ""),
 		TranslateProvider: getEnv("TRANSLATE_PROVIDER", ""),
 		TranslateTimeout:  getDuration("TRANSLATE_TIMEOUT"),
+		LimitPerVisitor:   getPositive("AI_LIMIT_PER_VISITOR", quota.DefaultPerVisitor),
+		LimitPerDay:       getPositive("AI_LIMIT_PER_DAY", quota.DefaultPerDay),
+		ClientIPHeader:    strings.TrimSpace(getEnv("CLIENT_IP_HEADER", "")),
+		ClientIPHops:      getPositive("CLIENT_IP_HOPS", 1),
+		OwnerKey:          strings.TrimSpace(getEnv("OWNER_KEY", "")),
 		GeminiAPIKey:      getEnv("GEMINI_API_KEY", ""),
 		GeminiModel:       getEnv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
 		LocalLLMURL:       getEnv("LOCAL_LLM_URL", ""),
@@ -61,6 +77,20 @@ func getDuration(key string) time.Duration {
 		return 0
 	}
 	return d
+}
+
+// getPositive reads a whole number above zero. Unset or unusable is fallback.
+func getPositive(key string, fallback int) int {
+	v := strings.TrimSpace(os.Getenv(key))
+	if v == "" {
+		return fallback
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n <= 0 {
+		log.Printf("WARNING: %s=%q is not a whole number above zero, using %d", key, v, fallback)
+		return fallback
+	}
+	return n
 }
 
 func getEnv(key, fallback string) string {

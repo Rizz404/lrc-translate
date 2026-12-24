@@ -134,6 +134,7 @@ export const en = {
     reviewFound_other: "{{count}} doubtful lines found.",
     reviewRunning: "Looking for doubtful lines…",
     reviewFailed: "The check for doubtful lines didn't run.",
+    reviewLimited: "The check for doubtful lines didn't run: the daily AI limit was used up.",
     result_one: "{{count}} line translated · done in {{elapsed}}.",
     result_other: "{{count}} lines translated · done in {{elapsed}}.",
     resultWithFailed_one:
@@ -215,9 +216,28 @@ export const en = {
     canceled: "Translation stopped because the page was closed or the connection dropped.",
     other: "Something unexpected went wrong. Try again.",
     same_language: "This line is already in the target language.",
+    visitor_limit: "Today's limit of AI requests per visitor is used up.",
+    server_limit: "This server's daily limit of AI requests is used up.",
+  },
+
+  limits: {
+    title: "Daily AI limit",
+    visitor: "You: {{used}} of {{limit}} AI requests used today.",
+    owner: "Owner key active: only the limit for the whole server applies to you.",
+    server: "Everyone together: {{used}} of {{limit}}.",
+    reset: "Starts again {{time}}.",
+    explain:
+      "Each request sent to the AI counts, including retries. One translation usually takes two: the translation and the check for doubtful lines.",
+    keyLabel: "Owner key",
+    save: "Save key",
+    remove: "Remove key from this browser",
+    rejected: "That key wasn't accepted.",
+    locked: "Too many wrong keys. Try again in an hour.",
+    address: "The server reads your address as {{address}} (from: {{source}}).",
   },
 
   errors: {
+    retryAt: "Try again after {{time}}.",
     network: "Can't reach the server. Check your connection and try again.",
     notFound: "Not found. It may have been deleted.",
     server: "Something went wrong on the server. Try again in a moment. ({{detail}})",

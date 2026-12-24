@@ -144,8 +144,9 @@ type TranslationLog struct {
 	LinesFailed     int
 	DurationMs      int64
 	CreatedAt       time.Time
-	// Review is how the check for doubtful lines ended: "running", "done", or
-	// "failed" when it did not run. Empty when there was nothing to check.
+	// Review is how the check for doubtful lines ended: "running", "done",
+	// "failed" when it did not run, or "limited" when a daily limit stopped it.
+	// Empty when there was nothing to check.
 	Review string
 	Doubts int // lines it doubted
 }
@@ -178,6 +179,21 @@ type ApprovedCorrection struct {
 	EmbedModel string
 	Vector     []byte
 	CreatedAt  time.Time
+}
+
+// AIQuota counts the AI requests of one day, see docs/decisions.md (ADR-028).
+// Visitor is a keyed hash, never an address, or "server" for the total. It
+// lives in the second database file, as does AIQuotaSalt.
+type AIQuota struct {
+	Day      string `gorm:"primaryKey"` // UTC, "2006-01-02"
+	Visitor  string `gorm:"primaryKey"`
+	Requests int
+}
+
+// AIQuotaSalt is the secret the visitors of one day are hashed with.
+type AIQuotaSalt struct {
+	Day  string `gorm:"primaryKey"`
+	Salt []byte
 }
 
 // ScrapeSource stores raw scraped text for a track, prior to alignment.

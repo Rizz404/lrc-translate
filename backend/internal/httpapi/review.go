@@ -19,6 +19,8 @@ const (
 	reviewRunning = "running"
 	reviewDone    = "done"
 	reviewFailed  = "failed"
+	// reviewLimited is a review a daily limit stopped (ADR-028).
+	reviewLimited = "limited"
 )
 
 func reviewHash(original, translation string) string {
@@ -79,6 +81,9 @@ func (s *Server) review(run *translateRun) {
 		return []string{}, nil // non-nil marks success
 	})
 	if result.lines == nil {
+		if result.reason == llmerr.VisitorLimit || result.reason == llmerr.ServerLimit {
+			outcome = reviewLimited
+		}
 		return
 	}
 	saved, err := s.saveReviews(run.trackID, lines, doubts)
