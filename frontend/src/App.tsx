@@ -2,6 +2,7 @@ import { Routes, Route, useLocation } from "react-router-dom";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { SearchPage } from "./pages/SearchPage";
 import { EditorPage } from "./pages/EditorPage";
+import { StatsPage } from "./pages/StatsPage";
 
 export default function App() {
   const location = useLocation();
@@ -21,6 +22,7 @@ export default function App() {
           <Routes location={location}>
             <Route path="/" element={<SearchPage />} />
             <Route path="/track/:trackId" element={<EditorPage />} />
+            <Route path="/stats" element={<StatsPage />} />
           </Routes>
         </motion.div>
       </AnimatePresence>

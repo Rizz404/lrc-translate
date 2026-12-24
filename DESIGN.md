@@ -274,6 +274,9 @@ Translation settings stay closed until Translate is tapped, for a new song too. 
 
 Progress and a successful result take the place of the count, so they need no row of their own; a result leaves after 8 seconds. After the check for doubtful lines, the result is what that check found, in one sentence, and the translation history keeps it. Only what needs attention gets an extra row above: a failure, an interruption, or why translating is blocked.
 
+### Monitoring page
+One column like the search page: the title, a text switch for the period, then each model as a heading over a two-column list of label and number, split by dividers. Days are closed sections underneath. No charts and no cards.
+
 ### Export options
 A sheet from the bottom edge on phones, and a centered dialog up to 28rem wide from 640px. Changes apply at once and are remembered in the browser, so there is no save button. It closes with its button, Escape, or a tap outside.
 

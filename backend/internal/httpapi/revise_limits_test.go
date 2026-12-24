@@ -42,7 +42,7 @@ func proposingServer(t *testing.T) (*httptest.Server, *atomic.Int32) {
 			"role": "assistant",
 			"tool_calls": []map[string]any{{"id": "c", "type": "function",
 				"function": map[string]string{"name": "propose_change", "arguments": args}}},
-		}}}})
+		}}}, "usage": map[string]int{"prompt_tokens": 100, "completion_tokens": 10}})
 	}))
 	t.Cleanup(srv.Close)
 	return srv, &received

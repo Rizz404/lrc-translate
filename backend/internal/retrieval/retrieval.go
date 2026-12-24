@@ -44,6 +44,9 @@ func New(db *gorm.DB, embed Embedder, model string) *Retriever {
 	return &Retriever{db: db, embed: embed, model: model}
 }
 
+// Model is the embedding model in use.
+func (r *Retriever) Model() string { return r.model }
+
 // EvaluationLines are the lyrics of the evaluation songs. They are never used
 // as examples, or the evaluation would measure copying.
 func EvaluationLines() (map[string]bool, error) {

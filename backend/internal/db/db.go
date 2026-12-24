@@ -63,7 +63,7 @@ func OpenTranslationLogs(dsn string) (*gorm.DB, error) {
 	if sqlDB, err := gdb.DB(); err == nil {
 		sqlDB.SetMaxOpenConns(1)
 	}
-	if err := gdb.AutoMigrate(&TranslationLog{}, &LineReview{}, &ApprovedCorrection{}, &AIQuota{}, &AIQuotaSalt{}); err != nil {
+	if err := gdb.AutoMigrate(&TranslationLog{}, &LineReview{}, &ApprovedCorrection{}, &AIUsage{}, &AIQuota{}, &AIQuotaSalt{}); err != nil {
 		if sqlDB, dbErr := gdb.DB(); dbErr == nil {
 			sqlDB.Close()
 		}

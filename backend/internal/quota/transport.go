@@ -2,6 +2,7 @@ package quota
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptrace"
 	"sync/atomic"
@@ -29,6 +30,12 @@ func Keep(ctx context.Context, n int) context.Context {
 	}
 	p.keep = n
 	return context.WithValue(ctx, payerKey{}, p)
+}
+
+// Refused reports whether a daily limit stopped a request before it was sent.
+func Refused(err error) bool {
+	var refusal *Refusal
+	return errors.As(err, &refusal)
 }
 
 // Transport counts every request whose context came from Store.Context, before

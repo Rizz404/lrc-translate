@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"lrc-translate/backend/internal/aiusage"
 	"lrc-translate/backend/internal/llmerr"
 	"lrc-translate/backend/internal/llmprompt"
 )
@@ -345,5 +346,21 @@ func TestTranslate_GivesUpAfterMaxAttempts(t *testing.T) {
 	}
 	if attempts != maxAttempts {
 		t.Errorf("expected %d attempts, got %d", maxAttempts, attempts)
+	}
+}
+
+func TestReportsUsageAndCost(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("X-Omniroute-Response-Cost", "0.0025000000")
+		w.Write([]byte(`{"choices":[{"message":{"content":"[\"a\"]"}}],"usage":{"prompt_tokens":7,"completion_tokens":3}}`))
+	}))
+	defer srv.Close()
+
+	ctx, meter := aiusage.With(context.Background())
+	if _, err := New(srv.URL, "", "m").TranslateBatch(ctx, []string{"x"}, "en", "id", llmprompt.Hints{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := meter.Total(); got != (aiusage.Total{Sent: 1, TokensKnown: true, Input: 7, Output: 3, CostKnown: true, Cost: 0.0025}) {
+		t.Errorf("total = %+v", got)
 	}
 }

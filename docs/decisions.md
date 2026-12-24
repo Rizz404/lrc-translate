@@ -256,13 +256,15 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 ## ADR-024: AI monitoring is public and shows totals only
 
-**Status:** Proposed, 2026-12. Not implemented yet ([RM-44](roadmap.md#ai-quality)).
+**Status:** Accepted, 2026-12
 
 **Context:** The figures should be easy to show to others, and the app has no login.
 
-**Decision:** Publish one read-only page with totals per model and period. It never contains song titles, track IDs or links, lyrics, user instructions, server addresses, keys, or raw error messages.
+**Decision:** Publish one read-only page with totals per model and period. A request a daily limit refused (ADR-028) was never sent, so it is neither counted nor shown as a failure of the model. It never contains song titles, track IDs or links, lyrics, user instructions, server addresses, keys, or raw error messages.
 
 **Consequences:** Anyone can see usage and cost. Problems with a single song still need that song's history or the server log.
+
+**Details:** Totals are kept per model and UTC day in the second database file, apart from the history, which keeps only the last runs of each song. Counting starts with the release that added the page. A request is one job given to one model. Tokens and cost count only when the server reports them for every answer of a request; a cost of 0 counts as unknown, because gateways report it for subscription models. Models are the IDs the app asked for, since a gateway may hide which one answered. The totals are not part of the deployment backup.
 
 ## ADR-025: The pinned bottom bar is one row on phones
 

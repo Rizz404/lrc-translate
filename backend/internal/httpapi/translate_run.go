@@ -12,6 +12,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"lrc-translate/backend/internal/aiusage"
 	appdb "lrc-translate/backend/internal/db"
 	"lrc-translate/backend/internal/llmerr"
 	"lrc-translate/backend/internal/llmprompt"
@@ -239,7 +240,13 @@ func (s *Server) findExamples(ctx context.Context, run *translateRun, items []qu
 	for i, it := range items {
 		texts[i] = it.text
 	}
+	ctx, meter := aiusage.With(ctx)
+	start := time.Now()
 	found, err := s.Examples.Examples(ctx, sourceLang, run.req.TargetLang, texts)
+	// Nothing is sent while there are no corrections to compare with.
+	if total := meter.Total(); total.Sent > 0 {
+		s.recordUsage(s.Examples.Model(), err != nil && !quota.Refused(err), false, time.Since(start), total)
+	}
 	if err != nil {
 		log.Printf("translate track=%s: translating without examples: %.500q", run.trackID, err.Error())
 		return nil
@@ -279,13 +286,19 @@ func (s *Server) withFallback(ctx context.Context, run *translateRun, lineCount 
 		deadline, _ := ctx.Deadline()
 		attemptCtx, cancel := context.WithTimeout(ctx, time.Until(deadline)/time.Duration(len(left)))
 		start := time.Now()
-		lines, err := ask(attemptCtx, p.Client)
+		meterCtx, meter := aiusage.With(attemptCtx)
+		lines, err := ask(meterCtx, p.Client)
 		// However the client worded it, running out of time is a timeout.
 		timedOut := errors.Is(attemptCtx.Err(), context.DeadlineExceeded)
 		cancel()
 		took := time.Since(start).Round(time.Millisecond)
 		var refused *quota.Refusal
 		if errors.As(err, &refused) {
+			// What was sent before the limit is real use, and the refusal is
+			// not the model's failure (ADR-024).
+			if total := meter.Total(); total.Sent > 0 {
+				s.recordUsage(p.Model, false, false, took, total)
+			}
 			// The model was not asked, and no other one would be either.
 			log.Printf("translate refused track=%s target=%s reason=%s", run.trackID, run.req.TargetLang, refused.Code)
 			s.updateRun(func() { run.retryAt = &refused.RetryAt })
@@ -294,6 +307,8 @@ func (s *Server) withFallback(ctx context.Context, run *translateRun, lineCount 
 			return result
 		}
 		result.provider = p
+		fellBack := err == nil && slices.ContainsFunc(result.attempts, func(a TranslationAttempt) bool { return a.Model != p.Model })
+		s.recordUsage(p.Model, err != nil, fellBack, took, meter.Total())
 		if err == nil {
 			log.Printf("translate ok track=%s provider=%q model=%q target=%s lines=%d took=%s",
 				run.trackID, p.ID, p.Model, run.req.TargetLang, lineCount, took)

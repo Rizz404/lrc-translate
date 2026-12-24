@@ -294,6 +294,28 @@ type ProposalDTO struct {
 	Reason      string `json:"reason"`
 }
 
+// UsageDTO is the total of one model, over a period or on one Day. Tokens and
+// cost cover TokenRequests and CostRequests of the Requests only.
+type UsageDTO struct {
+	Day           string  `json:"day,omitempty"`
+	Model         string  `json:"model"`
+	Requests      int64   `json:"requests"`
+	Failures      int64   `json:"failures"`
+	Fallbacks     int64   `json:"fallbacks"`
+	DurationMs    int64   `json:"duration_ms"` // summed
+	TokenRequests int64   `json:"token_requests"`
+	InputTokens   int64   `json:"input_tokens"`
+	OutputTokens  int64   `json:"output_tokens"`
+	CostRequests  int64   `json:"cost_requests"`
+	Cost          float64 `json:"cost"` // US dollars
+}
+
+// AIStatsResponse is the body of GET /api/ai-stats. Days are newest first.
+type AIStatsResponse struct {
+	Models []UsageDTO `json:"models"`
+	Days   []UsageDTO `json:"days"`
+}
+
 // TranslationAttempt is one model that failed during a run.
 type TranslationAttempt struct {
 	Model  string `json:"model"`

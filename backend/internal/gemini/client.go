@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"lrc-translate/backend/internal/aiusage"
 	"lrc-translate/backend/internal/llmerr"
 	"lrc-translate/backend/internal/llmprompt"
 	"lrc-translate/backend/internal/quota"
@@ -163,6 +164,9 @@ func (c *Client) doRequest(ctx context.Context, body []byte) (text string, retry
 	req.Header.Set("x-goog-api-key", c.apiKey)
 
 	resp, err := c.http.Do(req)
+	if !quota.Refused(err) {
+		aiusage.Sent(ctx)
+	}
 	if err != nil {
 		err, retryable = llmerr.FromTransport(fmt.Errorf("gemini: request failed: %w", err))
 		return "", retryable, err
@@ -185,10 +189,16 @@ func (c *Client) doRequest(ctx context.Context, body []byte) (text string, retry
 			} `json:"content"`
 			FinishReason string `json:"finishReason"`
 		} `json:"candidates"`
+		Usage struct {
+			Prompt     int64 `json:"promptTokenCount"`
+			Candidates int64 `json:"candidatesTokenCount"`
+			Thoughts   int64 `json:"thoughtsTokenCount"`
+		} `json:"usageMetadata"`
 	}
 	if err := json.Unmarshal(respBody, &parsed); err != nil {
 		return "", false, llmerr.Wrap(llmerr.BadResponse, fmt.Errorf("gemini: decode response: %w", err))
 	}
+	aiusage.Received(ctx, parsed.Usage.Prompt, parsed.Usage.Candidates+parsed.Usage.Thoughts, 0)
 	if len(parsed.Candidates) > 0 && parsed.Candidates[0].FinishReason == "MAX_TOKENS" {
 		// Asking again would be cut off at the same place.
 		return "", false, llmerr.Wrap(llmerr.BadResponse, fmt.Errorf("gemini: answer cut off at the output token limit"))

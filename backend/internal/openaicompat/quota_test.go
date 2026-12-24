@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"lrc-translate/backend/internal/aiusage"
 	"lrc-translate/backend/internal/llmprompt"
 	"lrc-translate/backend/internal/quota"
 )
@@ -19,7 +20,7 @@ func TestEveryRequestIsLimited(t *testing.T) {
 	defer srv.Close()
 
 	store := quota.New(nil, 1, 0) // nothing left
-	ctx := store.Context(context.Background(), quota.Visitor{})
+	ctx, meter := aiusage.With(store.Context(context.Background(), quota.Visitor{}))
 	c := New(srv.URL, "", "m")
 	for name, send := range map[string]func() error{
 		"single line": func() error { _, err := c.Translate(ctx, "x", "en", "id"); return err },
@@ -38,5 +39,9 @@ func TestEveryRequestIsLimited(t *testing.T) {
 	}
 	if received.Load() != 0 {
 		t.Errorf("%d requests reached the server", received.Load())
+	}
+	// Nor does the monitoring see them as sent.
+	if got := meter.Total().Sent; got != 0 {
+		t.Errorf("%d refused requests counted as sent", got)
 	}
 }

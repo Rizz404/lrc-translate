@@ -24,6 +24,7 @@ exports the result as an LRC file.
 - Daily limits on AI requests, per visitor and for the whole server, with an
   optional owner key.
 - Copy or download the result as `.lrc`.
+- A public AI monitoring page at `/stats` with totals only.
 - English and Indonesian user interface.
 
 ## Documentation
@@ -205,6 +206,7 @@ All endpoints are under `/api`.
 | --- | --- | --- |
 | `GET` | `/health` | Health status and first AI model |
 | `GET` | `/limits` | What is left of today's AI limits |
+| `GET` | `/ai-stats` | Public AI totals per model and day, `?days=7`, `30`, or `all` |
 | `GET` | `/search` | Search LRCLIB |
 | `GET` | `/tracks` | List saved tracks |
 | `POST` | `/tracks/import` | Import a track from LRCLIB |

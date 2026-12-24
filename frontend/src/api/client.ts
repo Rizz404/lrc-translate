@@ -1,4 +1,6 @@
 import type {
+  AIStats,
+  StatsPeriod,
   AIReferenceRequest,
   AIReferenceResponse,
   AlignTrackResponse,
@@ -65,6 +67,11 @@ export const api = {
   /** Also reports translate_model — see HealthResponse. */
   health(): Promise<HealthResponse> {
     return request("/health");
+  },
+
+  /** Public totals of the AI requests. */
+  aiStats(days: StatsPeriod): Promise<AIStats> {
+    return request(`/ai-stats?days=${days}`);
   },
 
   /** What is left of today's AI limits. ownerKey tries a key before it is stored. */
