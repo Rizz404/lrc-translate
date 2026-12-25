@@ -220,7 +220,7 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 **Decision:** Store it in `translation-logs.sqlite`, in the same directory as the main database. A file that cannot be opened or written is logged and otherwise ignored.
 
-**Consequences:** The main schema stays as it was, so deployment and rollback work unchanged. The deployment backup does not include the history, so it can be lost in a restore. Deleting a track removes its history only on a best-effort basis. A test fails when the main schema changes.
+**Consequences:** The main schema stays as it was, so deployment and rollback work unchanged. The deployment backup copies both files, but a rollback restores neither, and restoring is manual. Deleting a track removes its history only on a best-effort basis. A test fails when the main schema changes.
 
 ## ADR-021: Translate in the background
 
@@ -252,7 +252,7 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 **Consequences:** Visitors cannot influence other people's translations. Approving takes a manual step, so examples grow slowly. Lyrics are also sent to the embedding provider, and changing its model means creating the vectors again.
 
-**Details:** Approving copies the text into the second database file, which the deployment backup does not include. The server embeds a correction when a translation first needs it. At most five examples are sent, only for the same language pair and above a fixed similarity. The app only tells Japanese apart, so every other lyric shares one source language, `auto`. Lines of the evaluation songs are never used.
+**Details:** Approving copies the text into the second database file, which the deployment backup includes. The server embeds a correction when a translation first needs it. At most five examples are sent, only for the same language pair and above a fixed similarity. The app only tells Japanese apart, so every other lyric shares one source language, `auto`. Lines of the evaluation songs are never used.
 
 ## ADR-024: AI monitoring is public and shows totals only
 
@@ -264,7 +264,7 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 **Consequences:** Anyone can see usage and cost. Problems with a single song still need that song's history or the server log.
 
-**Details:** Totals are kept per model and UTC day in the second database file, apart from the history, which keeps only the last runs of each song. Counting starts with the release that added the page. A request is one job given to one model. Tokens and cost count only when the server reports them for every answer of a request; a cost of 0 counts as unknown, because gateways report it for subscription models. Models are the IDs the app asked for, since a gateway may hide which one answered. The totals are not part of the deployment backup.
+**Details:** Totals are kept per model and UTC day in the second database file, apart from the history, which keeps only the last runs of each song. Counting starts with the release that added the page. A request is one job given to one model. Tokens and cost count only when the server reports them for every answer of a request; a cost of 0 counts as unknown, because gateways report it for subscription models. Models are the IDs the app asked for, since a gateway may hide which one answered. The totals are part of the deployment backup.
 
 ## ADR-025: The pinned bottom bar is one row on phones
 
@@ -284,7 +284,7 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 **Decision:** After a translation, one more request reads the originals and the results, and names doubtful lines with a short reason in the target language. It never changes text and never marks a line as checked. It runs after the translation is reported, with its own limit of four at a time, and its failure affects nothing else. The doubts are kept in the second database file, tied to the text that was reviewed, so they disappear once the line changes. How each check ended is kept there too, with its run in the history; a check that could not start, or that a restart cut off, counts as not run, and one a daily limit stopped says so.
 
-**Consequences:** Reviewers start with the riskiest lines. Every translation costs one more request and sends the lyrics again. A line without a doubt is not thereby correct. The doubts share the history file, so they are not part of the deployment backup, and the main schema stays unchanged (ADR-020).
+**Consequences:** Reviewers start with the riskiest lines. Every translation costs one more request and sends the lyrics again. A line without a doubt is not thereby correct. The doubts share the history file, so the main schema stays unchanged (ADR-020).
 
 ## ADR-027: The revision assistant proposes, a person saves
 
@@ -304,4 +304,4 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 **Decision:** Count each request as it leaves, in the HTTP transport of the AI clients, against 60 per visitor and 300 for the server per UTC day. A request to a server that was never reached is given back. Starting an action is refused when nothing is left; a run that reaches a limit on the way stops there. The counts live in memory and are written to the second database file; when that file cannot be opened, they do not survive a restart. A visitor is told apart by address, read from one configured header or else from the connection, and stored only as a hash keyed with a secret of that day; earlier days are deleted. The addresses of one IPv6 `/64` count as one. An optional owner key, sent in a request header, lifts the limit per visitor only.
 
-**Consequences:** Retries and fallbacks cannot pass a limit, and new AI features are counted without extra code once they name who pays. Without the header setting, everyone behind a proxy shares one visitor limit. Someone who can read the file could work out today's addresses from the secret stored beside the counts. People on one network can share a limit, and many addresses can still use up the server's. The counts are not part of the deployment backup, so a restore can give a day's requests back. It relies on a single server process, and the main schema stays unchanged (ADR-020).
+**Consequences:** Retries and fallbacks cannot pass a limit, and new AI features are counted without extra code once they name who pays. Without the header setting, everyone behind a proxy shares one visitor limit. Someone who can read the file could work out today's addresses from the secret stored beside the counts. People on one network can share a limit, and many addresses can still use up the server's. The deployment backup includes the counts but not the secret, so restoring one from the same day brings back the server's older total and starts every visitor at zero. It relies on a single server process, and the main schema stays unchanged (ADR-020).

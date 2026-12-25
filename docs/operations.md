@@ -40,7 +40,7 @@ Pull requests skip the container job when they only touch `README.md`, `docs/*.m
 
 The deployment runtime backs up the main SQLite database, applies the image, checks health, and restores the previous image if the check fails.
 
-The runtime also refuses to promote or roll back when the schema of the main database differs from what it recorded. A release that changes that schema needs operator work on the host first; a test fails when it changes. The translation history (`translation-logs.sqlite`) is not part of the check **and not part of the deployment backup**.
+The runtime also refuses to promote or roll back when the schema of the main database differs from what it recorded. A release that changes that schema needs operator work on the host first; a test fails when it changes. The second database (`translation-logs.sqlite`) is not part of the check. The deployment backup includes it, without the secret behind the visitor counts, once the host's setting `sqlite_extra_databases` names it. A rollback restores neither database.
 
 ## Manual workflows
 
@@ -123,11 +123,11 @@ docker compose exec app /app/server corrections remove 12
 
 `list` shows lines where a person changed the AI's translation. Anyone can edit a line, so read each one before approving it. `approve` stores a copy, so later edits do not change it. When the history cannot tell the target language, add `-target id` (or another code). A removed or deleted track keeps its approved copies until you remove them.
 
-Approved corrections are kept in `translation-logs.sqlite`, which the deployment backup does **not** include.
+Approved corrections are kept in `translation-logs.sqlite`, which the deployment backup includes. After restoring only the main database, check `corrections approved`: new lines can reuse the IDs of lines made after the backup.
 
 ## Backup and restore (standalone)
 
-Managed environments are backed up by the deployment runtime. For the standalone stack, stop the app so the file is not being written, then copy it:
+Managed environments are backed up by the deployment runtime, only when a deployment or rollback runs. Restoring those backups is manual and described in the infrastructure repository. For the standalone stack, stop the app so the file is not being written, then copy it:
 
 ```sh
 docker compose stop app
