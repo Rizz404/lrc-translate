@@ -80,6 +80,8 @@ export function LineRow({ trackId, line, language, open, showMissing, onOpen, on
   const [timestamp, setTimestamp] = useState(line.timestamp);
   const [translation, setTranslation] = useState(line.translation);
   const [error, setError] = useState<string | null>(null);
+  // Kept apart: a refused timestamp must not be cleared by another save.
+  const [timeError, setTimeError] = useState<string | null>(null);
   const [justSaved, setJustSaved] = useState(false);
   useEffect(() => {
     if (!justSaved) return;
@@ -111,12 +113,26 @@ export function LineRow({ trackId, line, language, open, showMissing, onOpen, on
 
   const updateMutation = useMutation({
     mutationFn: (body: UpdateLineRequest) => api.updateLine(trackId, line.id, body),
-    onSuccess: (updated) => {
+    onSuccess: ({ timestamp: _, time_ms: __, ...updated }) => {
       patchLine(line.id, updated);
       setError(null);
       setJustSaved(true);
     },
     onError: (err: Error) => setError(errorMessage(err, t)),
+  });
+
+  // On its own request, so a timestamp the server refuses does not stop the
+  // lyric and translation from being saved.
+  const timeMutation = useMutation({
+    mutationFn: (typed: string) => api.updateLine(trackId, line.id, { timestamp: typed }),
+    onSuccess: (updated, typed) => {
+      patchLine(line.id, { timestamp: updated.timestamp, time_ms: updated.time_ms });
+      // The server's spelling, unless the field was changed again meanwhile.
+      setTimestamp((now) => (now === typed ? updated.timestamp : now));
+      setTimeError(null);
+      setJustSaved(true);
+    },
+    onError: (err: Error) => setTimeError(errorMessage(err, t)),
   });
 
   const revertMutation = useMutation({
@@ -130,9 +146,10 @@ export function LineRow({ trackId, line, language, open, showMissing, onOpen, on
 
   /** Sends whatever differs from the saved line, also after a save that failed. */
   function save(extra: UpdateLineRequest = {}) {
-    const patch: UpdateLineRequest = { ...unsaved(), ...extra };
+    const { timestamp: typed, ...patch }: UpdateLineRequest = { ...unsaved(), ...extra };
     if (debounceRef.current !== null) clearTimeout(debounceRef.current);
     debounceRef.current = null;
+    if (typed !== undefined) timeMutation.mutate(typed);
     if (Object.keys(patch).length > 0) updateMutation.mutate(patch);
   }
   const saveRef = useRef(save);
@@ -163,7 +180,9 @@ export function LineRow({ trackId, line, language, open, showMissing, onOpen, on
     onClose();
   }
 
-  const isSaving = updateMutation.isPending || revertMutation.isPending;
+  const isSaving = updateMutation.isPending || timeMutation.isPending || revertMutation.isPending;
+  // Gone again once the field is back to the saved time.
+  const shownError = error ?? (timestamp !== line.timestamp ? timeError : null);
   const lyricRef = useAutosizeTextarea(lyric, open);
   const translationRef = useAutosizeTextarea(translation, open);
   const lyricLang = usingRomanized ? `${language || "ja"}-Latn` : language || undefined;
@@ -192,15 +211,15 @@ export function LineRow({ trackId, line, language, open, showMissing, onOpen, on
         {isGap ? (
           <>
             <span className={TIME} aria-hidden>
-              {timestamp}
+              {line.timestamp}
             </span>
             <Music className="mt-0.5 size-4" aria-hidden />
-            <span className="sr-only">{t("line.gap", { time: timestamp })}</span>
+            <span className="sr-only">{t("line.gap", { time: line.timestamp })}</span>
           </>
         ) : (
           <>
             <span className={`block lg:col-span-2 ${TIME}`}>
-              {timestamp}
+              {line.timestamp}
               {doubtMark}
             </span>
             <span lang={lyricLang} className={`${LYRIC} break-words`}>
@@ -219,10 +238,10 @@ export function LineRow({ trackId, line, language, open, showMissing, onOpen, on
             </span>
           </>
         )}
-        {error && (
+        {shownError && (
           <span role="alert" className="mt-1 flex items-center gap-1.5 text-sm text-danger-300">
             <AlertTriangle className="size-4 shrink-0" aria-hidden />
-            {error}
+            {shownError}
           </span>
         )}
       </button>
@@ -234,7 +253,7 @@ export function LineRow({ trackId, line, language, open, showMissing, onOpen, on
       id={id}
       tabIndex={-1} // focus target when the line opens
       role="group"
-      aria-label={t("line.openLabel", { time: timestamp })}
+      aria-label={t("line.openLabel", { time: line.timestamp })}
       onKeyDown={(e: KeyboardEvent) => {
         if (e.key === "Escape" && !e.nativeEvent.isComposing) close();
       }}
@@ -242,7 +261,7 @@ export function LineRow({ trackId, line, language, open, showMissing, onOpen, on
     >
       {/* Where the closed line has it, so the lyric stays put. */}
       <span className={`block ${TIME}`}>
-        <span aria-hidden>{timestamp}</span>
+        <span aria-hidden>{line.timestamp}</span>
         {doubtMark}
       </span>
       <div className={COLUMNS}>
@@ -355,9 +374,9 @@ export function LineRow({ trackId, line, language, open, showMissing, onOpen, on
         )}
       </div>
 
-      {error && (
+      {shownError && (
         <p role="alert" className="pb-2 text-sm text-danger-300">
-          {error}
+          {shownError}
         </p>
       )}
     </div>

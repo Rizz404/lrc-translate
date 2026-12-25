@@ -21,6 +21,28 @@ type Line struct {
 
 var timeTagRe = regexp.MustCompile(`\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]`)
 
+// timestampRe is one timestamp typed by a person, without its brackets.
+var timestampRe = regexp.MustCompile(`^(\d{1,3}):([0-5]\d)(?:[.:](\d{1,3}))?$`)
+
+// ParseTimestamp reads "[mm:ss.xx]", with or without the brackets and with up
+// to three decimals. It returns the stored form and the time that form stands
+// for, so the two always agree (ADR-031).
+func ParseTimestamp(s string) (timestamp string, timeMs int64, ok bool) {
+	s = strings.TrimSpace(s)
+	if len(s) > 1 && s[0] == '[' && s[len(s)-1] == ']' {
+		s = s[1 : len(s)-1]
+	}
+	m := timestampRe.FindStringSubmatch(s)
+	if m == nil {
+		return "", 0, false
+	}
+	ms, err := toMs(m[1], m[2], m[3])
+	if err != nil {
+		return "", 0, false
+	}
+	return formatTimestamp(ms), ms - ms%10, true
+}
+
 // wordTagRe matches the per-word tags of enhanced LRC, e.g. "<00:12.34>".
 var wordTagRe = regexp.MustCompile(`<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>`)
 
@@ -104,6 +126,10 @@ func Parse(raw string) ([]Line, error) {
 	}
 
 	sort.SliceStable(lines, func(i, j int) bool { return lines[i].TimeMs < lines[j].TimeMs })
+	// Only now: the timestamp keeps hundredths, and the time must agree with it.
+	for i := range lines {
+		lines[i].TimeMs -= lines[i].TimeMs % 10
+	}
 	return lines, nil
 }
 

@@ -305,3 +305,13 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 **Decision:** Count each request as it leaves, in the HTTP transport of the AI clients, against 60 per visitor and 300 for the server per UTC day. A request to a server that was never reached is given back. Starting an action is refused when nothing is left; a run that reaches a limit on the way stops there. The counts live in memory and are written to the second database file; when that file cannot be opened, they do not survive a restart. A visitor is told apart by address, read from one configured header or else from the connection, and stored only as a hash keyed with a secret of that day; earlier days are deleted. The addresses of one IPv6 `/64` count as one. An optional owner key, sent in a request header, lifts the limit per visitor only.
 
 **Consequences:** Retries and fallbacks cannot pass a limit, and new AI features are counted without extra code once they name who pays. Without the header setting, everyone behind a proxy shares one visitor limit. Someone who can read the file could work out today's addresses from the secret stored beside the counts. People on one network can share a limit, and many addresses can still use up the server's. The deployment backup includes the counts but not the secret, so restoring one from the same day brings back the server's older total and starts every visitor at zero. It relies on a single server process, and the main schema stays unchanged (ADR-020).
+
+## ADR-031: The timestamp decides a line's time
+
+**Status:** Accepted, 2026-12
+
+**Context:** A line stores its timestamp as text and as milliseconds. An edit changed only the text, so exports were ordered by the old time, and any text was accepted as a timestamp.
+
+**Decision:** The timestamp is the value a person sees, edits, and exports, so it decides. The server accepts `mm:ss` with up to three decimals, with or without brackets, stores it as `[mm:ss.xx]`, and derives `time_ms` from that. A request cannot set the time itself. At startup the server rewrites stored rows that differ, without touching when they were last edited. A timestamp it cannot read is left as it is, and only the counts are logged.
+
+**Consequences:** Export order follows edits, and the two values cannot drift apart. Times are kept to hundredths, also on import. The repair needs no schema change (ADR-020), can run any number of times, and costs one read of all lines at startup. The editor keeps the song's line order; only the export is sorted.

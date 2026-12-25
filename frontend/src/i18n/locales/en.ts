@@ -281,6 +281,7 @@ export const en = {
 
   errors: {
     retryAt: "Try again after {{time}}.",
+    invalidTimestamp: "The timestamp wasn't saved. Write it like [01:23.45].",
     network: "Can't reach the server. Check your connection and try again.",
     notFound: "Not found. It may have been deleted.",
     server: "Something went wrong on the server. Try again in a moment. ({{detail}})",

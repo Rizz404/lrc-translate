@@ -31,6 +31,8 @@ const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "/api";
 /** Non-2xx response; status lets the UI pick a translated message (utils/errorMessage.ts). */
 export class ApiError extends Error {
   status: number;
+  /** A code for an error the UI has its own words for. */
+  reason?: string;
   /** Set when a daily limit refused the request, with when it resets. */
   limit?: { reason: LimitReason; retryAt: string };
   constructor(message: string, status: number, limit?: ApiError["limit"]) {
@@ -54,7 +56,9 @@ async function request<T>(
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     const limit = body.retry_at ? { reason: body.reason, retryAt: body.retry_at } : undefined;
-    throw new ApiError(body.error ?? `Request failed with status ${res.status}`, res.status, limit);
+    const error = new ApiError(body.error ?? `Request failed with status ${res.status}`, res.status, limit);
+    error.reason = body.reason;
+    throw error;
   }
 
   if (res.status === 204) {

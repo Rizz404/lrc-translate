@@ -212,7 +212,7 @@ All endpoints are under `/api`.
 | `POST` | `/tracks/import` | Import a track from LRCLIB |
 | `POST` | `/tracks/import-lrc` | Create a track from LRC text (200 KB, 500 lines) |
 | `GET`, `PUT`, `DELETE` | `/tracks/:id` | Read, update, or delete a track |
-| `PUT` | `/tracks/:id/lines/:lineId` | Update a line |
+| `PUT` | `/tracks/:id/lines/:lineId` | Update a line. A `timestamp` such as `[01:23.45]` also sets its time |
 | `POST` | `/tracks/:id/lines/:lineId/revert` | Revert a line |
 | `POST` | `/tracks/:id/reset` | Clear translation and romanization progress |
 | `POST` | `/tracks/:id/translate` | Start translating all or selected lines |

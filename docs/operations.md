@@ -67,6 +67,7 @@ Run these from the GitHub Actions page on `main`.
 | --- | --- | --- |
 | History shows the usage limit reason | A model's quota is used up | Wait for the reset, or add another model or provider |
 | Visitors are refused after little use | All of them are counted as one, or the limits are low | Check [the visitor's address](#usage-limits), then the limits |
+| The log says `line times: ... cannot be read` | Some stored timestamps are not in the `[mm:ss.xx]` form | Open those songs and correct the timestamps; the lines are left as they are |
 | A provider is always skipped | Its server is unreachable from the app, or its key is rejected | Check the reason in the history, then the server log. In a container, `127.0.0.1` is the container itself |
 | A model always fails with "can't be reached" while its server works | The model ID is wrong | Compare it with `GET <URL>/models` |
 | A model fails with the "took too long" reason | It used up its share of `TRANSLATE_TIMEOUT` | List fewer models, use a faster one, or raise the limit |

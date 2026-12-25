@@ -6,6 +6,7 @@ import { useEditorStore } from "../store/editorStore";
 import {
   DEFAULT_LRC_EXPORT_OPTIONS,
   lrcFileName,
+  parseTimestamp,
   trackToLrcText,
   type LrcExportOptions,
 } from "../utils/lrcFormat";
@@ -79,7 +80,11 @@ export function ExportActions({ track, emphasized }: Props) {
   /** The song as it is on screen, including edits that are not saved yet. */
   function exportText() {
     const { drafts } = useEditorStore.getState();
-    const lines = track.lines.map((line) => ({ ...line, ...drafts[line.id] }));
+    const lines = track.lines.map((line) => {
+      const { timestamp, ...draft } = drafts[line.id] ?? {};
+      // A timestamp that cannot be read is not saved, so it is not exported.
+      return { ...line, ...draft, ...(timestamp === undefined ? {} : parseTimestamp(timestamp)) };
+    });
     return trackToLrcText({ ...track, lines }, showRomanized, options);
   }
 

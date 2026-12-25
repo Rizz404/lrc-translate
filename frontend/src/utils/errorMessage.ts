@@ -13,6 +13,7 @@ export function errorMessage(err: unknown, t: TFunction): string {
     if (err.limit) {
       return `${t(`reason.${err.limit.reason}`)} ${t("errors.retryAt", { time: formatResetTime(err.limit.retryAt) })}`;
     }
+    if (err.reason === "invalid_timestamp") return t("errors.invalidTimestamp");
     if (err.status === 404) return t("errors.notFound");
     if (err.status >= 500) return t("errors.server", { detail: err.message });
     return err.message;
