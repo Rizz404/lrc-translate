@@ -112,6 +112,7 @@ export const id = {
     blockedOriginal: "sama dengan bahasa lirik asli",
     blockedScrape: "sama dengan bahasa hasil scrape",
     clear: "Hapus terjemahan",
+    clearConfirm: "Hapus semua terjemahan di lagu ini, termasuk baris yang kamu edit? Aksi ini tidak bisa dibatalkan.",
     clearTitle: "Bahasa tujuan {{reason}}. Pilih bahasa lain, atau hapus terjemahannya.",
     instructionsLabel: "Instruksi untuk AI",
     instructionsPlaceholder: "mis. lebih puitis, jangan terjemahkan nama",

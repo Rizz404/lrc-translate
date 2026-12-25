@@ -16,9 +16,7 @@ Nothing is waiting here.
 
 Better results, lower risk, and clearer feedback.
 
-| ID | Work | Done when |
-| --- | --- | --- |
-| RM-15 | Confirm before clearing all translations, as track reset already does. | Clearing asks first. |
+Nothing is waiting here.
 
 ## Later
 
