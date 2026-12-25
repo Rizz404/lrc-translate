@@ -7,6 +7,9 @@ import (
 	"sync"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+
+	appdb "lrc-translate/backend/internal/db"
 )
 
 // aiReferenceConcurrency is deliberately low. This endpoint is typically called
@@ -85,6 +88,7 @@ func (s *Server) handleGetAIReference(c *gin.Context) {
 	wg.Wait()
 
 	resp := AIReferenceResponse{Lines: []LineDTO{}}
+	var annotated []appdb.Line
 	for i, line := range targets {
 		if line.Original == "" {
 			continue
@@ -116,11 +120,20 @@ func (s *Server) handleGetAIReference(c *gin.Context) {
 			line.ScrapeContext = string(encoded)
 		}
 
-		if err := s.db.Select("scrape_context").Updates(&line).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save AI reference: " + err.Error()})
-			return
-		}
+		annotated = append(annotated, line)
 		resp.Lines = append(resp.Lines, toLineDTO(line))
+	}
+	// Saved after the AI has answered, all or nothing.
+	if err := s.db.Transaction(func(tx *gorm.DB) error {
+		for _, line := range annotated {
+			if err := tx.Select("scrape_context").Updates(&line).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save AI reference: " + err.Error()})
+		return
 	}
 
 	c.JSON(http.StatusOK, resp)

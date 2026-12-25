@@ -118,12 +118,9 @@ func (s *Server) handleAlignTrack(c *gin.Context) {
 	// Fill in/override the source's language when the caller supplies one —
 	// the only way a non-utatime.com source (ScrapeTrackResponse.Language
 	// empty) ever gets one, see AlignTrackRequest.Language.
-	if req.Language != "" && req.Language != source.Language {
+	newLanguage := req.Language != "" && req.Language != source.Language
+	if newLanguage {
 		source.Language = req.Language
-		if err := s.db.Save(&source).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-			return
-		}
 	}
 
 	originalTexts := make([]string, len(track.Lines))
@@ -143,71 +140,83 @@ func (s *Server) handleAlignTrack(c *gin.Context) {
 	}
 
 	resp := AlignTrackResponse{Lines: []LineDTO{}}
-	for i, translation := range alignedTranslation {
-		var romanized string
-		if alignedRomanized != nil {
-			romanized = alignedRomanized[i]
-		}
-		line := track.Lines[i]
-		if translation != "" && isManualTranslation(line) {
-			translation = ""
-			resp.SkippedManual++
-		}
-		if line.RomanizedSource == "manual" {
-			romanized = ""
-		}
-		if translation == "" && romanized == "" {
-			continue
-		}
-
-		if translation != "" {
-			line.Translation = translation
-			line.TranslationLang = source.Language
-			line.Method = appdb.MethodScrape
-		}
-		if romanized != "" {
-			// UtaTime's own romanization tends to be more accurate than
-			// this app's kagome/gojp-kana pipeline, so it replaces
-			// whatever was there (including a prior auto-generated one).
-			// RomanizedSource="scrape" also protects it from later being
-			// clobbered by the internal pipeline — see handleRomanizeTrack.
-			line.Romanized = romanized
-			line.RomanizedSource = "scrape"
-		}
-		line.NeedsReview = true
-
-		// Snapshot this run's raw-scraped neighborhood for the editor's
-		// side-by-side review UI — see db.Line.ScrapeContext. Replaces
-		// whatever was there before wholesale (rather than merging field by
-		// field) so it can never show a neighborhood left over from a
-		// different scrape source than the one this line's text actually
-		// came from.
-		ctxs := LineScrapeContextsDTO{
-			Translation: toScrapeContextDTO(translationContexts[i]),
-		}
-		if romanizedContexts != nil {
-			ctxs.Romanized = toScrapeContextDTO(romanizedContexts[i])
-		}
-		if ctxs.Translation != nil || ctxs.Romanized != nil {
-			if encoded, err := json.Marshal(ctxs); err == nil {
-				line.ScrapeContext = string(encoded)
+	// All or nothing, the source's language included.
+	err = s.db.Transaction(func(tx *gorm.DB) error {
+		if newLanguage {
+			if err := tx.Save(&source).Error; err != nil {
+				return err
 			}
 		}
+		for i, translation := range alignedTranslation {
+			var romanized string
+			if alignedRomanized != nil {
+				romanized = alignedRomanized[i]
+			}
+			line := track.Lines[i]
+			if translation != "" && isManualTranslation(line) {
+				translation = ""
+				resp.SkippedManual++
+			}
+			if line.RomanizedSource == "manual" {
+				romanized = ""
+			}
+			if translation == "" && romanized == "" {
+				continue
+			}
 
-		read := track.Lines[i]
-		res := s.db.Select("translation", "translation_lang", "method", "romanized", "romanized_source",
-			"needs_review", "scrape_context").
-			Where("COALESCE(translation, '') = ? AND COALESCE(method, '') = ? AND COALESCE(romanized, '') = ?",
-				read.Translation, read.Method, read.Romanized).
-			Updates(&line)
-		if res.Error != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save aligned line: " + res.Error.Error()})
-			return
+			if translation != "" {
+				line.Translation = translation
+				line.TranslationLang = source.Language
+				line.Method = appdb.MethodScrape
+			}
+			if romanized != "" {
+				// UtaTime's own romanization tends to be more accurate than
+				// this app's kagome/gojp-kana pipeline, so it replaces
+				// whatever was there (including a prior auto-generated one).
+				// RomanizedSource="scrape" also protects it from later being
+				// clobbered by the internal pipeline — see handleRomanizeTrack.
+				line.Romanized = romanized
+				line.RomanizedSource = "scrape"
+			}
+			line.NeedsReview = true
+
+			// Snapshot this run's raw-scraped neighborhood for the editor's
+			// side-by-side review UI — see db.Line.ScrapeContext. Replaces
+			// whatever was there before wholesale (rather than merging field by
+			// field) so it can never show a neighborhood left over from a
+			// different scrape source than the one this line's text actually
+			// came from.
+			ctxs := LineScrapeContextsDTO{
+				Translation: toScrapeContextDTO(translationContexts[i]),
+			}
+			if romanizedContexts != nil {
+				ctxs.Romanized = toScrapeContextDTO(romanizedContexts[i])
+			}
+			if ctxs.Translation != nil || ctxs.Romanized != nil {
+				if encoded, err := json.Marshal(ctxs); err == nil {
+					line.ScrapeContext = string(encoded)
+				}
+			}
+
+			read := track.Lines[i]
+			res := tx.Select("translation", "translation_lang", "method", "romanized", "romanized_source",
+				"needs_review", "scrape_context").
+				Where("COALESCE(translation, '') = ? AND COALESCE(method, '') = ? AND COALESCE(romanized, '') = ?",
+					read.Translation, read.Method, read.Romanized).
+				Updates(&line)
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected == 0 {
+				continue // edited meanwhile, the edit wins
+			}
+			resp.Lines = append(resp.Lines, toLineDTO(line))
 		}
-		if res.RowsAffected == 0 {
-			continue // edited meanwhile, the edit wins
-		}
-		resp.Lines = append(resp.Lines, toLineDTO(line))
+		return nil
+	})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save the aligned lines: " + err.Error()})
+		return
 	}
 
 	c.JSON(http.StatusOK, resp)

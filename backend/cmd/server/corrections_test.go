@@ -78,3 +78,30 @@ func must[T any](v T, err error) T {
 	}
 	return v
 }
+
+func TestApprovingSeveralCorrectionsIsAllOrNothing(t *testing.T) {
+	dsn := filepath.Join(t.TempDir(), "db.sqlite")
+	gdb, err := appdb.Open("sqlite", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	logs, err := appdb.OpenTranslationLogs(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, db := range []interface{ Close() error }{must(gdb.DB()), must(logs.DB())} {
+		t.Cleanup(func() { db.Close() })
+	}
+	gdb.Create(&appdb.Track{ID: "t1", Lines: []appdb.Line{
+		{ID: 1, Original: "one", Translation: "mine", Method: appdb.MethodManual, SuggestedTranslation: "ai", SuggestedMethod: appdb.MethodAI},
+	}})
+
+	var out strings.Builder
+	// The second line is not a correction, so the first one is not approved either.
+	err = corrections(gdb, logs, []string{"approve", "-target", "id", "1", "99"}, &out)
+	var count int64
+	logs.Model(&appdb.ApprovedCorrection{}).Count(&count)
+	if err == nil || count != 0 || strings.Contains(out.String(), "approved") {
+		t.Errorf("err=%v approved=%d output=%q", err, count, out.String())
+	}
+}

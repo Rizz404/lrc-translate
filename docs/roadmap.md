@@ -18,7 +18,6 @@ Better results, lower risk, and clearer feedback.
 
 | ID | Work | Done when |
 | --- | --- | --- |
-| RM-11 | Write multi-line changes in one transaction. | A failure midway leaves the track unchanged. |
 | RM-12 | Correct small feedback errors: a failed automatic search says the data was deleted, and reverting to an empty line still flags it for review. | Both cases show the right state. |
 | RM-13 | Stop detecting Chinese lyrics as Japanese. A single Han character is currently enough. | Chinese lyrics do not offer Romanize. |
 | RM-15 | Confirm before clearing all translations, as track reset already does. | Clearing asks first. |

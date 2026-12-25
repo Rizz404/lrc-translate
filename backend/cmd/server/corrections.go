@@ -56,12 +56,20 @@ func corrections(main, logs *gorm.DB, args []string, out io.Writer) error {
 		if err != nil {
 			return err
 		}
-		for _, id := range ids {
-			if err := approve(main, logs, id, *target, out); err != nil {
-				return fmt.Errorf("line %d: %w", id, err)
+		// All or nothing, and nothing is reported before it is stored.
+		var report strings.Builder
+		if err := logs.Transaction(func(tx *gorm.DB) error {
+			for _, id := range ids {
+				if err := approve(main, tx, id, *target, &report); err != nil {
+					return fmt.Errorf("line %d: %w", id, err)
+				}
 			}
+			return nil
+		}); err != nil {
+			return err
 		}
-		return nil
+		_, err = io.WriteString(out, report.String())
+		return err
 	case "remove":
 		ids, err := lineIDs(args[1:])
 		if err != nil {
