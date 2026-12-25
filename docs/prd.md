@@ -42,7 +42,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | ID | Requirement | Status |
 | --- | --- | --- |
 | E1 | Edit the original, romanization, translation, and timestamp of each line. Changes save automatically. A timestamp that cannot be read is refused. | Done |
-| E2 | Revert a manually edited translation to the last automatic suggestion. | Partial ([RM-12](roadmap.md#next)) |
+| E2 | Revert a manually edited translation to the last automatic suggestion. A line that had none becomes empty, with nothing to check. | Done |
 | E3 | Reset all translation and romanization progress on a track, after confirmation. Lyrics and timestamps stay. | Done |
 | E4 | See the timestamp of every line while reading, without opening the line. | Done |
 | E5 | Keep the pinned bottom bar small on phones, so most of the screen shows lyrics. | Done |
@@ -80,7 +80,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| S1 | Find a page on utatime.com automatically, or accept a URL from the user. | Partial ([RM-12](roadmap.md#next)) |
+| S1 | Find a page on utatime.com automatically, or accept a URL from the user. | Done |
 | S2 | Respect the site's `robots.txt`. | Done |
 | S3 | Align the text to the track and flag every aligned line for review. Instrumental gaps stay empty. | Done |
 | S4 | Present this as the last resort, because alignment is a guess. | Done |

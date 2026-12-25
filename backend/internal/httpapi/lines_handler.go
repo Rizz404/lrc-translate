@@ -39,8 +39,9 @@ func (s *Server) handleRevertLine(c *gin.Context) {
 	// Reverting restores an auto-generated (mt/ai/scrape) suggestion the
 	// user is undoing their own edit on — that's unreviewed machine output
 	// again, same as right after handleTranslateTrack/handleAlignTrack
-	// produced it, so it needs to be flagged again too.
-	line.NeedsReview = true
+	// produced it, so it needs to be flagged again too. A line that had no
+	// translation has nothing to check.
+	line.NeedsReview = line.Translation != ""
 
 	if err := s.db.Select("translation", "translation_lang", "method", "suggested_translation",
 		"suggested_method", "suggested_translation_lang", "needs_review").Updates(&line).Error; err != nil {

@@ -54,13 +54,15 @@ func (s *Server) handleScrapeTrack(c *gin.Context) {
 		case errors.Is(err, scrape.ErrInvalidURL):
 			status = http.StatusBadRequest
 		}
+		body := gin.H{"error": err.Error()}
 		if autoDiscovered {
 			// Auto-discovery failing isn't a server error — it's an
 			// expected outcome the frontend should react to by prompting
-			// for a manual URL (see internal/scrape/utatime.go).
-			status = http.StatusNotFound
+			// for a manual URL (see internal/scrape/utatime.go). The reason
+			// keeps it apart from a track that is gone.
+			status, body["reason"] = http.StatusNotFound, "no_page_found"
 		}
-		c.JSON(status, gin.H{"error": err.Error()})
+		c.JSON(status, body)
 		return
 	}
 
