@@ -131,6 +131,19 @@ func isDailyLimit(code llmerr.Code) bool {
 	return code == llmerr.VisitorLimit || code == llmerr.ServerLimit
 }
 
+// requireOwner lets only the owner through (ADR-029). Without an owner key on
+// the server, nobody is.
+func (s *Server) requireOwner(c *gin.Context) {
+	switch visitor, locked := s.visitorOf(c); {
+	case visitor.Owner:
+		c.Next()
+	case locked:
+		c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{"error": "too many wrong owner keys, try again in an hour"})
+	default:
+		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "only the owner can do this"})
+	}
+}
+
 // visitorOf names who sent the request.
 func (s *Server) visitorOf(c *gin.Context) (visitor quota.Visitor, keyLocked bool) {
 	addr, _ := s.ClientAddress.of(c.Request)

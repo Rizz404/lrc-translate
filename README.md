@@ -181,7 +181,7 @@ The backend reads environment variables and, in local development,
 | `AI_LIMIT_PER_DAY` | `300` | AI requests the whole server sends per UTC day |
 | `CLIENT_IP_HEADER` | empty (connection) | Header with the visitor's address, set by a trusted proxy, see [Operations](docs/operations.md#usage-limits) |
 | `CLIENT_IP_HOPS` | `1` | Which address from the right of that header |
-| `OWNER_KEY` | empty (off) | Secret of 16+ characters that lifts the limit per visitor |
+| `OWNER_KEY` | empty (off) | Secret of 16+ characters that lifts the limit per visitor, and is needed to list or delete tracks |
 | `ALLOWED_ORIGIN` | `http://localhost:5173` | CORS origin for cross-origin API use |
 | `STATIC_DIR` | empty | Directory of the built frontend to serve |
 | `METRICS_ADDR` | empty (disabled) | Metrics listener address, for example `:9091` |
@@ -200,18 +200,19 @@ Docker build context.
 
 ## API
 
-All endpoints are under `/api`.
+All endpoints are under `/api`. The owner key is sent in the `X-Owner-Key` header.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/health` | Health status and first AI model |
+| `GET` | `/health` | Health status and first AI model. 503 when the main database cannot be read |
 | `GET` | `/limits` | What is left of today's AI limits |
 | `GET` | `/ai-stats` | Public AI totals per model and day, `?days=7`, `30`, or `all` |
 | `GET` | `/search` | Search LRCLIB |
-| `GET` | `/tracks` | List saved tracks |
+| `GET` | `/tracks` | List saved tracks. Needs the owner key |
 | `POST` | `/tracks/import` | Import a track from LRCLIB |
 | `POST` | `/tracks/import-lrc` | Create a track from LRC text (200 KB, 500 lines) |
-| `GET`, `PUT`, `DELETE` | `/tracks/:id` | Read, update, or delete a track |
+| `GET`, `PUT` | `/tracks/:id` | Read or update a track |
+| `DELETE` | `/tracks/:id` | Delete a track. Needs the owner key |
 | `PUT` | `/tracks/:id/lines/:lineId` | Update a line. A `timestamp` such as `[01:23.45]` also sets its time |
 | `POST` | `/tracks/:id/lines/:lineId/revert` | Revert a line |
 | `POST` | `/tracks/:id/reset` | Clear translation and romanization progress |
@@ -249,7 +250,7 @@ docker compose up -d --build
 The application is published on `APP_PORT` (default `8080`). Data is stored in
 the `app-data` volume: `db.sqlite`, and `translation-logs.sqlite` with the
 translation history. The image runs as a non-root user and includes a health
-check on `/api/health`.
+check on `/api/health`, which fails when the main database cannot be read.
 When exposing the stack publicly, place it behind a reverse proxy with HTTPS.
 
 ## CI/CD and Operations

@@ -10,10 +10,7 @@ Next free ID: **RM-49**.
 
 Release blockers, security, and protection of user edits.
 
-| ID | Work | Done when |
-| --- | --- | --- |
-| RM-02 | Tighten URL handling for lyric-page scraping. | Regression tests pass and public lyric pages still import. |
-| RM-03 | Restrict track listing and deletion, which the frontend does not use. | Regression tests pass and the README endpoint table is updated. |
+Nothing is waiting here.
 
 ## Next
 
@@ -42,5 +39,4 @@ Better results, lower risk, and clearer feedback.
 
 ## Decisions needed
 
-1. **RM-03:** does any script or external tool use the listing or deletion endpoints?
-2. **RM-19:** how long are unused tracks kept?
+1. **RM-19:** how long are unused tracks kept?
