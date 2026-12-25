@@ -326,3 +326,13 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 **Decision:** Connect only to public addresses, on ports 80 and 443. The address is checked when the connection is made, so it covers every name and redirect. No proxy from the environment is used. Links must be `http` or `https` without a user name, at most five redirects are followed, and `robots.txt` is checked for each address. A page is read up to 3 MB, its `robots.txt` up to 500 KB, the extracted text up to 256 KB, and one import may take 30 seconds. A failed connection gives the user one general message; the reason goes to the server log.
 
 **Consequences:** Public lyric pages work as before. Pages on a local network, on other ports, or reachable only through a proxy cannot be imported.
+
+## ADR-031: The timestamp decides a line's time
+
+**Status:** Accepted, 2026-12
+
+**Context:** A line stores its timestamp as text and as milliseconds. An edit changed only the text, so exports were ordered by the old time, and any text was accepted as a timestamp.
+
+**Decision:** The timestamp is the value a person sees, edits, and exports, so it decides. The server accepts `mm:ss` with up to three decimals, with or without brackets, stores it as `[mm:ss.xx]`, and derives `time_ms` from that. A request cannot set the time itself. At startup the server rewrites stored rows that differ, without touching when they were last edited. A timestamp it cannot read is left as it is, and only the counts are logged.
+
+**Consequences:** Export order follows edits, and the two values cannot drift apart. Times are kept to hundredths, also on import. The repair needs no schema change (ADR-020), can run any number of times, and costs one read of all lines at startup. The editor keeps the song's line order; only the export is sorted.

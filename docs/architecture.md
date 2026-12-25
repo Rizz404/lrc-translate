@@ -141,7 +141,7 @@ Every aligned line is flagged for review. Translations the user wrote by hand ar
 
 ### Save and export
 
-Translations save 800 ms after typing stops. Leaving a field, line, or page saves whatever is still pending. Export runs entirely in the browser from the editor state.
+Translations save 800 ms after typing stops. Leaving a field, line, or page saves whatever is still pending. Export runs entirely in the browser from the editor state. A line's time is always read from its timestamp ([ADR-031](decisions.md#adr-031-the-timestamp-decides-a-lines-time)).
 
 ## External calls
 

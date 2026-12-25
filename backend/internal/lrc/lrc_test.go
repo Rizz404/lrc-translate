@@ -1,6 +1,9 @@
 package lrc
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestParse_Basic(t *testing.T) {
 	raw := "[ti:Sample]\n[ar:Someone]\n[00:01.00]first line\n[00:12.34]second line\n\n[00:00.50]zero-ish line\n"
@@ -111,5 +114,36 @@ func TestParseMeta(t *testing.T) {
 	got := ParseMeta("\ufeff[ti: Song ]\r\n[AR:Singer]\r\n[al:Album]\r\n[00:01.00]text")
 	if got != (Meta{Title: "Song", Artist: "Singer", Album: "Album"}) {
 		t.Errorf("got %+v", got)
+	}
+}
+
+func TestParseTimestamp(t *testing.T) {
+	for input, want := range map[string]struct {
+		timestamp string
+		timeMs    int64
+	}{
+		"[02:00.00]": {"[02:00.00]", 120000}, " 02:00.5 ": {"[02:00.50]", 120500},
+		"[0:07]": {"[00:07.00]", 7000}, "[00:12:34]": {"[00:12.34]", 12340},
+		"[00:12.349]": {"[00:12.34]", 12340}, "[125:00.00]": {"[125:00.00]", 7500000},
+		// Not timestamps.
+		"": {}, "banana": {}, "[00:75.00]": {}, "[00:1.00]": {}, "[00:01.00": {}, "00:01.00]": {},
+		"[00:01.00][00:02.00]": {}, "[00:01.00] x": {}, "[-1:00.00]": {}, "[1000:00.00]": {},
+	} {
+		timestamp, timeMs, ok := ParseTimestamp(input)
+		if timestamp != want.timestamp || timeMs != want.timeMs || ok != (want.timestamp != "") {
+			t.Errorf("%q = %q, %d, %v", input, timestamp, timeMs, ok)
+		}
+	}
+}
+
+func TestParseKeepsTimeInStepWithTimestamp(t *testing.T) {
+	lines, err := Parse("[00:12.349]later\n[00:12.341]sooner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Sorted by the full time, then cut to what the timestamp says.
+	want := []Line{{TimeMs: 12340, Timestamp: "[00:12.34]", Text: "sooner"}, {TimeMs: 12340, Timestamp: "[00:12.34]", Text: "later"}}
+	if !slices.Equal(lines, want) {
+		t.Errorf("got %+v", lines)
 	}
 }

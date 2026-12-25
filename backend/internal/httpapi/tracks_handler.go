@@ -244,6 +244,19 @@ func (s *Server) handleUpdateLine(c *gin.Context) {
 		return
 	}
 
+	var timestamp string
+	var timeMs int64
+	if req.Timestamp != nil {
+		var ok bool
+		if timestamp, timeMs, ok = lrc.ParseTimestamp(*req.Timestamp); !ok {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error":  "the timestamp must look like [01:23.45]",
+				"reason": "invalid_timestamp",
+			})
+			return
+		}
+	}
+
 	// Only the columns this request changes are written, so a translation that
 	// finishes at the same moment is not overwritten with the older copy.
 	var changed []string
@@ -257,12 +270,8 @@ func (s *Server) handleUpdateLine(c *gin.Context) {
 		changed = append(changed, "romanized", "romanized_source")
 	}
 	if req.Timestamp != nil {
-		line.Timestamp = *req.Timestamp
-		changed = append(changed, "timestamp")
-	}
-	if req.TimeMs != nil {
-		line.TimeMs = *req.TimeMs
-		changed = append(changed, "time_ms")
+		line.Timestamp, line.TimeMs = timestamp, timeMs
+		changed = append(changed, "timestamp", "time_ms")
 	}
 	if req.Translation != nil {
 		// Snapshot the last auto-generated suggestion before overwriting it,

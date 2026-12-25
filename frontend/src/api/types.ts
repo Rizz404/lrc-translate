@@ -96,8 +96,8 @@ export interface TrackSummary {
 export interface UpdateLineRequest {
   original?: string;
   romanized?: string;
+  /** "[mm:ss.xx]"; the server sets time_ms from it. */
   timestamp?: string;
-  time_ms?: number;
   translation?: string;
   /** false = reviewer confirmed the line as-is; method is kept. */
   needs_review?: boolean;

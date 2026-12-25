@@ -43,6 +43,15 @@ func Open(cfgDriver, dsn string) (*gorm.DB, error) {
 		return nil, fmt.Errorf("automigrate: %w", err)
 	}
 
+	// The app still works with the old times, so a failure does not stop it.
+	// Only counts are logged, never the lines.
+	switch repaired, unreadable, err := repairLineTimes(gdb); {
+	case err != nil:
+		log.Printf("WARNING: line times could not be checked: %v", err)
+	case repaired > 0 || unreadable > 0:
+		log.Printf("line times: %d repaired, %d with a timestamp that cannot be read", repaired, unreadable)
+	}
+
 	return gdb, nil
 }
 

@@ -41,7 +41,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| E1 | Edit the original, romanization, translation, and timestamp of each line. Changes save automatically. | Partial ([RM-06](roadmap.md#now)) |
+| E1 | Edit the original, romanization, translation, and timestamp of each line. Changes save automatically. A timestamp that cannot be read is refused. | Done |
 | E2 | Revert a manually edited translation to the last automatic suggestion. | Partial ([RM-12](roadmap.md#next)) |
 | E3 | Reset all translation and romanization progress on a track, after confirmation. Lyrics and timestamps stay. | Done |
 | E4 | See the timestamp of every line while reading, without opening the line. | Done |
@@ -102,7 +102,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | X1 | Copy or download the `.lrc` without a server round trip. | Done |
 | X2 | Export matches the editor: original or romanized lyrics, whichever is shown. | Done |
 | X3 | Optionally add the translation as a second line at the same timestamp, with or without parentheses. | Done |
-| X4 | Lines are written in timestamp order. | Partial ([RM-06](roadmap.md#now)) |
+| X4 | Lines are written in timestamp order. | Done |
 
 ## Quality requirements
 

@@ -161,10 +161,10 @@ type UpdateTrackRequest struct {
 // Romanized sets RomanizedSource to "manual", protecting it from later
 // being overwritten by a bulk Romanize the same way a "scrape" source is.
 type UpdateLineRequest struct {
-	Original    *string `json:"original"`
-	Romanized   *string `json:"romanized"`
-	Timestamp   *string `json:"timestamp"` // "[mm:ss.xx]"
-	TimeMs      *int64  `json:"time_ms"`
+	Original  *string `json:"original"`
+	Romanized *string `json:"romanized"`
+	// Timestamp is "[mm:ss.xx]". It also sets the time, which cannot be sent.
+	Timestamp   *string `json:"timestamp"`
 	Translation *string `json:"translation"`
 	// NeedsReview lets a reviewer confirm a flagged line as-is (false)
 	// without editing it, so its method (mt/ai/scrape) is kept.

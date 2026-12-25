@@ -16,6 +16,22 @@ export const DEFAULT_LRC_EXPORT_OPTIONS: LrcExportOptions = {
 };
 
 /**
+ * Reads a typed timestamp the way the server does (lrc.ParseTimestamp), or
+ * null. For edits that are exported before they are saved.
+ */
+export function parseTimestamp(value: string): { timestamp: string; time_ms: number } | null {
+  let s = value.trim();
+  if (s.startsWith("[") && s.endsWith("]")) s = s.slice(1, -1);
+  const m = /^(\d{1,3}):([0-5]\d)(?:[.:](\d{1,3}))?$/.exec(s);
+  if (!m) return null;
+  const centis = (m[3] ?? "").padEnd(2, "0").slice(0, 2);
+  return {
+    timestamp: `[${String(Number(m[1])).padStart(2, "0")}:${m[2]}.${centis}]`,
+    time_ms: Number(m[1]) * 60_000 + Number(m[2]) * 1000 + Number(centis) * 10,
+  };
+}
+
+/**
  * Builds plain LRC text from a track's lines, purely client-side. This is
  * what makes "skip terjemahan -> copy/download langsung" instant with no
  * backend round-trip (see docs/decisions.md, ADR-004).

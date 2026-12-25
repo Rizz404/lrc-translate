@@ -10,9 +10,7 @@ Next free ID: **RM-49**.
 
 Release blockers, security, and protection of user edits.
 
-| ID | Work | Done when |
-| --- | --- | --- |
-| RM-06 | Validate timestamps on the server and keep `time_ms` in step with them. Repair rows that already differ. | Bad formats are rejected and export order follows the edited time. |
+Nothing is waiting here.
 
 ## Next
 
