@@ -269,3 +269,59 @@ func TestAlign_PreservesInstrumentalGaps(t *testing.T) {
 		t.Errorf("instrumental gap at index 1 should stay empty, got %q", got[1])
 	}
 }
+
+// The scraped text has as many lines as the track has with its gap counted, so
+// a plain count looked like a match: a line landed in the gap and the rest
+// shifted.
+func TestAlign_GapsDoNotTakeTextWhenTheCountsHappenToMatch(t *testing.T) {
+	original := []string{"o1", "o2", "", "o3", "o4"}
+	scraped := []string{"t1", "t2", "t3", "t4", "footer"}
+
+	got, contexts := AlignWithContext(original, scraped)
+	if got[2] != "" || contexts[2] != (Context{}) {
+		t.Errorf("the gap got %q (%+v)", got[2], contexts[2])
+	}
+	// The footer makes it a guess, but no line is pushed into the gap.
+	if got[0] != "t1" || got[1] != "t2" {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestAlign_OneLinePerLyricLineSkipsTheGaps(t *testing.T) {
+	original := []string{"o1", "o2", "", "o3", "o4"}
+	// No blank line, one translation per line that has words.
+	got, contexts := AlignWithContext(original, []string{"t1", "t2", "t3", "t4"})
+	if want := []string{"t1", "t2", "", "t3", "t4"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if contexts[3] != (Context{Prev: "t2", Matched: "t3", Next: "t4"}) {
+		t.Errorf("context = %+v", contexts[3])
+	}
+	// The same with the gap marked somewhere else in the source.
+	got = Align(original, []string{"t1", "t2", "t3", "", "t4"})
+	if want := []string{"t1", "t2", "", "t3", "t4"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// The case of the audit: the extra text makes the count equal to the track's
+// lines with the gap. Nothing may land in the gap, and nothing may move.
+func TestAlign_ExtraTextAfterTheLyricsDoesNotShiftLines(t *testing.T) {
+	got := Align([]string{"o1", "o2", "", "o3", "o4"}, []string{"t1", "t2", "t3", "t4", "footer"})
+	if want := []string{"t1", "t2", "", "t3", "t4"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestAlign_ALineOfSymbolsIsAGap(t *testing.T) {
+	for name, tt := range map[string]struct{ original, scraped []string }{
+		"in the source":    {[]string{"o1", "o2", "", "o3"}, []string{"t1", "t2", "♪", "t3"}},
+		"in the lyrics":    {[]string{"o1", "o2", "♪", "o3"}, []string{"t1", "t2", "t3"}},
+		"in both of them":  {[]string{"o1", "o2", "♪ ♪", "o3"}, []string{"t1", "t2", "…", "t3"}},
+		"with extra lines": {[]string{"o1", "o2", "♪", "o3"}, []string{"t1", "t2", "~", "t3", "---"}},
+	} {
+		if got, want := Align(tt.original, tt.scraped), []string{"t1", "t2", "", "t3"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: got %q, want %q", name, got, want)
+		}
+	}
+}
