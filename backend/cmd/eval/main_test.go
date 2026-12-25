@@ -102,7 +102,7 @@ func TestRunComparesModelsAndEarlierRuns(t *testing.T) {
 	if err := run(context.Background(), o, providers, &out); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"A: model good", "B: model down", "4.0", "unavailable", "0 of 1 songs failed", "1 of 1 songs failed", "drafts"} {
+	for _, want := range []string{"A: model good", "B: model down", "4.0", "unavailable", "0 of 1 songs failed", "1 of 1 songs failed"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("report is missing %q:\n%s", want, out.String())
 		}
@@ -115,6 +115,16 @@ func TestRunComparesModelsAndEarlierRuns(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "C: model good") || !strings.Contains(out.String(), "(+0.0)") {
 		t.Errorf("no comparison with the earlier run:\n%s", out.String())
+	}
+}
+
+func TestReportWarnsAboutDraftReferences(t *testing.T) {
+	for status, warned := range map[string]bool{"draft": true, "approved": false} {
+		var out strings.Builder
+		printReport(&out, []Run{{Model: "m", Songs: []Result{{Song: "s", ReferenceStatus: status}}}})
+		if got := strings.Contains(out.String(), "drafts"); got != warned {
+			t.Errorf("%s: warned=%v:\n%s", status, got, out.String())
+		}
 	}
 }
 

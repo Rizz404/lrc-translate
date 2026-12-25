@@ -4,7 +4,7 @@
   "artist": "LRC Translate evaluation set",
   "source_lang": "en",
   "target_lang": "id",
-  "reference_status": "draft",
+  "reference_status": "approved",
   "lines": [
     { "text": "You left the porch light on for me", "reference": "Kamu biarkan lampu teras menyala untukku" },
     { "text": "I saw it from the end of the road", "reference": "Aku melihatnya dari ujung jalan" },

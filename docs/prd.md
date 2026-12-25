@@ -114,7 +114,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | Accessibility | Every control has an accessible name, focus is visible, status changes are announced, and reduced motion is respected. |
 | Language | Every interface string exists in English and Indonesian. |
 | Errors | Messages say what happened and what to do next, in the user's language. |
-| AI quality | Changes to models, prompts, or retrieval are compared on a fixed set of songs with [`cmd/eval`](development.md#compare-translation-quality). The reference translations are still drafts. |
+| AI quality | Changes to models, prompts, or retrieval are compared on a fixed set of songs with [`cmd/eval`](development.md#compare-translation-quality). A person has approved the reference translations. |
 | AI monitoring | A public page shows duration, failures, fallbacks, tokens, and cost per model, as totals only ([ADR-024](decisions.md#adr-024-ai-monitoring-is-public-and-shows-totals-only)). |
 | Usage limits | AI requests are limited per visitor and for the whole server per day, so strangers cannot use up the quota. A refused action says when to try again, and reading, editing, and exporting keep working. |
 | Security | Untrusted input is validated on the server. Secrets never reach the browser, logs, or Git. |
