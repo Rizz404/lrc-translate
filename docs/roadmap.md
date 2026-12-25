@@ -46,4 +46,3 @@ Better results, lower risk, and clearer feedback.
 
 1. **RM-03:** does any script or external tool use the listing or deletion endpoints?
 2. **RM-19:** how long are unused tracks kept?
-3. **Evaluation:** are the draft reference translations in `backend/internal/evalset/songs` right? Scores are provisional until they are approved.
