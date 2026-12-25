@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -378,22 +379,29 @@ func toLineDTO(l appdb.Line) LineDTO {
 	return dto
 }
 
-// detectLanguage makes a best-effort guess ("ja" or "") by checking whether
-// any line contains Hiragana/Katakana/Kanji characters. Good enough to decide
-// whether to surface the "Romanize" action in the UI — not a
-// general-purpose language detector.
+// minKanaShare is the part of the kana and Han characters that must be kana.
+// Japanese writes far more; Chinese lyrics have at most a decorative few.
+const minKanaShare = 0.1
+
+// detectLanguage makes a best-effort guess ("ja" or "") from the whole song,
+// so lines of kanji alone are recognised with the rest. Han characters are also
+// Chinese, so only kana count as Japanese. It decides whether to offer
+// "Romanize" — it is not a general-purpose language detector.
 func detectLanguage(lines []lrc.Line) string {
+	kana, han := 0, 0
 	for _, l := range lines {
 		for _, r := range l.Text {
 			switch {
-			case r >= 0x3040 && r <= 0x309F: // Hiragana
-				return "ja"
-			case r >= 0x30A0 && r <= 0x30FF: // Katakana
-				return "ja"
-			case r >= 0x4E00 && r <= 0x9FFF: // CJK Unified Ideographs (kanji)
-				return "ja"
+			// The scripts leave out "・" and "ー", which Chinese text uses too.
+			case unicode.In(r, unicode.Hiragana, unicode.Katakana):
+				kana++
+			case unicode.Is(unicode.Han, r):
+				han++
 			}
 		}
+	}
+	if kana > 0 && float64(kana) >= minKanaShare*float64(kana+han) {
+		return "ja"
 	}
 	return ""
 }

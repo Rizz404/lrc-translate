@@ -103,7 +103,7 @@ The first manual edit stores the previous translation in the `suggested_*` field
 
 ### Import
 
-The LRC comes from the chosen LRCLIB entry, or from text the user pasted or uploaded (at most 200 KB and 500 lines). The server parses it, applies `[offset:]`, removes per-word tags, guesses whether the lyrics are Japanese, and saves a new track. For pasted text, title and artist come from the form, then from `[ti:]` and `[ar:]`. A source line with several timestamps becomes several lines. Importing the same song twice creates two independent tracks.
+The LRC comes from the chosen LRCLIB entry, or from text the user pasted or uploaded (at most 200 KB and 500 lines). The server parses it, applies `[offset:]`, removes per-word tags, guesses whether the lyrics are Japanese, and saves a new track. The guess reads the whole song: it is Japanese when at least a tenth of its kana and Han characters are kana. For pasted text, title and artist come from the form, then from `[ti:]` and `[ar:]`. A source line with several timestamps becomes several lines. Importing the same song twice creates two independent tracks.
 
 "Create & translate" hands the chosen language to the editor in memory, so a refresh never starts the translation again.
 
