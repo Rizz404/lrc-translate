@@ -204,7 +204,7 @@ All endpoints are under `/api`. The owner key is sent in the `X-Owner-Key` heade
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/health` | Health status and first AI model |
+| `GET` | `/health` | Health status and first AI model. 503 when the main database cannot be read |
 | `GET` | `/limits` | What is left of today's AI limits |
 | `GET` | `/ai-stats` | Public AI totals per model and day, `?days=7`, `30`, or `all` |
 | `GET` | `/search` | Search LRCLIB |
@@ -250,7 +250,7 @@ docker compose up -d --build
 The application is published on `APP_PORT` (default `8080`). Data is stored in
 the `app-data` volume: `db.sqlite`, and `translation-logs.sqlite` with the
 translation history. The image runs as a non-root user and includes a health
-check on `/api/health`.
+check on `/api/health`, which fails when the main database cannot be read.
 When exposing the stack publicly, place it behind a reverse proxy with HTTPS.
 
 ## CI/CD and Operations

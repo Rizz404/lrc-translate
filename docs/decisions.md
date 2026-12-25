@@ -314,4 +314,4 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 
 **Decision:** `GET /api/tracks` and `DELETE /api/tracks/:id` need the owner key of ADR-028, with the same check and the same limit on wrong keys. Without a key on the server, both are closed. Reading, editing, and exporting a track through its link stay open.
 
-**Consequences:** A visitor sees only the tracks they have a link to. Anyone with the link can still edit that track. The owner lists and deletes with a tool such as `curl`.
+**Consequences:** A visitor sees only the tracks they have a link to. Anyone with the link can still edit that track. The owner lists and deletes with a tool such as `curl`. The deployment's smoke test used to read the track list to show that the database works; it now relies on `/api/health`, which reads the main database itself and needs no key.
