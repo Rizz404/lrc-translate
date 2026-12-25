@@ -55,8 +55,8 @@ Run these from the GitHub Actions page on `main`.
 ## Monitoring
 
 - **AI:** the public page `/stats` shows requests, failures, fallbacks, average time, tokens, and cost per model ([ADR-024](decisions.md#adr-024-ai-monitoring-is-public-and-shows-totals-only)). Anyone who can open the app can open it.
-- **Health:** `GET /api/health` returns the status and the first AI model. It does not test the database or the AI.
-- **Container health:** in the default setup, the image's health check also verifies that the SQLite file is readable and writable.
+- **Health:** `GET /api/health` reads the main database, then returns the status and the first AI model. When the database cannot be read it answers 503 with the status `unavailable`, and the server log says why. It waits up to 2 seconds for a locked database, so a brief lock is not reported. It does not test the translation history or the AI.
+- **Container health:** the image's health check calls `/api/health`, and in the default setup also verifies that the SQLite file is readable and writable. It takes three failures in a row, 30 seconds apart, to mark the container unhealthy.
 - **Metrics:** set `METRICS_ADDR` to expose `/metrics` on a separate port. Never publish that port. It provides `http_server_requests_total` and `http_server_request_duration_seconds`.
 - **Staging** is scraped by [centralized-monitoring-deployment](https://github.com/Rizz404/centralized-monitoring-deployment) at `lrc-translate-staging-metrics:9091`.
 - **Production** is watched with an HTTPS probe of `/api/health`.
@@ -75,6 +75,7 @@ Run these from the GitHub Actions page on `main`.
 | Translation history stays empty | The history file cannot be opened or written | Check the server log and the permissions of the data directory |
 | Server exits at startup naming an `AI_n_` setting | That provider is only partly filled in | Set the named value, or empty the whole group |
 | Container job fails in **Enforce vulnerability policy** | A base image or dependency has a fixed vulnerability | Update the image digest or dependency |
+| `/api/health` answers 503 | The main database is missing, damaged, locked for long, or not readable | Check the server log line starting with `health:`, and the data volume |
 
 The users' translation history holds only a reason code. The server log has the provider, model, duration, and HTTP status of each attempt, never lyrics or keys.
 
@@ -110,6 +111,15 @@ Name only a header that your proxy **sets or appends to** on every request. A he
 Without the key, `GET /api/limits` still says which header was read (`client.source`, or `connection`) and whether the address is a public one (`client.public`). `connection` or `false` behind a proxy means the setting is wrong. The app never logs or stores the address; your proxies have their own logs.
 
 Five wrong keys from one address close owner access to it for an hour.
+
+## Listing and deleting tracks
+
+Only the owner can ([ADR-029](decisions.md#adr-029-only-the-owner-lists-and-deletes-tracks)). Without `OWNER_KEY`, nobody can.
+
+```sh
+curl -H "X-Owner-Key: $OWNER_KEY" https://<domain>/api/tracks
+curl -X DELETE -H "X-Owner-Key: $OWNER_KEY" https://<domain>/api/tracks/<id>
+```
 
 ## Approved corrections
 

@@ -12,7 +12,6 @@ Release blockers, security, and protection of user edits.
 
 | ID | Work | Done when |
 | --- | --- | --- |
-| RM-03 | Restrict track listing and deletion, which the frontend does not use. | Regression tests pass and the README endpoint table is updated. |
 | RM-06 | Validate timestamps on the server and keep `time_ms` in step with them. Repair rows that already differ. | Bad formats are rejected and export order follows the edited time. |
 
 ## Next
@@ -42,5 +41,4 @@ Better results, lower risk, and clearer feedback.
 
 ## Decisions needed
 
-1. **RM-03:** does any script or external tool use the listing or deletion endpoints?
-2. **RM-19:** how long are unused tracks kept?
+1. **RM-19:** how long are unused tracks kept?

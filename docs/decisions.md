@@ -7,6 +7,7 @@ Add a record when a choice is costly to reverse or would surprise a new reader. 
 Template:
 
 ```markdown
+
 ## ADR-NNN: Short statement of the decision
 
 **Status:** Accepted, YYYY-MM
@@ -305,6 +306,16 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 **Decision:** Count each request as it leaves, in the HTTP transport of the AI clients, against 60 per visitor and 300 for the server per UTC day. A request to a server that was never reached is given back. Starting an action is refused when nothing is left; a run that reaches a limit on the way stops there. The counts live in memory and are written to the second database file; when that file cannot be opened, they do not survive a restart. A visitor is told apart by address, read from one configured header or else from the connection, and stored only as a hash keyed with a secret of that day; earlier days are deleted. The addresses of one IPv6 `/64` count as one. An optional owner key, sent in a request header, lifts the limit per visitor only.
 
 **Consequences:** Retries and fallbacks cannot pass a limit, and new AI features are counted without extra code once they name who pays. Without the header setting, everyone behind a proxy shares one visitor limit. Someone who can read the file could work out today's addresses from the secret stored beside the counts. People on one network can share a limit, and many addresses can still use up the server's. The deployment backup includes the counts but not the secret, so restoring one from the same day brings back the server's older total and starts every visitor at zero. It relies on a single server process, and the main schema stays unchanged (ADR-020).
+
+## ADR-029: Only the owner lists and deletes tracks
+
+**Status:** Accepted, 2026-12
+
+**Context:** The app has no accounts, and a track is reached through its link. The frontend does not list or delete tracks, so nobody needs to do either without being the owner.
+
+**Decision:** `GET /api/tracks` and `DELETE /api/tracks/:id` need the owner key of ADR-028, with the same check and the same limit on wrong keys. Without a key on the server, both are closed. Reading, editing, and exporting a track through its link stay open.
+
+**Consequences:** A visitor sees only the tracks they have a link to. Anyone with the link can still edit that track. The owner lists and deletes with a tool such as `curl`. The deployment's smoke test used to read the track list to show that the database works; it now relies on `/api/health`, which reads the main database itself and needs no key.
 
 ## ADR-030: Fetch only public web pages
 
