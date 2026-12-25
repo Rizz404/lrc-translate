@@ -7,6 +7,7 @@ Add a record when a choice is costly to reverse or would surprise a new reader. 
 Template:
 
 ```markdown
+
 ## ADR-NNN: Short statement of the decision
 
 **Status:** Accepted, YYYY-MM
@@ -315,3 +316,13 @@ To re-enable the tools, restore the route in `router.go`, the mutation and butto
 **Decision:** `GET /api/tracks` and `DELETE /api/tracks/:id` need the owner key of ADR-028, with the same check and the same limit on wrong keys. Without a key on the server, both are closed. Reading, editing, and exporting a track through its link stay open.
 
 **Consequences:** A visitor sees only the tracks they have a link to. Anyone with the link can still edit that track. The owner lists and deletes with a tool such as `curl`. The deployment's smoke test used to read the track list to show that the database works; it now relies on `/api/health`, which reads the main database itself and needs no key.
+
+## ADR-030: Fetch only public web pages
+
+**Status:** Accepted, 2026-12
+
+**Context:** The server fetches links that visitors supply. It runs next to other services, and has 512 MB of memory.
+
+**Decision:** Connect only to public addresses, on ports 80 and 443. The address is checked when the connection is made, so it covers every name and redirect. No proxy from the environment is used. Links must be `http` or `https` without a user name, at most five redirects are followed, and `robots.txt` is checked for each address. A page is read up to 3 MB, its `robots.txt` up to 500 KB, the extracted text up to 256 KB, and one import may take 30 seconds. A failed connection gives the user one general message; the reason goes to the server log.
+
+**Consequences:** Public lyric pages work as before. Pages on a local network, on other ports, or reachable only through a proxy cannot be imported.

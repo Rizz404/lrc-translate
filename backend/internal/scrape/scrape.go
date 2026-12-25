@@ -19,12 +19,10 @@ package scrape
 import (
 	"context"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/PuerkitoBio/goquery"
 	"github.com/temoto/robotstxt"
@@ -33,8 +31,6 @@ import (
 // userAgent identifies this tool honestly to servers it talks to, rather
 // than spoofing a browser.
 const userAgent = "lrc-translate-bot/0.1 (+personal lyric-translation tool; fetches only URLs a user explicitly supplies)"
-
-var httpClient = &http.Client{Timeout: 15 * time.Second}
 
 // ErrDisallowedByRobots is returned when the target site's robots.txt
 // disallows this bot from fetching the requested path.
@@ -50,27 +46,18 @@ var ErrDisallowedByRobots = fmt.Errorf("scraping disallowed by the site's robots
 // is expected to ask the user instead — see db.ScrapeSource.Language).
 func Scrape(ctx context.Context, rawURL string) (translation, romanized, language string, err error) {
 	target, err := url.Parse(rawURL)
-	if err != nil || (target.Scheme != "http" && target.Scheme != "https") {
-		return "", "", "", fmt.Errorf("invalid URL %q", rawURL)
-	}
-
-	allowed, err := checkRobots(ctx, target)
 	if err != nil {
-		// Fail open on robots.txt fetch errors (e.g. no robots.txt at all,
-		// which is a valid and common case meaning "everything allowed") —
-		// only a fetched-and-parsed explicit disallow blocks us.
-		allowed = true
+		return "", "", "", ErrInvalidURL
 	}
-	if !allowed {
-		return "", "", "", ErrDisallowedByRobots
-	}
+	ctx, cancel := context.WithTimeout(ctx, fetchTimeout)
+	defer cancel()
 
-	html, err := fetch(ctx, target.String())
+	html, final, err := fetch(ctx, target)
 	if err != nil {
 		return "", "", "", err
 	}
 
-	if isUtatimeHost(target.Host) {
+	if isUtatimeHost(final.Hostname()) {
 		return parseUtatimeHTML(html)
 	}
 
@@ -82,61 +69,25 @@ func Scrape(ctx context.Context, rawURL string) (translation, romanized, languag
 }
 
 func checkRobots(ctx context.Context, target *url.URL) (bool, error) {
-	robotsURL := fmt.Sprintf("%s://%s/robots.txt", target.Scheme, target.Host)
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, robotsURL, nil)
+	robotsURL := &url.URL{Scheme: target.Scheme, Host: target.Host, Path: "/robots.txt"}
+	body, _, status, err := get(ctx, robotsURL, maxRobotsBytes, nil)
 	if err != nil {
 		return false, err
 	}
-	req.Header.Set("User-Agent", userAgent)
 
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		return false, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
+	if status != http.StatusOK {
 		// No robots.txt (404) or inaccessible -> treat as "no restrictions
 		// declared" rather than blocking the user's request.
 		return true, nil
 	}
 
-	body, err := io.ReadAll(resp.Body)
+	// What lies beyond the limit is ignored.
+	robots, err := robotstxt.FromBytes(body[:min(len(body), maxRobotsBytes)])
 	if err != nil {
 		return false, err
 	}
 
-	robots, err := robotstxt.FromBytes(body)
-	if err != nil {
-		return false, err
-	}
-
-	return robots.TestAgent(target.Path, userAgent), nil
-}
-
-func fetch(ctx context.Context, rawURL string) (string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set("User-Agent", userAgent)
-
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("fetch %s: %w", rawURL, err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("fetch %s: unexpected status %d", rawURL, resp.StatusCode)
-	}
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", err
-	}
-	return string(body), nil
+	return robots.TestAgent(target.RequestURI(), userAgent), nil
 }
 
 // noiseTagsSelector removes elements that are never lyric/translation
@@ -145,6 +96,9 @@ func fetch(ctx context.Context, rawURL string) (string, error) {
 const noiseTagsSelector = "script, style, nav, header, footer, aside, form, noscript, iframe, svg"
 
 var whitespaceRe = regexp.MustCompile(`[ \t]+`)
+
+// maxTextBytes is far more than the words of a song need.
+const maxTextBytes = 256 << 10
 
 // extractText pulls readable text out of raw HTML using a generic
 // readability-style heuristic: strip non-content chrome, then read text
@@ -161,25 +115,31 @@ func extractText(html string) (string, error) {
 
 	var lines []string
 	seenLast := ""
+	size := 0
 
-	doc.Find("p, li, td, div, span").Each(func(_ int, sel *goquery.Selection) {
+	doc.Find("p, li, td, div, span").EachWithBreak(func(_ int, sel *goquery.Selection) bool {
 		// Only take elements whose direct text (not just descendant text)
 		// is non-trivial, to avoid emitting the same paragraph once per
 		// wrapping container.
 		if sel.Children().Length() > 0 && !hasDirectText(sel) {
-			return
+			return true
 		}
 
 		text := strings.TrimSpace(whitespaceRe.ReplaceAllString(sel.Text(), " "))
 		if text == "" || len([]rune(text)) < 2 {
-			return
+			return true
 		}
 		if text == seenLast {
-			return // collapse immediate duplicates (nested containers, etc.)
+			return true // collapse immediate duplicates (nested containers, etc.)
 		}
 
+		// Nested elements repeat their text, so the result can outgrow the page.
+		if size += len(text); size > maxTextBytes {
+			return false
+		}
 		lines = append(lines, text)
 		seenLast = text
+		return true
 	})
 
 	if len(lines) == 0 {
