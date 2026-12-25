@@ -131,9 +131,9 @@ The revision assistant sends the user's request with three tools: read lines, se
 ### Scrape and align
 
 1. **Scrape** fetches the page from a public web server only, checking `robots.txt` for every address on the way, and stores its raw text ([ADR-030](decisions.md#adr-030-fetch-only-public-web-pages)). utatime.com has a dedicated parser that also reads romaji; other pages use generic text extraction, and the user supplies the language.
-2. **Align** maps that text onto the track using the first strategy that fits:
-   1. same length with blank lines in the same places: one to one;
-   2. same number of non-blank lines as track lines: one to one;
+2. **Align** maps that text onto the track using the first strategy that fits. A gap is a line without a letter or digit, and never receives text.
+   1. same length with gaps in the same places: one to one;
+   2. as many lines of text as the track has lines with words, or lines in total: in order onto the lines with words, leaving the rest of the text unused;
    3. same number of blocks: block by block;
    4. otherwise: proportional.
 

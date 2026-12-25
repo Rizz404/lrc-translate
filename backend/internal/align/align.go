@@ -9,6 +9,7 @@ package align
 import (
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 // annotationRe matches a line that is purely a structural marker, e.g.
@@ -33,8 +34,10 @@ var annotationRe = regexp.MustCompile(`^\s*[\[(].*[\])]\s*$`)
 //     entry per original line themselves (e.g. utatime.com's ".line-text"
 //     spans, see internal/scrape/utatime.go) — trusting that alignment
 //     beats guessing at it via blocks.
-//  1. Else, if the cleaned (blank-stripped) scraped line count matches
-//     len(original) exactly, map 1:1 by position.
+//  1. Else, if the cleaned (blank-stripped) scraped line count matches the
+//     number of original lines that have words, or all lines with the gaps
+//     counted, map in order onto the lines that have words. Gaps never take
+//     a line; scraped lines left over at the end are not used.
 //  2. Else, if blank-line blocks can be split out on both sides and the
 //     block counts match, align block-by-block, then positionally within
 //     each block.
@@ -90,9 +93,8 @@ func AlignWithContext(original []string, scrapedRaw []string) ([]string, []Conte
 		copy(result, scrapedPositional)
 		fillContext(contexts, scrapedPositional, identityIndices(original))
 
-	case len(cleanedFlat) == len(original):
-		copy(result, cleanedFlat)
-		fillContext(contexts, cleanedFlat, identityIndices(original))
+	case len(cleanedFlat) == countLyrics(original) || len(cleanedFlat) == len(original):
+		fillContext(contexts, cleanedFlat, alignInOrder(result, original, cleanedFlat))
 
 	case len(scrapedBlocks) == len(originalBlocks) && len(scrapedBlocks) > 0:
 		idxs := alignByBlock(result, originalBlocks, scrapedBlocks)
@@ -106,6 +108,11 @@ func AlignWithContext(original []string, scrapedRaw []string) ([]string, []Conte
 	return result, contexts
 }
 
+// isGap reports a line without a letter or digit, such as an empty one or "♪".
+func isGap(line string) bool {
+	return !strings.ContainsFunc(line, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) })
+}
+
 // identityIndices returns, for each position in original, that same
 // position's index into a same-length, position-aligned scraped slice —
 // or -1 for a blank (instrumental gap) position, which never gets a
@@ -114,7 +121,7 @@ func AlignWithContext(original []string, scrapedRaw []string) ([]string, []Conte
 func identityIndices(original []string) []int {
 	idxs := make([]int, len(original))
 	for i, l := range original {
-		if strings.TrimSpace(l) == "" {
+		if isGap(l) {
 			idxs[i] = -1
 		} else {
 			idxs[i] = i
@@ -153,6 +160,9 @@ func trimAnnotationsKeepBlanks(raw []string) []string {
 		if annotationRe.MatchString(trimmed) {
 			continue
 		}
+		if isGap(trimmed) {
+			trimmed = ""
+		}
 		out = append(out, trimmed)
 	}
 	return out
@@ -167,7 +177,7 @@ func blanksLineUp(a, b []string) bool {
 		return false
 	}
 	for i := range a {
-		if (strings.TrimSpace(a[i]) == "") != (strings.TrimSpace(b[i]) == "") {
+		if isGap(a[i]) != isGap(b[i]) {
 			return false
 		}
 	}
@@ -189,7 +199,7 @@ func splitBlocks(raw []string) [][]string {
 
 	for _, line := range raw {
 		trimmed := strings.TrimSpace(line)
-		if trimmed == "" {
+		if isGap(trimmed) {
 			flush()
 			continue
 		}
@@ -224,7 +234,7 @@ func splitBlocksKeepEmpty(original []string) [][]indexedLine {
 	}
 
 	for i, line := range original {
-		if strings.TrimSpace(line) == "" {
+		if isGap(line) {
 			flush()
 			continue
 		}
@@ -289,6 +299,33 @@ func alignByBlock(result []string, originalBlocks [][]indexedLine, scrapedBlocks
 	return idxs
 }
 
+// alignInOrder gives the lines that have words the scraped lines one by one,
+// and returns each position's index into cleanedFlat, or -1.
+func alignInOrder(result, original, cleanedFlat []string) []int {
+	idxs := make([]int, len(result))
+	next := 0
+	for i, l := range original {
+		idxs[i] = -1
+		if isGap(l) {
+			continue
+		}
+		result[i], idxs[i] = cleanedFlat[next], next
+		next++
+	}
+	return idxs
+}
+
+// countLyrics is how many lines have words, so are not instrumental gaps.
+func countLyrics(original []string) int {
+	n := 0
+	for _, l := range original {
+		if !isGap(l) {
+			n++
+		}
+	}
+	return n
+}
+
 // alignProportional fills result and returns, per original position, that
 // position's index into cleanedFlat — or -1 for a blank/unmapped position.
 func alignProportional(result []string, original []string, cleanedFlat []string) []int {
@@ -300,19 +337,14 @@ func alignProportional(result []string, original []string, cleanedFlat []string)
 		return idxs
 	}
 
-	nonEmptyCount := 0
-	for _, l := range original {
-		if strings.TrimSpace(l) != "" {
-			nonEmptyCount++
-		}
-	}
+	nonEmptyCount := countLyrics(original)
 	if nonEmptyCount == 0 {
 		return idxs
 	}
 
 	seen := 0
 	for i, l := range original {
-		if strings.TrimSpace(l) == "" {
+		if isGap(l) {
 			continue
 		}
 		idx := proportionalIndex(seen, nonEmptyCount, len(cleanedFlat))

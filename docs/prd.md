@@ -82,7 +82,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | --- | --- | --- |
 | S1 | Find a page on utatime.com automatically, or accept a URL from the user. | Partial ([RM-12](roadmap.md#next)) |
 | S2 | Respect the site's `robots.txt`. | Done |
-| S3 | Align the text to the track and flag every aligned line for review. | Partial ([RM-08](roadmap.md#next)) |
+| S3 | Align the text to the track and flag every aligned line for review. Instrumental gaps stay empty. | Done |
 | S4 | Present this as the last resort, because alignment is a guess. | Done |
 
 ### Review
