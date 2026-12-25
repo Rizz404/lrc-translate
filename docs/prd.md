@@ -108,7 +108,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 
 | Area | Requirement |
 | --- | --- |
-| Data integrity | A long-running action never overwrites an edit made while it ran. |
+| Data integrity | A long-running action never overwrites an edit made while it ran. An action on many lines changes all of them or none. |
 | Visual design | Lyrics and the next useful action stand out first. The look follows one documented direction. See [DESIGN.md](../DESIGN.md). |
 | Mobile | The editor is usable at 375px. Fields are at least 16px and touch targets at least 44px on touch devices. |
 | Accessibility | Every control has an accessible name, focus is visible, status changes are announced, and reduced motion is respected. |

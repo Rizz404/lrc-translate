@@ -4,6 +4,9 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+
+	appdb "lrc-translate/backend/internal/db"
 )
 
 // POST /api/tracks/:id/romanize
@@ -22,6 +25,9 @@ func (s *Server) handleRomanizeTrack(c *gin.Context) {
 	}
 
 	resp := RomanizeResponse{Lines: []LineDTO{}}
+	// Worked out before the transaction, which should only be open to write.
+	var lines []appdb.Line
+	var previousSources []string
 	for _, line := range track.Lines {
 		if line.Original == "" {
 			continue
@@ -30,20 +36,30 @@ func (s *Server) handleRomanizeTrack(c *gin.Context) {
 			resp.SkippedCount++
 			continue
 		}
-		previousSource := line.RomanizedSource
+		previousSources = append(previousSources, line.RomanizedSource)
 		line.Romanized = s.romanizer.ToRomaji(line.Original)
 		line.RomanizedSource = "internal"
-		res := s.db.Select("romanized", "romanized_source").
-			Where("original = ? AND COALESCE(romanized_source, '') = ?", line.Original, previousSource).
-			Updates(&line)
-		if res.Error != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": res.Error.Error()})
-			return
+		lines = append(lines, line)
+	}
+
+	err = s.db.Transaction(func(tx *gorm.DB) error {
+		for i, line := range lines {
+			res := tx.Select("romanized", "romanized_source").
+				Where("original = ? AND COALESCE(romanized_source, '') = ?", line.Original, previousSources[i]).
+				Updates(&line)
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected == 0 {
+				continue // edited meanwhile, the edit wins
+			}
+			resp.Lines = append(resp.Lines, toLineDTO(line))
 		}
-		if res.RowsAffected == 0 {
-			continue // edited meanwhile, the edit wins
-		}
-		resp.Lines = append(resp.Lines, toLineDTO(line))
+		return nil
+	})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
 	}
 
 	c.JSON(http.StatusOK, resp)

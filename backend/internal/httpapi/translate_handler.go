@@ -189,26 +189,39 @@ func (s *Server) handleClearTranslation(c *gin.Context) {
 	targets := selectLines(track.Lines, req.LineIDs)
 
 	resp := ClearTranslationResponse{Lines: []LineDTO{}}
-	for _, line := range targets {
-		if line.Translation == "" && line.Method == appdb.MethodNone {
-			continue // already clear, nothing to do
-		}
+	// All or nothing. A line edited since it was read keeps the edit.
+	err = s.db.Transaction(func(tx *gorm.DB) error {
+		for _, line := range targets {
+			if line.Translation == "" && line.Method == appdb.MethodNone {
+				continue // already clear, nothing to do
+			}
+			read := line
 
-		line.Translation = ""
-		line.TranslationLang = ""
-		line.Method = appdb.MethodNone
-		line.SuggestedTranslation = ""
-		line.SuggestedMethod = ""
-		line.SuggestedTranslationLang = ""
-		line.NeedsReview = false
+			line.Translation = ""
+			line.TranslationLang = ""
+			line.Method = appdb.MethodNone
+			line.SuggestedTranslation = ""
+			line.SuggestedMethod = ""
+			line.SuggestedTranslationLang = ""
+			line.NeedsReview = false
 
-		// Only these columns: the lyric may have been edited since it was read.
-		if err := s.db.Select("translation", "translation_lang", "method", "suggested_translation",
-			"suggested_method", "suggested_translation_lang", "needs_review").Updates(&line).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to clear line: " + err.Error()})
-			return
+			// Only these columns: the lyric may have been edited since it was read.
+			res := tx.Select("translation", "translation_lang", "method", "suggested_translation",
+				"suggested_method", "suggested_translation_lang", "needs_review").
+				Where("COALESCE(translation, '') = ? AND COALESCE(method, '') = ?", read.Translation, read.Method).
+				Updates(&line)
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected > 0 {
+				resp.Lines = append(resp.Lines, toLineDTO(line))
+			}
 		}
-		resp.Lines = append(resp.Lines, toLineDTO(line))
+		return nil
+	})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to clear the translation: " + err.Error()})
+		return
 	}
 
 	c.JSON(http.StatusOK, resp)

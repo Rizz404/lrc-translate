@@ -161,4 +161,5 @@ The AI reference endpoint and the `ScrapeReference` component are kept but not r
 
 - One server process with its two SQLite files. Running translations live in its memory, so a restart ends them. Running several replicas is not supported.
 - Each request writes only the columns it changes, and long actions skip lines edited meanwhile. Two edits of the same field are still last-write-wins.
+- A change to many lines is one transaction, opened only to write, after any AI or network call.
 - Known defects are listed in the [roadmap](roadmap.md).
