@@ -110,6 +110,15 @@ Without the key, `GET /api/limits` still says which header was read (`client.sou
 
 Five wrong keys from one address close owner access to it for an hour.
 
+## Listing and deleting tracks
+
+Only the owner can ([ADR-029](decisions.md#adr-029-only-the-owner-lists-and-deletes-tracks)). Without `OWNER_KEY`, nobody can.
+
+```sh
+curl -H "X-Owner-Key: $OWNER_KEY" https://<domain>/api/tracks
+curl -X DELETE -H "X-Owner-Key: $OWNER_KEY" https://<domain>/api/tracks/<id>
+```
+
 ## Approved corrections
 
 Corrections you approve are sent as examples with new translations of similar lines ([ADR-023](decisions.md#adr-023-retrieval-uses-only-corrections-the-owner-approved)). Retrieval needs `EMBED_URL` and `EMBED_MODEL`, passed on by the Compose file on the host. Approve them with a command inside the app container:

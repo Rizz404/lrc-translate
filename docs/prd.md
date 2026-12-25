@@ -117,7 +117,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | AI quality | Changes to models, prompts, or retrieval are compared on a fixed set of songs with [`cmd/eval`](development.md#compare-translation-quality). A person has approved the reference translations. |
 | AI monitoring | A public page shows duration, failures, fallbacks, tokens, and cost per model, as totals only ([ADR-024](decisions.md#adr-024-ai-monitoring-is-public-and-shows-totals-only)). |
 | Usage limits | AI requests are limited per visitor and for the whole server per day, so strangers cannot use up the quota. A refused action says when to try again, and reading, editing, and exporting keep working. |
-| Security | Untrusted input is validated on the server. Secrets never reach the browser, logs, or Git. |
+| Security | Untrusted input is validated on the server. Secrets never reach the browser, logs, or Git. Only the owner can list or delete tracks. |
 | Portability | Runs as one container with its data in SQLite files, without requiring a paid service. Translation needs at least one OpenAI-compatible AI server. |
 
 Some of these are not fully met yet. The gaps are tracked in the [roadmap](roadmap.md).

@@ -17,7 +17,7 @@ flowchart LR
 
 In production, one container runs the Go server, which also serves the built frontend. Unknown paths outside `/api/` return `index.html` so client-side routes survive a refresh. In development, Vite serves the frontend and proxies `/api`.
 
-There are no accounts. A track's URL contains a random UUID, and anyone with the URL can edit the track.
+There are no accounts. A track's URL contains a random UUID, and anyone with the URL can edit the track. Listing and deleting tracks need the owner key ([ADR-029](decisions.md#adr-029-only-the-owner-lists-and-deletes-tracks)).
 
 ## Backend
 

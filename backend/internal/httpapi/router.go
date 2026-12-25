@@ -128,12 +128,12 @@ func NewRouter(s *Server, allowedOrigin, staticDir string) *gin.Engine {
 		api.GET("/search", s.handleSearch)
 		api.GET("/ai-stats", s.handleAIStats)
 
-		api.GET("/tracks", s.handleListTracks)
+		api.GET("/tracks", s.requireOwner, s.handleListTracks)
 		api.POST("/tracks/import", s.handleImportTrack)
 		api.POST("/tracks/import-lrc", s.handleImportLRC)
 		api.GET("/tracks/:id", s.handleGetTrack)
 		api.PUT("/tracks/:id", s.handleUpdateTrack)
-		api.DELETE("/tracks/:id", s.handleDeleteTrack)
+		api.DELETE("/tracks/:id", s.requireOwner, s.handleDeleteTrack)
 
 		api.PUT("/tracks/:id/lines/:lineId", s.handleUpdateLine)
 		api.POST("/tracks/:id/lines/:lineId/revert", s.handleRevertLine)
