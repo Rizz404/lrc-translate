@@ -265,6 +265,7 @@ export const id = {
   errors: {
     retryAt: "Coba lagi setelah {{time}}.",
     invalidTimestamp: "Timestamp belum tersimpan. Tulis seperti [01:23.45].",
+    noPageFound: "Lagu ini tidak ditemukan otomatis. Paste link halaman yang berisi terjemahannya.",
     network: "Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi.",
     notFound: "Data tidak ditemukan. Mungkin sudah dihapus.",
     server: "Terjadi kesalahan di server. Coba lagi sebentar lagi. ({{detail}})",
