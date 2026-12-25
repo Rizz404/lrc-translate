@@ -48,8 +48,11 @@ func (s *Server) handleScrapeTrack(c *gin.Context) {
 	}
 	if err != nil {
 		status := http.StatusBadGateway
-		if errors.Is(err, scrape.ErrDisallowedByRobots) {
+		switch {
+		case errors.Is(err, scrape.ErrDisallowedByRobots):
 			status = http.StatusForbidden
+		case errors.Is(err, scrape.ErrInvalidURL):
+			status = http.StatusBadRequest
 		}
 		if autoDiscovered {
 			// Auto-discovery failing isn't a server error — it's an

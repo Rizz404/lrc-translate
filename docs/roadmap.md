@@ -12,7 +12,6 @@ Release blockers, security, and protection of user edits.
 
 | ID | Work | Done when |
 | --- | --- | --- |
-| RM-02 | Tighten URL handling for lyric-page scraping. | Regression tests pass and public lyric pages still import. |
 | RM-03 | Restrict track listing and deletion, which the frontend does not use. | Regression tests pass and the README endpoint table is updated. |
 | RM-06 | Validate timestamps on the server and keep `time_ms` in step with them. Repair rows that already differ. | Bad formats are rejected and export order follows the edited time. |
 

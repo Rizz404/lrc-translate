@@ -182,11 +182,7 @@ func searchUtatimeLyricURL(ctx context.Context, artist, title string) (string, e
 		return "", parseErr
 	}
 
-	if allowed, robotsErr := checkRobots(ctx, target); robotsErr == nil && !allowed {
-		return "", ErrDisallowedByRobots
-	}
-
-	body, err := fetch(ctx, endpoint)
+	body, _, err := fetch(ctx, target)
 	if err != nil {
 		return "", err
 	}
@@ -207,6 +203,9 @@ func searchUtatimeLyricURL(ctx context.Context, artist, title string) (string, e
 // fall back to asking the user for the page URL directly — not as a reason
 // to retry more guesses.
 func TryAutoDiscoverUtatime(ctx context.Context, artist, title string) (resolvedURL, translation, romanized, language string, err error) {
+	ctx, cancel := context.WithTimeout(ctx, fetchTimeout)
+	defer cancel()
+
 	var candidates []string
 	searchURL, searchErr := searchUtatimeLyricURL(ctx, artist, title)
 	if searchErr == nil {
@@ -226,13 +225,7 @@ func TryAutoDiscoverUtatime(ctx context.Context, artist, title string) (resolved
 			continue
 		}
 
-		allowed, robotsErr := checkRobots(ctx, target)
-		if robotsErr == nil && !allowed {
-			lastErr = ErrDisallowedByRobots
-			continue
-		}
-
-		html, fetchErr := fetch(ctx, candidate)
+		html, _, fetchErr := fetch(ctx, target)
 		if fetchErr != nil {
 			lastErr = fetchErr
 			continue

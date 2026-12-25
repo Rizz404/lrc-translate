@@ -130,7 +130,7 @@ The revision assistant sends the user's request with three tools: read lines, se
 
 ### Scrape and align
 
-1. **Scrape** checks `robots.txt`, fetches the page, and stores its raw text. utatime.com has a dedicated parser that also reads romaji; other pages use generic text extraction, and the user supplies the language.
+1. **Scrape** fetches the page from a public web server only, checking `robots.txt` for every address on the way, and stores its raw text ([ADR-030](decisions.md#adr-030-fetch-only-public-web-pages)). utatime.com has a dedicated parser that also reads romaji; other pages use generic text extraction, and the user supplies the language.
 2. **Align** maps that text onto the track using the first strategy that fits:
    1. same length with blank lines in the same places: one to one;
    2. same number of non-blank lines as track lines: one to one;
@@ -148,7 +148,7 @@ Translations save 800 ms after typing stops. Leaving a field, line, or page save
 | Service | Timeout | Attempts |
 | --- | --- | --- |
 | LRCLIB | 10 s | 1 |
-| Lyric pages | 15 s | 1 |
+| Lyric pages | 15 s each, 30 s for one import | 1 |
 | AI model | Its share of 10 min per translation | 1, or 3 for the last model |
 
 Each model gets an equal share of the time left ([ADR-018](decisions.md#adr-018-one-ordered-list-of-openai-compatible-providers)). Only the last model is retried, on rate limits, server errors, network failures, and unusable answers.

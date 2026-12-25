@@ -61,6 +61,7 @@ func TestCheckRobots_DisallowsBlockedPath(t *testing.T) {
 		w.WriteHeader(http.StatusNotFound)
 	}))
 	defer srv.Close()
+	allowOnly(t, srv)
 
 	target := mustParseURL(t, srv.URL+"/private/page.html")
 	allowed, err := checkRobots(context.Background(), target)
@@ -86,6 +87,7 @@ func TestCheckRobots_NoRobotsTxtMeansAllowed(t *testing.T) {
 		w.WriteHeader(http.StatusNotFound)
 	}))
 	defer srv.Close()
+	allowOnly(t, srv)
 
 	target := mustParseURL(t, srv.URL+"/anything")
 	allowed, err := checkRobots(context.Background(), target)
