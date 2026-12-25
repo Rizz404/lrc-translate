@@ -115,6 +115,7 @@ export const en = {
     blockedOriginal: "is the same as the original lyrics' language",
     blockedScrape: "is the same as the scraped result's language",
     clear: "Clear translation",
+    clearConfirm: "Remove every translation in this song, also the lines you edited? This cannot be undone.",
     clearTitle: "The target language {{reason}}. Pick another language, or clear the translation.",
     instructionsLabel: "Instructions for the AI",
     instructionsPlaceholder: "e.g. more poetic, keep names as they are",

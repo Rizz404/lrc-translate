@@ -354,7 +354,9 @@ export function TranslatePanel({ trackId, hasTranslation, review }: Props) {
               </button>
               {blockedReason ? (
                 <button
-                  onClick={() => clearMutation.mutate()}
+                  onClick={() => {
+                    if (window.confirm(t("translate.clearConfirm"))) clearMutation.mutate();
+                  }}
                   disabled={clearMutation.isPending || !hasTranslation}
                   className={`${BTN_QUIET} text-danger-300!`}
                 >

@@ -63,7 +63,7 @@ Status: **Done** works as described, **Partial** has a known gap on the roadmap,
 | T1 | Translate a whole track to Indonesian, English, or Japanese. | Done |
 | T2 | Translate the song as a whole so wording stays consistent. | Done |
 | T3 | Translate from the original lyric or from an imported translation. | Done |
-| T4 | Refuse a translation into the language the text is already in, and offer to clear it instead. | Done |
+| T4 | Refuse a translation into the language the text is already in, and offer to clear it instead, after confirmation. | Done |
 | T5 | Show progress and elapsed time, and name the model being used. | Done |
 | T6 | Never discard a manual translation without the user asking for it. | Done |
 | T7 | Retry only the lines that failed. | Done |
