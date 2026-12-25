@@ -181,7 +181,7 @@ The backend reads environment variables and, in local development,
 | `AI_LIMIT_PER_DAY` | `300` | AI requests the whole server sends per UTC day |
 | `CLIENT_IP_HEADER` | empty (connection) | Header with the visitor's address, set by a trusted proxy, see [Operations](docs/operations.md#usage-limits) |
 | `CLIENT_IP_HOPS` | `1` | Which address from the right of that header |
-| `OWNER_KEY` | empty (off) | Secret of 16+ characters that lifts the limit per visitor |
+| `OWNER_KEY` | empty (off) | Secret of 16+ characters that lifts the limit per visitor, and is needed to list or delete tracks |
 | `ALLOWED_ORIGIN` | `http://localhost:5173` | CORS origin for cross-origin API use |
 | `STATIC_DIR` | empty | Directory of the built frontend to serve |
 | `METRICS_ADDR` | empty (disabled) | Metrics listener address, for example `:9091` |
@@ -200,7 +200,7 @@ Docker build context.
 
 ## API
 
-All endpoints are under `/api`.
+All endpoints are under `/api`. The owner key is sent in the `X-Owner-Key` header.
 
 | Method | Path | Description |
 | --- | --- | --- |
@@ -208,10 +208,11 @@ All endpoints are under `/api`.
 | `GET` | `/limits` | What is left of today's AI limits |
 | `GET` | `/ai-stats` | Public AI totals per model and day, `?days=7`, `30`, or `all` |
 | `GET` | `/search` | Search LRCLIB |
-| `GET` | `/tracks` | List saved tracks |
+| `GET` | `/tracks` | List saved tracks. Needs the owner key |
 | `POST` | `/tracks/import` | Import a track from LRCLIB |
 | `POST` | `/tracks/import-lrc` | Create a track from LRC text (200 KB, 500 lines) |
-| `GET`, `PUT`, `DELETE` | `/tracks/:id` | Read, update, or delete a track |
+| `GET`, `PUT` | `/tracks/:id` | Read or update a track |
+| `DELETE` | `/tracks/:id` | Delete a track. Needs the owner key |
 | `PUT` | `/tracks/:id/lines/:lineId` | Update a line |
 | `POST` | `/tracks/:id/lines/:lineId/revert` | Revert a line |
 | `POST` | `/tracks/:id/reset` | Clear translation and romanization progress |

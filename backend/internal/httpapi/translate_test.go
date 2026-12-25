@@ -360,12 +360,16 @@ func TestTranslationLogsSurviveARestartAndGoWithTheTrack(t *testing.T) {
 	closeDB(first.db)
 	closeDB(first.logs)
 
-	h := NewRouter(openTestServer(t, dir, providers), "", "")
+	second := openTestServer(t, dir, providers)
+	second.SetOwnerKey(testOwnerKey)
+	h := NewRouter(second, "", "")
 	if logs := call[[]TranslationLogDTO](t, h, "GET", "/api/tracks/t1/translation-logs", "", 200); len(logs) != 1 {
 		t.Fatalf("got %d logs after reopening", len(logs))
 	}
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest("DELETE", "/api/tracks/t1", nil))
+	del := httptest.NewRequest("DELETE", "/api/tracks/t1", nil)
+	del.Header.Set(ownerKeyHeader, testOwnerKey)
+	h.ServeHTTP(rec, del)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("delete: %d %s", rec.Code, rec.Body)
 	}
