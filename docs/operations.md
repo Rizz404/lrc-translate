@@ -42,6 +42,21 @@ The deployment runtime backs up the main SQLite database, applies the image, che
 
 The runtime also refuses to promote or roll back when the schema of the main database differs from what it recorded. A release that changes that schema needs operator work on the host first; a test fails when it changes. The second database (`translation-logs.sqlite`) is not part of the check. The deployment backup includes it, without the secret behind the visitor counts, once the host's setting `sqlite_extra_databases` names it. A rollback restores neither database.
 
+### Flash release
+
+For a change you are completely sure of, label the pull request and merge it without waiting for its checks:
+
+```sh
+gh pr edit <number> --add-label flash
+gh pr merge <number> --squash --admin
+```
+
+This skips the smoke test and staging and goes straight to production. The image scan runs beside the deployment: if it fails, the release is already live, so fix it or run **Rollback production**. The tests, the secret scan, the backup, and the health check on the server still run. If the new version is unhealthy, the server restores the previous image, but production can be down for a few minutes.
+
+The normal path is used instead when the change touches a migration, schema, or SQL file, when an earlier change has not reached production, or when the run is a re-run. Do not use it for authentication or payment changes. Staging keeps its old version until the next normal release.
+
+A change to the main schema must update `main-schema.sql`, which also sends it down the normal path.
+
 ## Manual workflows
 
 Run these from the GitHub Actions page on `main`.
