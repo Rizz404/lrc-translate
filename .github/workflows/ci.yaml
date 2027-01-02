@@ -22,7 +22,7 @@ jobs:
       contents: read
       actions: read
       pull-requests: read
-    uses: Rizz404/platform-workflows/.github/workflows/pr-plan.yaml@462f9de079de58e51653a16e176cb02d95b112e4 # v0.14.0
+    uses: Rizz404/platform-workflows/.github/workflows/pr-plan.yaml@30646228f44f33f072e8aca2b3bb416b92f726b4 # v0.15.0
     with:
       force-full: false
       flash-label: flash
@@ -33,7 +33,7 @@ jobs:
     name: Backend
     needs: plan
     if: ${{ !cancelled() }}
-    uses: Rizz404/platform-workflows/.github/workflows/ci-go.yaml@462f9de079de58e51653a16e176cb02d95b112e4 # v0.14.0
+    uses: Rizz404/platform-workflows/.github/workflows/ci-go.yaml@30646228f44f33f072e8aca2b3bb416b92f726b4 # v0.15.0
     with:
       skip: ${{ needs.plan.result == 'success' && needs.plan.outputs.app-changed == 'false' }}
       working-directory: backend
@@ -43,7 +43,7 @@ jobs:
     name: Frontend
     needs: plan
     if: ${{ !cancelled() }}
-    uses: Rizz404/platform-workflows/.github/workflows/ci-node.yaml@462f9de079de58e51653a16e176cb02d95b112e4 # v0.14.0
+    uses: Rizz404/platform-workflows/.github/workflows/ci-node.yaml@30646228f44f33f072e8aca2b3bb416b92f726b4 # v0.15.0
     with:
       skip: ${{ needs.plan.result == 'success' && needs.plan.outputs.app-changed == 'false' }}
       working-directory: frontend
@@ -51,49 +51,13 @@ jobs:
       run-lint: true
       run-tests: false
 
-  # A flash release skips this scan before the deployment, so it runs beside it.
-  image-scan:
-    name: Image Scan
-    needs: [plan, container]
-    if: ${{ !cancelled() && needs.container.result == 'success' && needs.plan.outputs.flash == 'true' }}
-    permissions:
-      contents: read
-    uses: Rizz404/platform-workflows/.github/workflows/image-scan.yaml@462f9de079de58e51653a16e176cb02d95b112e4 # v0.14.0
-    with:
-      image: ${{ needs.container.outputs.image-digest }}
-
-  delivery:
-    name: Delivery
-    needs: [plan, container, test]
-    if: >-
-      ${{ !cancelled() &&
-          github.event_name == 'push' &&
-          github.ref == 'refs/heads/main' &&
-          needs.container.result == 'success' &&
-          needs.test.result == 'success' }}
-    permissions:
-      contents: read
-      actions: read
-      attestations: read
-      id-token: write
-    uses: Rizz404/platform-workflows/.github/workflows/delivery.yaml@462f9de079de58e51653a16e176cb02d95b112e4 # v0.14.0
-    with:
-      policy: automatic
-      flash: ${{ needs.plan.outputs.flash == 'true' }}
-      metadata: ${{ needs.container.outputs.metadata }}
-      records: true
-    secrets:
-      CD_SSH_KEY: ${{ secrets.CD_SSH_KEY }}
-      CD_KNOWN_HOSTS: ${{ secrets.CD_KNOWN_HOSTS }}
-      CD_APP_PRIVATE_KEY: ${{ secrets.CD_APP_PRIVATE_KEY }}
-
   source-security:
     name: Source Security
     needs: plan
     if: ${{ !cancelled() }}
     permissions:
       contents: read
-    uses: Rizz404/platform-workflows/.github/workflows/source-security.yaml@462f9de079de58e51653a16e176cb02d95b112e4 # v0.14.0
+    uses: Rizz404/platform-workflows/.github/workflows/source-security.yaml@30646228f44f33f072e8aca2b3bb416b92f726b4 # v0.15.0
     with:
       secrets-only: ${{ needs.plan.result == 'success' && needs.plan.outputs.app-changed == 'false' }}
 
@@ -108,7 +72,7 @@ jobs:
       contents: read
       id-token: write
       attestations: write
-    uses: Rizz404/platform-workflows/.github/workflows/container-release.yaml@462f9de079de58e51653a16e176cb02d95b112e4 # v0.14.0
+    uses: Rizz404/platform-workflows/.github/workflows/container-release.yaml@30646228f44f33f072e8aca2b3bb416b92f726b4 # v0.15.0
     with:
       registry-username: ${{ vars.DOCKERHUB_USERNAME }}
       image-name: docker.io/rizz404/lrc-translate
@@ -126,7 +90,7 @@ jobs:
     needs: [plan, backend, frontend, source-security, container]
     if: ${{ always() }}
     permissions: {}
-    uses: Rizz404/platform-workflows/.github/workflows/ci-gate.yaml@462f9de079de58e51653a16e176cb02d95b112e4 # v0.14.0
+    uses: Rizz404/platform-workflows/.github/workflows/ci-gate.yaml@30646228f44f33f072e8aca2b3bb416b92f726b4 # v0.15.0
     with:
       language-results: '["${{ needs.backend.result }}","${{ needs.frontend.result }}"]'
       security-result: ${{ needs.source-security.result }}
@@ -134,3 +98,39 @@ jobs:
       container-required: ${{ needs.plan.outputs.container-required }}
       container-result: ${{ needs.container.result }}
       app-changed: ${{ needs.plan.outputs.app-changed }}
+
+  # A flash release skips this scan before the deployment, so it runs beside it.
+  image-scan:
+    name: Image Scan
+    needs: [plan, container]
+    if: ${{ !cancelled() && needs.container.result == 'success' && needs.plan.outputs.flash == 'true' }}
+    permissions:
+      contents: read
+    uses: Rizz404/platform-workflows/.github/workflows/image-scan.yaml@30646228f44f33f072e8aca2b3bb416b92f726b4 # v0.15.0
+    with:
+      image: ${{ needs.container.outputs.image-digest }}
+
+  delivery:
+    name: Delivery
+    needs: [plan, container, test]
+    if: >-
+      ${{ !cancelled() &&
+          github.event_name == 'push' &&
+          github.ref == 'refs/heads/main' &&
+          needs.container.result == 'success' &&
+          needs.test.result == 'success' }}
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
+      id-token: write
+    uses: Rizz404/platform-workflows/.github/workflows/delivery.yaml@30646228f44f33f072e8aca2b3bb416b92f726b4 # v0.15.0
+    with:
+      policy: automatic
+      flash: ${{ needs.plan.outputs.flash == 'true' }}
+      metadata: ${{ needs.container.outputs.metadata }}
+      records: true
+    secrets:
+      CD_SSH_KEY: ${{ secrets.CD_SSH_KEY }}
+      CD_KNOWN_HOSTS: ${{ secrets.CD_KNOWN_HOSTS }}
+      CD_APP_PRIVATE_KEY: ${{ secrets.CD_APP_PRIVATE_KEY }}
