@@ -1,7 +1,7 @@
 // Package scrape fetches a user-provided web page and extracts its readable
 // text, for scraping + alignment.
 //
-// Design note (see docs/decisions.md, ADR-005): the original plan sketched an
+// Design note (see docs/DECISIONS.md, ADR-005): the original plan sketched an
 // auto-discovery scraper against a fixed target like a lyrics wiki. During
 // implementation, the obvious candidate databases turned out to be
 // unusable: lyricstranslate.com's robots.txt explicitly disallows AI/bot

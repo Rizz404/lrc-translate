@@ -18,7 +18,7 @@ import (
 	"lrc-translate/backend/internal/quota"
 )
 
-// Limits on AI work, see docs/decisions.md (ADR-028).
+// Limits on AI work, see docs/DECISIONS.md (ADR-028).
 
 const (
 	// ownerKeyHeader carries the owner key: never the URL, which is logged.

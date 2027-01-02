@@ -60,7 +60,7 @@ const translationLogFile = "translation-logs.sqlite"
 
 // OpenTranslationLogs opens the second database: the run history and other data
 // about AI results. It has its own file so the schema of the main database
-// stays as it is, see docs/decisions.md (ADR-020).
+// stays as it is, see docs/DECISIONS.md (ADR-020).
 func OpenTranslationLogs(dsn string) (*gorm.DB, error) {
 	path, _, _ := strings.Cut(strings.TrimPrefix(dsn, "file:"), "?")
 	gdb, err := open(sqlite.Open(filepath.Join(filepath.Dir(path), translationLogFile)))

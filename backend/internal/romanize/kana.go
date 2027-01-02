@@ -5,7 +5,7 @@ import (
 	"unicode"
 )
 
-// moras maps katakana to Hepburn romaji (docs/decisions.md, ADR-022). Pairs
+// moras maps katakana to Hepburn romaji (docs/DECISIONS.md, ADR-022). Pairs
 // with a small kana are looked up before single ones.
 var moras = map[string]string{}
 

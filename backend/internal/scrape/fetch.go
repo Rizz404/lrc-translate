@@ -1,5 +1,5 @@
 // Fetching pages from links that users supply. Only public web servers are
-// reached, see docs/decisions.md (ADR-030).
+// reached, see docs/DECISIONS.md (ADR-030).
 package scrape
 
 import (

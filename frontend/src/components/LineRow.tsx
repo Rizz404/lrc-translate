@@ -10,7 +10,7 @@ import { errorMessage } from "../utils/errorMessage";
 import { isDoubtful } from "../utils/review";
 import { BTN_TEXT, UNCHECKED } from "../utils/ui";
 // Disabled, not deleted: the scraped-neighbor and AI reference chips, see
-// docs/decisions.md (ADR-008). Uncomment this import and the two blocks below.
+// docs/DECISIONS.md (ADR-008). Uncomment this import and the two blocks below.
 // import { ScrapeReference } from "./ScrapeReference";
 
 interface Props {

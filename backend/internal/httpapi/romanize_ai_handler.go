@@ -27,7 +27,7 @@ const romajiTarget = "romaji"
 func romajiKey(trackID string) string { return romajiTarget + "/" + trackID }
 
 // isProtectedRomaji reports romanization that automatic output never replaces,
-// see docs/decisions.md (ADR-003).
+// see docs/DECISIONS.md (ADR-003).
 func isProtectedRomaji(line appdb.Line) bool {
 	return line.RomanizedSource == "scrape" || line.RomanizedSource == "manual"
 }

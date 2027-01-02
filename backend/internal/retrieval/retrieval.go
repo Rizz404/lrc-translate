@@ -1,5 +1,5 @@
 // Package retrieval finds approved corrections of lines like the ones about to
-// be translated (docs/decisions.md, ADR-023). The corpus is small, so it
+// be translated (docs/DECISIONS.md, ADR-023). The corpus is small, so it
 // compares every vector in memory.
 package retrieval
 

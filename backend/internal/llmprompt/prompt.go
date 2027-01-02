@@ -214,7 +214,7 @@ func BuildBatch(lines []string, sourceLang, targetLang string, hints Hints) stri
 }
 
 // BuildRomaji returns the prompt for romanizing a whole song, spelled as in
-// docs/decisions.md (ADR-022). ParseBatch reads the answer.
+// docs/DECISIONS.md (ADR-022). ParseBatch reads the answer.
 func BuildRomaji(lines []string, hints Hints) string {
 	var numbered strings.Builder
 	for i, line := range lines {

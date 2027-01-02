@@ -56,7 +56,7 @@ func TestToRomaji_SokuonAcrossTokenBoundary(t *testing.T) {
 	}
 }
 
-// The examples of docs/roadmap.md RM-35 and ADR-022.
+// The examples of docs/DECISIONS.md (ADR-022).
 func TestToRomaji_Spelling(t *testing.T) {
 	r, err := New()
 	if err != nil {

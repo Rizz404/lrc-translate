@@ -2,7 +2,7 @@
 //
 // Kagome tokenizes the text and reports each token's reading and pronunciation
 // in katakana (its dictionary is embedded in the binary, no separate file to
-// load), and kana.go spells that in Hepburn. See docs/decisions.md, ADR-003
+// load), and kana.go spells that in Hepburn. See docs/DECISIONS.md, ADR-003
 // and ADR-022.
 package romanize
 

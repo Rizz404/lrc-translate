@@ -34,7 +34,7 @@ export function parseTimestamp(value: string): { timestamp: string; time_ms: num
 /**
  * Builds plain LRC text from a track's lines, purely client-side. This is
  * what makes "skip terjemahan -> copy/download langsung" instant with no
- * backend round-trip (see docs/decisions.md, ADR-004).
+ * backend round-trip (see docs/DECISIONS.md, ADR-004).
  *
  * Mirrors the format backend/internal/lrc/lrc.go parses: "[mm:ss.xx]text"
  * per line, sorted by time. The main lyric line is WYSIWYG with the editor:

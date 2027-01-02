@@ -23,7 +23,7 @@ type Config struct {
 	// TranslateTimeout caps one translation run. Zero keeps the default.
 	TranslateTimeout time.Duration
 
-	// Limits on AI requests per day, see docs/decisions.md (ADR-028).
+	// Limits on AI requests per day, see docs/DECISIONS.md (ADR-028).
 	LimitPerVisitor int
 	LimitPerDay     int
 	ClientIPHeader  string // set by a trusted proxy, empty uses the connection
@@ -31,7 +31,7 @@ type Config struct {
 	OwnerKey        string // empty means no owner access
 
 	// Deprecated: used only when no AI_n_* setting is present, see
-	// LoadAIProviders and docs/decisions.md (ADR-018).
+	// LoadAIProviders and docs/DECISIONS.md (ADR-018).
 	TranslateProvider string
 	GeminiAPIKey      string
 	GeminiModel       string

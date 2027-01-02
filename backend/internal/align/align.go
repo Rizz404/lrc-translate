@@ -45,7 +45,7 @@ var annotationRe = regexp.MustCompile(`^\s*[\[(].*[\])]\s*$`)
 //
 // The result is a slice parallel to original: result[i] is the aligned
 // translation for original[i], or "" if nothing was mapped to it. Every
-// non-empty result should be treated as unverified — docs/decisions.md
+// non-empty result should be treated as unverified — docs/DECISIONS.md
 // (ADR-006) requires scraped output to always be flagged needs_review,
 // regardless of which strategy produced it.
 func Align(original []string, scrapedRaw []string) []string {
@@ -59,7 +59,7 @@ func Align(original []string, scrapedRaw []string) []string {
 // practice — can show a human "here's what the scrape source said around
 // this point" next to a heuristically-aligned line: since none of Align's
 // strategies beyond #0/#1 are verified to be correct (see
-// docs/decisions.md, ADR-006), surfacing the raw neighborhood lets a person
+// docs/DECISIONS.md, ADR-006), surfacing the raw neighborhood lets a person
 // spot a bad guess (e.g. two adjacent original lines mapped to the same
 // scraped line — a merge Align had no way to detect) at a glance instead of
 // having to hunt through the full raw text by hand.

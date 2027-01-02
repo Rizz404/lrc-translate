@@ -1,5 +1,5 @@
 // Package quota limits how many AI requests are sent each day, per visitor and
-// for the whole server (docs/decisions.md, ADR-028). It counts in memory, so
+// for the whole server (docs/DECISIONS.md, ADR-028). It counts in memory, so
 // runs side by side cannot pass a limit, and writes through to the second
 // database so the counts survive a restart. That needs a single server process.
 package quota

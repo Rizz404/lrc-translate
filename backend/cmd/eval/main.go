@@ -1,5 +1,5 @@
 // Command eval translates a fixed set of songs, scores the results, and
-// compares runs. See docs/development.md.
+// compares runs. See docs/TESTING.md.
 //
 //	go run ./cmd/eval -models model-a,model-b -judge model-c
 //	go run ./cmd/eval -compare eval-runs/earlier.json

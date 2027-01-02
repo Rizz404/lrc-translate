@@ -106,7 +106,7 @@ export function EditorPage() {
   });
 
   // Disabled, not deleted: an AI reference for every unchecked line, see
-  // docs/decisions.md (ADR-008). Also restore the button in the tools below and
+  // docs/DECISIONS.md (ADR-008). Also restore the button in the tools below and
   // the route in router.go.
   // const aiReferenceMutation = useMutation({
   //   mutationFn: (lineIds?: number[]) => {
@@ -273,7 +273,7 @@ export function EditorPage() {
               )}
             </div>
             */}
-            {/* The last resort, see docs/decisions.md (ADR-008). */}
+            {/* The last resort, see docs/DECISIONS.md (ADR-008). */}
             <ScrapePanel trackId={track.id} />
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
               <button

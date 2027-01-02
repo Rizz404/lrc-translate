@@ -51,7 +51,7 @@ function Figures({ usage }: { usage: Usage }) {
   );
 }
 
-/** The public AI monitoring page: totals only, see docs/decisions.md (ADR-024). */
+/** The public AI monitoring page: totals only, see docs/DECISIONS.md (ADR-024). */
 export function StatsPage() {
   const { t, i18n } = useTranslation();
   const [period, setPeriod] = useState<StatsPeriod>("30");

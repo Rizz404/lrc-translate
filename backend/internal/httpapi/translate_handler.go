@@ -149,7 +149,7 @@ func (s *Server) saveTranslations(lines []appdb.Line, translations []string) ([]
 					"translation":      translations[i],
 					"translation_lang": "",
 					"method":           appdb.MethodAI,
-					// Not yet seen by a human, see docs/decisions.md (ADR-011).
+					// Not yet seen by a human, see docs/DECISIONS.md (ADR-011).
 					"needs_review": true,
 				})
 			if res.Error != nil {

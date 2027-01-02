@@ -23,7 +23,7 @@ const correctionsUsage = `Usage: server corrections <command>
   remove ID...                 stop using these
 
 ID is the line ID shown by list. Nothing is approved by default.
-See docs/operations.md.
+See docs/OPERATIONS.md.
 `
 
 // corrections runs the owner's command on the server (ADR-023). A correction is
