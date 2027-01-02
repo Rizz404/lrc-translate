@@ -8,7 +8,7 @@ import (
 )
 
 // Embedding is the optional server that turns lines into vectors, used to find
-// approved corrections of similar lines (docs/decisions.md, ADR-023).
+// approved corrections of similar lines (docs/DECISIONS.md, ADR-023).
 type Embedding struct {
 	URL    string // base URL including /v1 where the server uses it
 	APIKey string // optional

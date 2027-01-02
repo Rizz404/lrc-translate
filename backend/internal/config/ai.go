@@ -11,7 +11,7 @@ import (
 const maxAIProviders = 5
 
 // AIProvider is one OpenAI-compatible server and the models to try on it, in
-// order — see docs/decisions.md (ADR-018).
+// order — see docs/DECISIONS.md (ADR-018).
 type AIProvider struct {
 	Name   string // label for the server log, unique
 	URL    string // base URL including /v1 where the server uses it

@@ -78,7 +78,7 @@ type Server struct {
 }
 
 // DefaultTranslateTimeout leaves a slow model room without letting a stuck one
-// block the track for long, see docs/decisions.md (ADR-021).
+// block the track for long, see docs/DECISIONS.md (ADR-021).
 const DefaultTranslateTimeout = 10 * time.Minute
 
 // NewServer builds a Server with its dependencies.
@@ -154,7 +154,7 @@ func NewRouter(s *Server, allowedOrigin, staticDir string) *gin.Engine {
 		api.POST("/tracks/:id/scrape", s.handleScrapeTrack)
 		api.POST("/tracks/:id/align", s.handleAlignTrack)
 		// KISS 2026-08-26: route disabled, not deleted — see
-		// docs/decisions.md (ADR-008) and ai_reference_handler.go for what
+		// docs/DECISIONS.md (ADR-008) and ai_reference_handler.go for what
 		// this endpoint does. With AI translation preferred over scraping, and the frontend's
 		// "Bandingkan dengan AI" trigger commented out (EditorPage.tsx),
 		// this handler (ai_reference_handler.go, left intact) has no caller

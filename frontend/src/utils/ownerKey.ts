@@ -1,4 +1,4 @@
-/** The optional owner key, kept in this browser only (docs/decisions.md, ADR-028). */
+/** The optional owner key, kept in this browser only (docs/DECISIONS.md, ADR-028). */
 const KEY = "lrc-translate:owner-key";
 
 export function getOwnerKey(): string {

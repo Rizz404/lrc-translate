@@ -1,6 +1,6 @@
 // Package revise lets a model change a translation on request. The model gets
 // tools that read lines and propose changes, never one that saves: a person
-// accepts or rejects each proposal (docs/decisions.md, ADR-027).
+// accepts or rejects each proposal (docs/DECISIONS.md, ADR-027).
 package revise
 
 import (

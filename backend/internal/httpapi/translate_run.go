@@ -20,7 +20,7 @@ import (
 )
 
 // Translations run in the background, so neither a proxy timeout nor a closed
-// page ends them — see docs/decisions.md (ADR-021).
+// page ends them — see docs/DECISIONS.md (ADR-021).
 const (
 	// maxActiveRuns limits how much AI work strangers can start at once.
 	maxActiveRuns = 4
@@ -153,7 +153,7 @@ func (s *Server) execute(run *translateRun, groups map[string][]queuedLine) {
 	var attempts []TranslationAttempt
 
 	// One request per group, so the model sees the whole song as context —
-	// see docs/decisions.md (ADR-009).
+	// see docs/DECISIONS.md (ADR-009).
 	for lang, items := range groups {
 		entry.LinesTotal += len(items)
 		hints := run.hints

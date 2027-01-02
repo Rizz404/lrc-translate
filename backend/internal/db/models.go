@@ -1,6 +1,6 @@
 // Package db defines the GORM models and database connection setup.
 //
-// Portability rules (see docs/decisions.md, ADR-002): only plain Go types (string,
+// Portability rules (see docs/DECISIONS.md, ADR-002): only plain Go types (string,
 // int64, bool, time.Time) are used so GORM maps them to native column types
 // per dialect (sqlite/postgres/mysql) without custom `gorm:"type:..."` tags.
 // Track.ID is an app-generated UUID string rather than relying on any
@@ -152,7 +152,7 @@ type TranslationLog struct {
 }
 
 // LineReview is the AI reviewer's doubt about one translated line. It lives in
-// the second database file, see docs/decisions.md (ADR-026).
+// the second database file, see docs/DECISIONS.md (ADR-026).
 type LineReview struct {
 	LineID  uint   `gorm:"primaryKey;autoIncrement:false"`
 	TrackID string `gorm:"index;not null"`
@@ -164,7 +164,7 @@ type LineReview struct {
 }
 
 // ApprovedCorrection is a correction the owner approved as an example for new
-// translations (docs/decisions.md, ADR-023). It is a copy, so later edits of
+// translations (docs/DECISIONS.md, ADR-023). It is a copy, so later edits of
 // the line do not change it. It lives in the second database file.
 type ApprovedCorrection struct {
 	ID          uint   `gorm:"primaryKey"`
@@ -182,7 +182,7 @@ type ApprovedCorrection struct {
 }
 
 // AIUsage is the total of one model on one day, for the public monitoring page
-// (docs/decisions.md, ADR-024). It must never say which song or what text.
+// (docs/DECISIONS.md, ADR-024). It must never say which song or what text.
 // It lives in the second database file.
 type AIUsage struct {
 	Day   string `gorm:"primaryKey"` // UTC, "2006-01-02"
@@ -200,7 +200,7 @@ type AIUsage struct {
 	Cost          float64
 }
 
-// AIQuota counts the AI requests of one day, see docs/decisions.md (ADR-028).
+// AIQuota counts the AI requests of one day, see docs/DECISIONS.md (ADR-028).
 // Visitor is a keyed hash, never an address, or "server" for the total. It
 // lives in the second database file, as does AIQuotaSalt.
 type AIQuota struct {

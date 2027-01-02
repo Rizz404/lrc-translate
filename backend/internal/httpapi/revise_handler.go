@@ -35,7 +35,7 @@ type revision struct {
 
 // POST /api/tracks/:id/revise { instruction }
 // Starts the revision assistant and returns at once. It saves nothing: each
-// proposal waits for handleAcceptProposal, see docs/decisions.md (ADR-027).
+// proposal waits for handleAcceptProposal, see docs/DECISIONS.md (ADR-027).
 func (s *Server) handleStartRevision(c *gin.Context) {
 	track, err := s.loadTrack(c.Param("id"))
 	if err != nil {

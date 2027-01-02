@@ -1,6 +1,6 @@
 // Package gemini is a client for the Google AI Studio (Gemini) generateContent
 // API. It only serves the deprecated GEMINI_* settings; new setups reach Gemini
-// through internal/openaicompat — see docs/decisions.md (ADR-018).
+// through internal/openaicompat — see docs/DECISIONS.md (ADR-018).
 package gemini
 
 import (

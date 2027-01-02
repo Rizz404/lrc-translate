@@ -135,165 +135,166 @@ components:
 
 **Creative North Star: "The Album Lyric Booklet"**
 
-The editor reads like a lyric sheet, not a form. The song is plain text on a dark plum page, grouped into verses, with the translation in peach. Controls stay quiet until they are needed. Tapping a line makes that same text editable in place.
+Editor dibaca seperti lembar lirik, bukan formulir. Lagu adalah teks polos di halaman plum gelap, dikelompokkan per bait, dengan terjemahan berwarna peach. Kontrol tetap tenang sampai dibutuhkan. Mengetuk sebuah baris membuat teks yang sama bisa diedit di tempat.
 
-Design for a phone first. A wide screen adds room and puts original and translation side by side, like facing pages. All screens work in English and Indonesian.
+Rancang untuk ponsel lebih dulu. Layar lebar menambah ruang dan menaruh lirik asli serta terjemahan berdampingan, seperti dua halaman berhadapan. Semua layar bekerja dalam bahasa Inggris dan Indonesia.
 
-The owner rejected boxed rows, many equally loud buttons, decorative gradients and glows, glass panels, and a generic AI-tool look.
+Pemilik menolak baris berkotak, banyak tombol yang sama nyaringnya, gradient dan glow dekoratif, panel kaca, serta tampilan generik ala tool AI.
 
 **Key Characteristics:**
-- Lyrics are the largest and brightest text after the title.
-- Lists use space and thin dividers, not cards.
-- A rose dotted underline means nobody has checked the translation.
-- Rose fill marks the next step: Translate first, then Copy and Download.
-- Exporting is always one tap away.
-- Surfaces are flat, with no shadows.
+- Lirik adalah teks terbesar dan paling terang setelah judul.
+- Daftar memakai ruang dan garis pemisah tipis, bukan card.
+- Garis bawah titik-titik rose berarti terjemahan belum diperiksa siapa pun.
+- Isian rose menandai langkah berikutnya: Translate dulu, lalu Copy dan Download.
+- Export selalu berjarak satu tap.
+- Permukaan datar tanpa shadow.
 
 ## Colors
 
-Dark plum neutrals carry the page, rose shows action and state, and peach is the voice of the translation. Tokens live in `frontend/src/index.css`, in OKLCH. That file also holds unused steps; the ones listed here are the system.
+Netral plum gelap mengisi halaman, rose menunjukkan aksi dan status, dan peach adalah suara terjemahan. Token ada di `frontend/src/index.css` dalam OKLCH. File itu juga memuat step yang tidak dipakai; yang tercantum di sini adalah sistemnya.
 
 ### Primary
-- **Rose** (primary-500): fill of the button or approved pair for the next step, and of checkboxes. Its text is dark (neutral-950), not white.
-- **Light Rose** (primary-400): main button hover, focus, the dotted underline, and the solid underline of the active switch option.
-- **Pale Rose** (primary-300): loading spinners in search.
+- **Rose** (primary-500): isian tombol (atau pasangan yang disetujui) untuk langkah berikutnya, dan checkbox. Teksnya gelap (neutral-950), bukan putih.
+- **Light Rose** (primary-400): hover tombol utama, focus, garis bawah titik-titik, dan garis bawah solid pada opsi switch aktif.
+- **Pale Rose** (primary-300): spinner loading di pencarian.
 
 ### Secondary
-- **Peach** (secondary-300): translations only.
+- **Peach** (secondary-300): hanya terjemahan.
 
 ### Neutral
-- **Plum Ground** (neutral-900): page and both pinned bars.
-- **Raised Plum** (neutral-800): the open line, dialogs, quiet buttons, skeletons, and list dividers. At 50% it is the hover fill of a row.
-- **Plum Line** (neutral-700): field borders and the edges of the bottom bar and tools section. Also the hover fill on Raised Plum.
-- **Plum Line Hover** (neutral-600): field border on hover.
-- **Deep Plum** (neutral-950): field fill at 50%, dialog backdrop at 70%, and text on rose.
-- **Lyric White** (neutral-100): lyrics, titles, field text.
-- **Soft White** (neutral-200): default body color and bottom bar text.
-- **Supporting Text** (neutral-300): descriptions, labels, artist names, text buttons.
-- **Muted Text** (neutral-400): placeholders, inactive options, missing translations. This is the dimmest text color; do not go darker.
+- **Plum Ground** (neutral-900): halaman dan kedua bar yang di-pin.
+- **Raised Plum** (neutral-800): baris terbuka, dialog, tombol quiet, skeleton, dan pemisah daftar. Pada 50% menjadi isian hover baris.
+- **Plum Line** (neutral-700): border field serta tepi bar bawah dan bagian tools. Juga isian hover di atas Raised Plum.
+- **Plum Line Hover** (neutral-600): border field saat hover.
+- **Deep Plum** (neutral-950): isian field 50%, backdrop dialog 70%, dan teks di atas rose.
+- **Lyric White** (neutral-100): lirik, judul, teks field.
+- **Soft White** (neutral-200): warna body default dan teks bar bawah.
+- **Supporting Text** (neutral-300): deskripsi, label, nama artis, tombol teks.
+- **Muted Text** (neutral-400): placeholder, opsi tidak aktif, terjemahan yang kosong. Ini warna teks paling redup; jangan lebih gelap.
 
 ### Status
-- **Teal** (success-300), **Brass** (warning-300), and **Coral** (danger-300) color status text and icons. Always say the status in words too. Coral also marks destructive buttons.
+- **Teal** (success-300), **Brass** (warning-300), dan **Coral** (danger-300) mewarnai teks dan ikon status. Status selalu juga ditulis dengan kata. Coral juga menandai tombol destruktif.
 
 ### Named Rules
-**The Never Color Alone Rule.** An unchecked translation has a rose dotted underline (2px, 6px below the text) and hidden text for screen readers. A checked translation is the same peach without the underline.
+**The Never Color Alone Rule.** Terjemahan yang belum diperiksa punya garis bawah titik-titik rose (2px, 6px di bawah teks) dan teks tersembunyi untuk screen reader. Terjemahan yang sudah diperiksa berwarna peach sama tanpa garis bawah.
 
-**The Role Name Rule.** Use the role tokens (primary, neutral, danger). Do not use Tailwind's default colors or raw values.
+**The Role Name Rule.** Pakai token peran (primary, neutral, danger). Jangan pakai warna default Tailwind atau nilai mentah.
 
 ## Typography
 
-**Display and Body Font:** Inter, with system and Japanese fallbacks
+**Display and Body Font:** Inter, dengan fallback sistem dan Jepang
+
 **Mono Font:** JetBrains Mono
 
-**Character:** One family, with size and weight doing the work. Mono is only for data that lines up: timestamps, durations, and pasted LRC.
+**Character:** Satu keluarga font; ukuran dan weight yang bekerja. Mono hanya untuk data yang harus sejajar: timestamp, durasi, dan LRC yang ditempel.
 
 ### Hierarchy
-- **Display** (700, 2.125rem, 1.15): the page title, one per page. It becomes 3rem from 1024px.
-- **Lyric** (500, 1.375rem, 1.45): the original or romaji line.
-- **Headline** (600, 1.125rem): section headings such as Recent songs.
-- **Title** (500, 1.125rem, 1.375): song names in lists.
-- **Body** (400, 1rem, 1.5): translations and the tagline.
-- **Small body** (400, 0.875rem): hints, field labels, status messages.
-- **Label** (600, 0.875rem): buttons.
-- **Mono** (400, 0.875rem): timestamps and durations.
+- **Display** (700, 2.125rem, 1.15): judul halaman, satu per halaman. Menjadi 3rem mulai 1024px.
+- **Lyric** (500, 1.375rem, 1.45): baris asli atau romaji.
+- **Headline** (600, 1.125rem): judul bagian seperti Recent songs.
+- **Title** (500, 1.125rem, 1.375): nama lagu di daftar.
+- **Body** (400, 1rem, 1.5): terjemahan dan tagline.
+- **Small body** (400, 0.875rem): petunjuk, label field, pesan status.
+- **Label** (600, 0.875rem): tombol.
+- **Mono** (400, 0.875rem): timestamp dan durasi.
 
 ### Named Rules
-**The Same Type Rule.** The closed and open states of a line share the same type styles. Change them together.
+**The Same Type Rule.** Keadaan tertutup dan terbuka sebuah baris berbagi gaya teks yang sama. Ubah keduanya bersamaan.
 
-**The 16px Field Rule.** On touch screens, inputs, textareas, and selects are at least 16px, so iOS does not zoom. The global stylesheet does this. Add `keep-size` only to a field that is already larger.
+**The 16px Field Rule.** Di layar sentuh, input, textarea, dan select minimal 16px agar iOS tidak zoom. Stylesheet global yang mengurusnya. Tambahkan `keep-size` hanya pada field yang memang sudah lebih besar.
 
-Set `lang` on lyrics and song titles so the browser picks the right font. Let titles and lyrics wrap instead of cutting them off.
+Set `lang` pada lirik dan judul lagu agar browser memilih font yang tepat. Biarkan judul dan lirik membungkus, jangan dipotong.
 
 ## Layout
 
-One centered column with 24px side gutters. It is 42rem wide at most. The editor widens to 64rem from 1024px, and each line becomes two equal columns with a 48px gap.
+Satu kolom di tengah dengan gutter samping 24px, lebar maksimum 42rem. Editor melebar ke 64rem mulai 1024px, dan tiap baris menjadi dua kolom sama lebar dengan jarak 48px.
 
-- **Verses:** 4px between lines, 32px between verses. Empty timed lines mark the breaks.
-- **Row bleed:** clickable rows extend 14px past the text column, so the hover fill has padding while the text stays aligned with the page.
-- **Editor order:** pinned top bar, title, artist and line count with Original/Romaji beside them, verses, less-used tools, pinned bottom bar. Put rare or destructive tools in the tools section, not in a bar.
-- **Daily AI limit:** a closed row in the tools section, like the history. A used-up limit is told where the action was tried, with when to try again.
-- **Forms:** one column on phones, two columns or a row from 640px.
-- **Touch:** every control is at least 44px high. Icon buttons are 44px square, even with a 16px or 20px icon.
-- **Between the bars:** wrap content in `.between-bars` (in `index.css`). Its scroll margins keep a focused control clear of both bars: 80px at the top, and the bottom bar's measured height plus 12px at the bottom. Do not use scroll padding on the page, because it also moves the page when a control inside a bar gets focus.
+- **Verses:** 4px antar baris, 32px antar bait. Baris bertimestamp yang kosong menandai pemisah.
+- **Row bleed:** baris yang bisa diklik melebar 14px melewati kolom teks, sehingga isian hover punya padding sementara teks tetap sejajar dengan halaman.
+- **Editor order:** bar atas yang di-pin, judul, artis dan jumlah baris dengan Original/Romaji di sampingnya, bait, tool yang jarang dipakai, bar bawah yang di-pin. Tool yang jarang atau destruktif ditaruh di bagian tools, bukan di bar.
+- **Daily AI limit:** satu baris tertutup di bagian tools, seperti riwayat. Batas yang habis diberi tahu di tempat aksinya dicoba, beserta kapan bisa dicoba lagi.
+- **Forms:** satu kolom di ponsel, dua kolom atau satu baris mulai 640px.
+- **Touch:** tiap kontrol tingginya minimal 44px. Tombol ikon berukuran 44px persegi, walau ikonnya 16px atau 20px.
+- **Between the bars:** bungkus konten dengan `.between-bars` (di `index.css`). Scroll margin-nya menjaga kontrol yang fokus tidak tertutup kedua bar: 80px di atas, dan tinggi bar bawah terukur ditambah 12px di bawah. Jangan pakai scroll padding pada halaman, karena halaman ikut bergeser saat kontrol di dalam bar mendapat focus.
 
-Indonesian labels can be longer than English ones. Let text wrap and do not fix button widths.
+Label bahasa Indonesia bisa lebih panjang daripada bahasa Inggris. Biarkan teks membungkus dan jangan kunci lebar tombol.
 
 ## Elevation & Depth
 
-The system is flat and has no shadows. Depth comes from tone: the page is Plum Ground, whatever is open sits on Raised Plum, and fields sink into Deep Plum. The pinned bars are solid Plum Ground, and the bottom one has a line above it. The export options dialog darkens the page behind it, without blur.
+Sistemnya datar tanpa shadow. Kedalaman datang dari tone: halaman Plum Ground, yang terbuka duduk di Raised Plum, dan field tenggelam ke Deep Plum. Bar yang di-pin berwarna Plum Ground solid, dan yang bawah punya garis di atasnya. Dialog opsi export menggelapkan halaman di belakangnya tanpa blur.
 
 ## Shapes
 
-Corners are soft and follow size: 16px for rows, dialogs, and large fields; 12px for buttons and fields; 6px for the focus ring around text edited in place. Borders belong to fields. Lists and sections use a single divider.
+Sudut lembut dan mengikuti ukuran: 16px untuk baris, dialog, dan field besar; 12px untuk tombol dan field; 6px untuk focus ring di sekitar teks yang diedit di tempat. Border hanya milik field. Daftar dan bagian memakai satu garis pemisah.
 
 ## Components
 
-Shared styles are in `frontend/src/utils/ui.ts`. Use them before writing new ones. Icons are Lucide, 16px in buttons and 20px alone.
+Gaya bersama ada di `frontend/src/utils/ui.ts`. Pakai itu sebelum menulis yang baru. Ikon memakai Lucide, 16px di dalam tombol dan 20px bila berdiri sendiri.
 
-**Focus.** Every control shows keyboard focus: a 2px Light Rose outline with a 2px offset. Fields use a Light Rose border and a 2px ring at 40% instead. Text edited in place uses a solid 2px ring.
+**Focus.** Tiap kontrol menunjukkan focus keyboard: outline Light Rose 2px dengan offset 2px. Field memakai border Light Rose dan ring 2px 40%. Teks yang diedit di tempat memakai ring solid 2px.
 
-**Motion.** Motion is short and explains a change. Colors fade in 150ms, tool sections open in 200ms, and pages slide 16px and fade in 250ms. With reduced motion, sliding, height changes, smooth scrolling, and the skeleton pulse stop.
+**Motion.** Gerak singkat dan menjelaskan perubahan. Warna memudar 150ms, bagian tool terbuka 200ms, dan halaman bergeser 16px sambil fade 250ms. Dengan reduced motion, geser, perubahan tinggi, smooth scrolling, dan pulse skeleton berhenti.
 
 ### Buttons
-- **Shape:** 12px corners, 44px minimum height, 16px side padding.
-- **Primary:** rose with dark text. The next step in the view.
-- **Quiet:** Raised Plum with light text. A second choice.
-- **Text:** no fill until hover. Navigation, cancel, and small actions.
-- **Destructive:** a quiet button with Coral text. Ask first when it affects the whole song.
-- **Disabled:** 50% opacity. While loading, a spinner replaces or joins the icon and the label stays, except during translation, where the elapsed time is shown.
-- **Changing label:** reserve room for the longer label, so the button keeps its width when Copy becomes Copied.
+- **Shape:** sudut 12px, tinggi minimal 44px, padding samping 16px.
+- **Primary:** rose dengan teks gelap. Langkah berikutnya di tampilan itu.
+- **Quiet:** Raised Plum dengan teks terang. Pilihan kedua.
+- **Text:** tanpa isian sampai hover. Navigasi, batal, dan aksi kecil.
+- **Destructive:** tombol quiet dengan teks Coral. Tanya dulu bila berdampak ke seluruh lagu.
+- **Disabled:** opacity 50%. Saat loading, spinner menggantikan atau menemani ikon dan label tetap, kecuali saat terjemahan, yang menampilkan waktu berjalan.
+- **Changing label:** sediakan ruang untuk label yang lebih panjang, agar lebar tombol tidak berubah saat Copy menjadi Copied.
 
-**The One Primary Step Rule.** Each view has one primary step, and rose moves to it as the task moves. In the editor it is Translate while the song has no translation, then Copy and Download, and Translate becomes quiet. Copy and Download are the only approved pair of primary buttons.
+**The One Primary Step Rule.** Tiap tampilan punya satu langkah utama, dan rose berpindah mengikutinya. Di editor, langkah itu Translate selama lagu belum punya terjemahan, lalu Copy dan Download, sementara Translate menjadi quiet. Copy dan Download adalah satu-satunya pasangan tombol primary yang disetujui.
 
 ### Text switch
-Two or more plain text options for modes: Original/Romaji, Search/Paste, language. The active one is brighter, semibold, and has a solid rose underline. Solid means selected, dotted means unchecked. Set `aria-pressed`.
+Dua atau lebih opsi teks polos untuk mode: Original/Romaji, Search/Paste, bahasa. Yang aktif lebih terang, semibold, dan bergaris bawah rose solid. Solid berarti terpilih, titik-titik berarti belum diperiksa. Set `aria-pressed`.
 
 ### Fields
-A thin neutral-700 border over a Deep Plum fill. The border lightens on hover. Labels sit above in small Supporting Text. The search field is larger (56px high, 1.125rem text, 16px corners). Errors appear as Coral text near the field or action.
+Border tipis neutral-700 di atas isian Deep Plum. Border lebih terang saat hover. Label di atasnya dengan Supporting Text kecil. Field pencarian lebih besar (tinggi 56px, teks 1.125rem, sudut 16px). Error tampil sebagai teks Coral di dekat field atau aksinya.
 
 ### Song lists
-Used for search results and recent songs. The whole song area is the target, with the title above the artist. Rows are split by dividers and fill lightly on hover. A song that cannot be used stays visible, is muted, and says why.
+Dipakai untuk hasil pencarian dan lagu terakhir. Seluruh area lagu adalah target, judul di atas artis. Baris dipisah garis dan terisi tipis saat hover. Lagu yang tidak bisa dipakai tetap terlihat, diredupkan, dan menyebutkan alasannya.
 
 ### Lyric line (signature)
-- **Timestamp:** above the lyric in both states, in small muted mono (0.875rem, Muted Text), so the lyric stays dominant. An empty line has it beside its music note.
-- **Doubtful:** a line the AI reviewer doubts has a warning icon and the word "Doubtful" in Brass beside its timestamp. The reason appears only in the open line, under the text. The dotted underline stays, because the line is still unchecked.
-- **Closed:** the whole line is one plain button. The translation sits below the lyric, or beside it from 1024px. An empty line shows a small music note.
-- **Open:** the same text becomes editable on a Raised Plum surface. Font, size, line height, and padding stay the same, and the page scroll is corrected so the tapped line does not move. Fields grow with their text and have no border.
-- **Actions:** the source of the translation, save status, timestamp field, and line actions appear only while open. One line is open at a time.
-- **Saving:** edits save while typing or on leaving the field. Escape closes the line and saves.
+- **Timestamp:** di atas lirik pada kedua keadaan, mono kecil redup (0.875rem, Muted Text), agar lirik tetap dominan. Baris kosong menaruhnya di samping ikon not musik.
+- **Doubtful:** baris yang diragukan AI reviewer punya ikon peringatan dan kata "Doubtful" berwarna Brass di samping timestamp. Alasannya hanya muncul di baris terbuka, di bawah teks. Garis titik-titik tetap ada karena baris masih belum diperiksa.
+- **Closed:** seluruh baris adalah satu tombol polos. Terjemahan di bawah lirik, atau di sampingnya mulai 1024px. Baris kosong menampilkan not musik kecil.
+- **Open:** teks yang sama menjadi bisa diedit di permukaan Raised Plum. Font, ukuran, line height, dan padding tetap, dan scroll halaman dikoreksi agar baris yang diketuk tidak bergeser. Field membesar mengikuti teks dan tanpa border.
+- **Actions:** sumber terjemahan, status simpan, field timestamp, dan aksi baris hanya muncul saat terbuka. Satu baris terbuka pada satu waktu.
+- **Saving:** edit tersimpan saat mengetik atau saat meninggalkan field. Escape menutup baris dan menyimpan.
 
 ### Top bar
-Pinned on every screen size. Back is on the left, and shows only its icon below 640px. On the right are the export options icon, Copy, and Download. Copy and Download work in one tap, with no dialog in between, and always share the same style. They are quiet until the song has a translation, then rose.
+Di-pin di semua ukuran layar. Back di kiri, hanya ikon di bawah 640px. Di kanan ada ikon opsi export, Copy, dan Download. Copy dan Download bekerja dengan satu tap tanpa dialog, dan selalu bergaya sama. Keduanya quiet sampai lagu punya terjemahan, lalu rose.
 
-After copying, the button shows a check and "Copied" for a moment. If copying fails, a short Coral message appears below it on Raised Plum.
+Setelah menyalin, tombol menampilkan centang dan "Copied" sebentar. Bila gagal, pesan Coral pendek muncul di bawahnya di atas Raised Plum.
 
 ### Bottom bar
-Pinned, flat, and full width, with its content aligned to the page. Closed, it is one row: the unchecked count with previous and next, and Translate, which fills the row on phones when there is nothing to count. Once every line is checked, it says so. The count uses the same dotted underline as the lines. It names how many are doubtful, and the arrows visit those first.
+Di-pin, datar, selebar layar, dengan isi sejajar halaman. Saat tertutup hanya satu baris: jumlah belum diperiksa dengan tombol sebelumnya dan berikutnya, serta Translate, yang mengisi baris di ponsel bila tidak ada yang dihitung. Setelah semua baris diperiksa, bar menyatakannya. Hitungan memakai garis titik-titik yang sama dengan baris. Ia menyebut berapa yang meragukan, dan panah mengunjungi yang itu dulu.
 
-Translation settings stay closed until Translate is tapped, for a new song too. On phones each label sits beside its field.
+Setelan terjemahan tertutup sampai Translate ditekan, juga untuk lagu baru. Di ponsel tiap label ada di samping field-nya.
 
-Progress and a successful result take the place of the count, so they need no row of their own; a result leaves after 8 seconds. After the check for doubtful lines, the result is what that check found, in one sentence, and the translation history keeps it. Only what needs attention gets an extra row above: a failure, an interruption, or why translating is blocked.
+Progres dan hasil sukses menempati tempat hitungan sehingga tidak butuh baris sendiri; hasil menghilang setelah 8 detik. Setelah pemeriksaan baris meragukan, hasilnya adalah temuan pemeriksaan itu dalam satu kalimat, dan riwayat terjemahan menyimpannya. Hanya yang butuh perhatian mendapat baris tambahan di atas: kegagalan, interupsi, atau alasan terjemahan terblokir.
 
 ### Monitoring page
-One column like the search page: the title, a text switch for the period, then each model as a heading over a two-column list of label and number, split by dividers. Days are closed sections underneath. No charts and no cards.
+Satu kolom seperti halaman pencarian: judul, text switch untuk periode, lalu tiap model sebagai heading di atas daftar dua kolom label dan angka, dipisah garis. Hari berupa bagian tertutup di bawahnya. Tanpa grafik dan tanpa card.
 
 ### Export options
-A sheet from the bottom edge on phones, and a centered dialog up to 28rem wide from 640px. Changes apply at once and are remembered in the browser, so there is no save button. It closes with its button, Escape, or a tap outside.
+Sheet dari tepi bawah di ponsel, dan dialog di tengah selebar maksimum 28rem mulai 640px. Perubahan berlaku langsung dan diingat di browser, jadi tidak ada tombol simpan. Ditutup dengan tombolnya, Escape, atau tap di luar.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** let lyrics and song names lead. Keep other controls quiet.
-- **Do** keep Copy and Download one tap away while editing.
-- **Do** use the dotted underline for unchecked translations, and only for that.
-- **Do** keep text in place when it becomes editable.
-- **Do** keep touch targets at 44px and touch fields at 16px or more.
-- **Do** keep keyboard focus visible and respect reduced motion.
-- **Do** check new screens on a phone and in both English and Indonesian.
+- **Do** biarkan lirik dan nama lagu memimpin. Kontrol lain tetap tenang.
+- **Do** jaga Copy dan Download berjarak satu tap selagi mengedit.
+- **Do** pakai garis titik-titik untuk terjemahan yang belum diperiksa, dan hanya untuk itu.
+- **Do** biarkan teks tetap di tempat saat menjadi bisa diedit.
+- **Do** jaga target sentuh 44px dan field sentuh 16px atau lebih.
+- **Do** jaga focus keyboard terlihat dan hormati reduced motion.
+- **Do** periksa layar baru di ponsel dan dalam bahasa Inggris serta Indonesia.
 
 ### Don't:
-- **Don't** put lyric lines or list items in bordered boxes.
-- **Don't** show several equally loud buttons. Copy and Download are the only exception.
-- **Don't** add decorative gradients, glows, shadows, or glass panels.
-- **Don't** use color as the only sign of a state.
-- **Don't** put white text on the rose button.
+- **Don't** menaruh baris lirik atau item daftar dalam kotak berborder.
+- **Don't** menampilkan beberapa tombol yang sama nyaringnya. Copy dan Download satu-satunya pengecualian.
+- **Don't** menambah gradient, glow, shadow, atau panel kaca dekoratif.
+- **Don't** memakai warna sebagai satu-satunya tanda status.
+- **Don't** menaruh teks putih di tombol rose.

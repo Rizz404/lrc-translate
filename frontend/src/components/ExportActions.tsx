@@ -50,7 +50,7 @@ function legacyCopy(text: string): boolean {
 
 /**
  * Copy and download, one tap each, with their options behind a third button.
- * Built in the browser from the editor state (docs/decisions.md, ADR-004); the
+ * Built in the browser from the editor state (docs/DECISIONS.md, ADR-004); the
  * main lyric is whichever of original or romaji the editor shows.
  */
 export function ExportActions({ track, emphasized }: Props) {

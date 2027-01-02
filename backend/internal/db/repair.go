@@ -7,7 +7,7 @@ import (
 )
 
 // repairLineTimes brings time_ms back in step with timestamp, which is what a
-// person sees and edits (docs/decisions.md, ADR-031). A timestamp that cannot
+// person sees and edits (docs/DECISIONS.md, ADR-031). A timestamp that cannot
 // be read is left alone and counted. It changes nothing the second time.
 func repairLineTimes(gdb *gorm.DB) (repaired, unreadable int, err error) {
 	var lines []Line
